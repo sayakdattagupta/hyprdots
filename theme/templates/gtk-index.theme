@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=hyprdots
+Comment={{palette_name}}, written by theme/apply.sh
+[X-GNOME-Metatheme]
+GtkTheme=hyprdots
+IconTheme=hyprdots

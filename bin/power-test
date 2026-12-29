@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# usage: power-test [minutes]        measures what the laptop draws from the battery, 5 minutes if not told otherwise
+#        power-test results          shows what was measured so far
+# Works in i3 and in Hyprland. For a fair comparison: same preset, brightness, refresh rate and open programs, then hands off.
+LOG="${XDG_STATE_HOME:-$HOME/.local/state}/hyprdots/power-test.tsv"
+mkdir -p "${LOG%/*}"
+if [[ ${1:-} == results ]]; then
+    [[ -s $LOG ]] || { echo "Nothing measured yet"; exit 1; }
+    { printf 'when\tsession\twatts\tlow\thigh\tbright\tHz\tkeys\tpreset\teffects\n'; cat "$LOG"; } | column -t -s $'\t'; exit
+fi
+minutes=${1:-5}
+[[ $minutes =~ ^[0-9]+$ ]] && (( minutes >= 1 && minutes <= 120 )) || { sed -n '2,4s/^# //p' "$0" >&2; exit 1; }
+bat=$(ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -1)
+[[ $bat ]] || { echo "There is no battery here"; exit 1; }
+[[ $(<"$bat/status") == Discharging ]] || { echo "Unplug the charger first, and wait a minute"; exit 1; }
+
+session=${XDG_CURRENT_DESKTOP:-unknown} effects=- rate="?"
+if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+    session=Hyprland
+    rate=$(hyprctl monitors -j | jq -r '.[0].refreshRate | round')
+    effects=$(hyprctl getoption decoration.blur.enabled -j | jq -r 'if (.bool // .int) == true or (.int // 0) == 1 then "on" else "off" end')
+elif command -v xrandr >/dev/null; then rate=$(xrandr | awk '/\*/ { for (i = 2; i <= NF; i++) if ($i ~ /\*/) { gsub(/[*+]/, "", $i); printf "%.0f", $i; exit } }'); fi
+light=$(brightnessctl -m -c backlight | head -1 | cut -d, -f4)
+keys=$(brightnessctl -d '*::kbd_backlight' get 2>/dev/null)
+preset=$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/laptop-preset" 2>/dev/null)
+echo "$session, $light brightness, $rate Hz, keyboard light ${keys:-?}, preset ${preset:-?}, effects $effects"
+echo "Hands off for $minutes minutes, starting in 20 seconds. The screen has to stay on."
+sleep 20
+e0=$(<"$bat/energy_now") t0=$(date +%s) low="" high="" sum=0 n=0
+end=$(( t0 + minutes * 60 ))
+while (( $(date +%s) < end )); do   # every 10 seconds, so measuring costs nothing
+    sleep 10
+    [[ $(<"$bat/status") == Discharging ]] || { echo "The charger was plugged in, this one does not count"; exit 1; }
+    p=$(<"$bat/power_now"); sum=$(( sum + p )); n=$(( n + 1 ))
+    if [[ -z $low ]] || (( p < low )); then low=$p; fi
+    if [[ -z $high ]] || (( p > high )); then high=$p; fi
+done
+watts=$(awk -v s="$sum" -v n="$n" 'BEGIN { printf "%.2f", s / n / 1e6 }')
+used=$(awk -v a="$e0" -v b="$(<"$bat/energy_now")" -v t="$(( $(date +%s) - t0 ))" 'BEGIN { printf "%.2f", (a - b) / 1e6 / (t / 3600) }')
+printf '%s\t%s\t%s\t%.1f\t%.1f\t%s\t%s\t%s\t%s\t%s\n' "$(date '+%d.%m. %H:%M')" "$session" "$watts" "$(awk -v v="$low" 'BEGIN { print v / 1e6 }')" "$(awk -v v="$high" 'BEGIN { print v / 1e6 }')" \
+    "$light" "$rate" "${keys:-?}" "${preset:-?}" "$effects" >> "$LOG"
+echo "$watts W on average"
+(( minutes < 5 )) || echo "The battery's own counter says $used W. If the two are far apart, measure again"   # it moves in steps, too coarse for less
+echo "Compare with: $0 results"

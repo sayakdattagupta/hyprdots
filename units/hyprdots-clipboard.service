@@ -1,0 +1,14 @@
+[Unit]
+Description=hyprdots: clipboard history
+PartOf=hyprland-session.target
+After=graphical-session-pre.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=%E/hyprdots/bin/clip watch
+Restart=always
+RestartSec=2
+Slice=session.slice
+
+[Install]
+WantedBy=hyprland-session.target

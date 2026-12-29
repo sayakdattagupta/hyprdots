@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<path fill="{{muted}}" d="M6 12h20l5 6h27v8H6z"/>
+<path fill="{{accent2}}" d="M6 22h52v32H6z"/>
+<g fill="none" stroke="{{bg}}" stroke-width="2.4">{{sign}}</g>
+</svg>

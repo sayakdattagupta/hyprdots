@@ -35,5 +35,23 @@ Done and tested in a sandbox unless noted. "real" means it still has to be tried
 - [x] variable refresh rate (real) and tearing for games (real), wallpaper for a screen that is plugged in later (real)
 
 ## Stage 4
-- [ ] screenshots, recording, clipboard, on-screen display, notification history, media, overview, colour picker
-- [ ] power measurement, Firefox fonts, login theme, README
+- [x] indicators: camera, microphone, shared screen, recording with its time. A click shows who it is, or stops the recording
+- [x] sound menu shows what each program plays, with player buttons, volume and mute for each
+- [x] screenshots of an area, window or screen, drawing on them (real), recording with sound and voice (real)
+- [x] clipboard history with pictures, skips what is marked as secret
+- [x] on-screen display for volume, microphone, brightness and keyboard light (real)
+- [x] notification list that survives a restart, do not disturb
+- [x] media keys, overview with dragging, colour picker (real)
+- [x] external screens: place, picture, scale, remembered by name (real)
+- [x] Firefox code font, only when it differs from i3
+- [x] README
+- [ ] power measurement: `bin/power-test` in i3 and here, needs the laptop on battery
+- login theme: the one from i3dots serves both sessions and lets you choose between them
+- [x] screenshots are cut from a picture taken when the key is pressed, compared pixel by pixel
+- [x] viewers for pictures, video and documents, files, and a GTK 3 and 4 theme made from the palette
+- [x] "Open" on notifications about files, also later in the list
+- [x] overview zooms out of the workspace and into the picked one, blur behind it can be switched off
+- [x] file dialogs of Firefox in the new theme, tried on the laptop
+- [x] recording one window, also out of sight, tried on the laptop. Stops when the window closes
+- [x] sound on several devices at once with a volume for each, tried on the laptop
+- [x] video call in the browser with camera, microphone and screen sharing, tried on the laptop

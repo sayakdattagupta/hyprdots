@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Tells the shell who uses the camera, and when the keyboard light was changed with its own key.
+Prints one JSON object per change. Sleeps until the kernel reports something, nothing is polled."""
+import ctypes, glob, json, os, re, select, struct, sys
+
+VIDEO = os.environ.get("HYPRDOTS_VIDEO", "/dev/video*")
+LIGHT = os.environ.get("HYPRDOTS_KBD", "/sys/class/leds/*kbd_backlight")
+OPEN, CLOSE_WRITE, CLOSE, CREATE, DELETE = 0x20, 0x8, 0x10, 0x100, 0x200
+libc = ctypes.CDLL(None, use_errno=True)
+notify = libc.inotify_init1(os.O_NONBLOCK | os.O_CLOEXEC)
+folder = os.path.dirname(VIDEO)
+
+
+def watch(path, mask):
+    libc.inotify_add_watch(notify, os.fsencode(path), mask)
+
+
+def say(**what):
+    try:
+        print(json.dumps(what), flush=True)
+    except BrokenPipeError:
+        os._exit(0)
+
+
+def users():
+    """Programs of this user that hold a camera open."""
+    cameras, found = set(glob.glob(VIDEO)), {}
+    for process in glob.iglob("/proc/[0-9]*"):
+        try:
+            for fd in os.scandir(process + "/fd"):
+                if os.readlink(fd.path) in cameras:
+                    with open(process + "/comm", encoding="utf-8", errors="replace") as f:
+                        found[f.read().strip()] = int(process[6:])
+                    break
+        except OSError:
+            continue   # it ended, or belongs to somebody else
+    return sorted(found)
+
+
+for camera in glob.glob(VIDEO):
+    watch(camera, OPEN | CLOSE | CLOSE_WRITE)
+watch(folder, CREATE | DELETE)
+light = next(iter(glob.glob(LIGHT)), None)
+changed = os.open(light + "/brightness_hw_changed", os.O_RDONLY) if light and os.path.exists(light + "/brightness_hw_changed") else None
+
+poll = select.poll()
+poll.register(notify, select.POLLIN)
+poll.register(sys.stdout.fileno(), 0)   # only to notice that the shell is gone
+if changed is not None:
+    try:
+        os.read(changed, 8)
+    except OSError:
+        pass   # nothing was changed yet
+    poll.register(changed, select.POLLPRI)
+
+shown = users()
+if shown:
+    say(camera=shown)
+settle = None
+while True:
+    events = poll.poll(settle)
+    if not events:   # quiet for a moment: programs that only look at the camera are gone again
+        settle = None
+        now = users()
+        if now != shown:
+            shown = now
+            say(camera=shown)
+        continue
+    for fd, event in events:
+        if fd == notify:
+            data = os.read(notify, 8192)
+            at = 0
+            while at < len(data):
+                _, mask, _, size = struct.unpack_from("iIII", data, at)
+                name = os.fsdecode(data[at + 16:at + 16 + size].rstrip(b"\0"))
+                at += 16 + size
+                if mask & CREATE and re.fullmatch(os.path.basename(VIDEO).replace("*", r"\d+"), name):
+                    watch(os.path.join(folder, name), OPEN | CLOSE | CLOSE_WRITE)
+            settle = 700
+        elif fd == changed:
+            os.lseek(changed, 0, os.SEEK_SET)
+            try:
+                os.read(changed, 8)
+                with open(light + "/brightness") as f, open(light + "/max_brightness") as m:
+                    say(keyboard=int(f.read()), max=int(m.read()))
+            except (OSError, ValueError):
+                pass
+        elif event & (select.POLLERR | select.POLLHUP):
+            sys.exit()

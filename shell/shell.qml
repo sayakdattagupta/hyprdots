@@ -7,6 +7,8 @@ import qs.drop
 import qs.settings
 import qs.menu
 import qs.notifications
+import qs.osd
+import qs.overview
 import qs.polkit
 
 ShellRoot {
@@ -26,4 +28,6 @@ ShellRoot {
         SettingsWindow {}
     }
     KeepIt {}
+    Osd {}
+    Overview {}
 }

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# usage: open <file | folder>      with the program that belongs to it, see ~/.config/hyprland-mimeapps.list
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+source "$ROOT/bin/pictures.sh"
+[[ ${1:-} ]] || { sed -n '2s/^# //p' "$0" >&2; exit 1; }
+[[ -e $1 ]] || { say "Open" open "${1##*/} is not there any more"; exit 1; }
+open_file "$1"

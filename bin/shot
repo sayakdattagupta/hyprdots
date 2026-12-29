@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# usage: shot [pick | window | screen | edit]
+#   pick: drag an area, or click a window. The picture is copied and saved. edit: the same, then draw on it
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+source "$ROOT/bin/pictures.sh"
+folder=$(folder_of PICTURES Pictures)/Screenshots
+mkdir -p "$folder"
+file="$folder/$(date +%Y-%m-%d_%H-%M-%S).png"
+
+snapshot   # first of all: what you saw when you pressed the key
+trap 'thaw; rm -f "$RUN"/snap-*' EXIT
+case ${1:-pick} in
+    pick|edit) freeze; area=$(choose_area) || exit 0; thaw ;;
+    window)    area=$(hyprctl activewindow -j | jq -r 'select(.at) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"'); [[ $area ]] || { say "Screenshot" shot "There is no window here"; exit 1; } ;;
+    screen)    area=$(jq -r '.[] | select(.focused) | "\(.x),\(.y) \(.width / .scale | round)x\(.height / .scale | round)"' "$RUN/snap-screens") ;;
+    *) sed -n '2,3s/^# //p' "$0" >&2; exit 1 ;;
+esac
+cut_out "$area" "$file" && [[ -s $file ]] || { rm -f "$file"; say "Screenshot" shot "That did not work"; exit 1; }
+wl-copy --type image/png < "$file"
+draw() { satty --filename "$file" --output-filename "${file%.png}-edited.png" --copy-command wl-copy --early-exit --corner-radius 0 --actions-on-enter save-to-clipboard,save-to-file,exit; }
+if [[ ${1:-} == edit ]]; then draw; exit; fi
+case $(notify-send -a hyprdots -h "string:x-hyprdots-file:$file" -i "$file" -A view=View -A edit=Edit -A folder=Folder -A delete=Delete "Screenshot copied" "${file##*/}") in
+    view)   open_file "$file" ;;
+    edit)   draw ;;
+    folder) open_file "$folder" ;;
+    delete) rm -f "$file" ;;
+esac

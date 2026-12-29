@@ -26,9 +26,11 @@ end
 -- programs
 section("Programs")
 bind("MOD + Return", "Terminal", run(terminal))
+bind("MOD + SHIFT + Return", "Files", run("thunar"))
 bind("MOD + D", "Launcher", shell("launcher", bin .. "fuzzel"))
 bind("MOD + SHIFT + D", "Plain launcher, works without the shell", run(bin .. "fuzzel"))
 bind("MOD + Tab", "Window switcher", shell("windows"))
+bind("MOD + O", "Overview of all workspaces", shell("overview"))
 section("Session")
 bind("MOD + Escape", "Power menu", shell("power", bin .. "power-menu"))
 bind("MOD + SHIFT + E", "Power menu", shell("power", bin .. "power-menu"))
@@ -36,23 +38,52 @@ bind("MOD + SHIFT + X", "Lock", run(bin .. "lock"))
 section("Settings")
 bind("MOD + SHIFT + T", "Theme", shell("theme"))
 bind("MOD + F1", "This list of keys", shell("keys"))
+bind("ALT + slash", "This list of keys", shell("keys"))
+bind("SUPER + slash", "This list of keys", shell("keys"))
 bind("MOD + SHIFT + W", "Next wallpaper", run(bin .. "wallpaper next"))
 bind("MOD + SHIFT + P", "Laptop settings", shell("settings"))
 bind("XF86Launch1", "Laptop settings", shell("settings"))
 bind("MOD + SHIFT + N", "Night light", shell("night"))
 section("Notifications")
+bind("MOD + N", "Notifications so far", shell("notifications"))
 bind("MOD + SHIFT + M", "Close all notifications", shell("notifications-close"))
 bind("MOD + grave", "Show the last notification again", shell("notifications-last"))
 
--- volume and brightness, also on the lock screen
+-- volume and brightness, also on the lock screen. The shell shows the new value
 section("Sound and brightness")
-local media = { locked = true, repeating = true }
-bind("XF86AudioRaiseVolume", "Louder", run("pactl set-sink-volume @DEFAULT_SINK@ +5%"), media)
-bind("XF86AudioLowerVolume", "Quieter", run("pactl set-sink-volume @DEFAULT_SINK@ -5%"), { locked = true, repeating = true })
-bind("XF86AudioMute", "Mute", run("pactl set-sink-mute @DEFAULT_SINK@ toggle"), { locked = true })
-bind("XF86AudioMicMute", "Mute the microphone", run("pactl set-source-mute @DEFAULT_SOURCE@ toggle"), { locked = true })
-bind("XF86MonBrightnessUp", "Brighter", run(bin .. "brightness up"), { locked = true, repeating = true })
-bind("XF86MonBrightnessDown", "Darker", run(bin .. "brightness down"), { locked = true, repeating = true })
+local function level(command, what)
+    return function()
+        go(run(command))
+        if #hl.get_layers({ namespace = "hyprdots-bar" }) > 0 then go(hl.dsp.global("hyprdots:show-" .. what)) end
+    end
+end
+local held, once = { locked = true, repeating = true }, { locked = true }
+local function options(from) local copy = {}; for k, v in pairs(from) do copy[k] = v end; return copy end
+bind("XF86AudioRaiseVolume", "Louder", level("pactl set-sink-volume @DEFAULT_SINK@ +5%", "volume"), options(held))
+bind("XF86AudioLowerVolume", "Quieter", level("pactl set-sink-volume @DEFAULT_SINK@ -5%", "volume"), options(held))
+bind("XF86AudioMute", "Mute", level("pactl set-sink-mute @DEFAULT_SINK@ toggle", "volume"), options(once))
+bind("XF86AudioMicMute", "Mute the microphone", level("pactl set-source-mute @DEFAULT_SOURCE@ toggle", "microphone"), options(once))
+bind("XF86MonBrightnessUp", "Brighter", level(bin .. "brightness up", "brightness"), options(held))
+bind("XF86MonBrightnessDown", "Darker", level(bin .. "brightness down", "brightness"), options(held))
+bind("XF86AudioPlay", "Play or pause", shell("media-play"), options(once))
+bind("XF86AudioPause", "Play or pause", shell("media-play"), options(once))
+bind("XF86AudioNext", "Next track", shell("media-next"), options(once))
+bind("XF86AudioPrev", "Previous track", shell("media-previous"), options(once))
+
+-- pictures, recordings, clipboard
+section("Capture and clipboard")
+bind("Print", "Screenshot: drag an area or click a window", run(bin .. "shot pick"))
+bind("MOD + SHIFT + S", "Screenshot: drag an area or click a window", run(bin .. "shot pick"))
+bind("SUPER + SHIFT + S", "Screenshot: drag an area or click a window", run(bin .. "shot pick"))
+bind("SHIFT + Print", "Screenshot of the whole screen", run(bin .. "shot screen"))
+bind("CTRL + Print", "Screenshot of this window", run(bin .. "shot window"))
+bind("MOD + Print", "Everything about capturing", shell("capture"))
+-- the same for small keyboards, which have no Print key. Some of them swap Alt and Super, so both work
+for _, key in ipairs({ "ALT", "SUPER" }) do
+    bind(key .. " + SHIFT + A", "Everything about capturing", shell("capture"))
+    bind(key .. " + SHIFT + V", "Start or stop recording the screen, with sound", run(bin .. "record toggle sound"))
+end
+bind("MOD + C", "Clipboard history", shell("clipboard"))
 
 -- focus and move
 local function move(direction, dx, dy)

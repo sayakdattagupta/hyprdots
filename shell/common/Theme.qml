@@ -62,6 +62,11 @@ Singleton {
     readonly property int fade: moves ? Math.round(60 * (t.anim_speed ?? 1)) : 0
     readonly property int slow: moves ? Math.round(110 * (t.anim_speed ?? 1)) : 0
     readonly property int curve: ({ snappy: Easing.OutExpo, linear: Easing.Linear, spring: Easing.OutBack, bouncy: Easing.OutBack })[layer[1]] ?? Easing.OutCubic
+    readonly property var overviewStyle: (t.anim_overview ?? "zoom snappy").split(" ")
+    readonly property string overviewMotion: moves ? overviewStyle[0] : "off"
+    readonly property int overviewTime: overviewMotion === "off" ? 0 : Math.round(160 * (t.anim_speed ?? 1))
+    readonly property int overviewCurve: ({ snappy: Easing.OutExpo, linear: Easing.Linear })[overviewStyle[1]] ?? Easing.OutCubic
+    readonly property string wallpaper: { const w = t.wallpaper ?? ""; return !w ? "" : "file://" + (w[0] === "/" ? w : Quickshell.shellPath("../" + w)) }
     readonly property real overshoot: layer[1] === "bouncy" ? 2.2 : 1.0
 
     function bullet(on: bool): string { return round ? (on ? "● " : "○ ") : (on ? "■ " : "□ ") }

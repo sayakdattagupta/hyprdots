@@ -1,0 +1,70 @@
+/* written by theme/apply.sh: GTK's own theme, in these colours and square */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/{{adwaita_css}}.css");
+@define-color theme_fg_color {{fg}};
+@define-color theme_text_color {{fg}};
+@define-color theme_bg_color {{bg}};
+@define-color theme_base_color {{bg}};
+@define-color theme_selected_bg_color {{accent}};
+@define-color theme_selected_fg_color {{on_accent}};
+@define-color insensitive_fg_color {{muted}};
+@define-color theme_unfocused_fg_color {{fg}};
+@define-color theme_unfocused_bg_color {{bg}};
+@define-color theme_unfocused_base_color {{bg}};
+@define-color borders {{overlay}};
+@define-color error_color {{urgent}};
+@define-color warning_color {{warn}};
+@define-color success_color {{ok}};
+
+* { border-radius: 0; text-shadow: none; -gtk-icon-shadow: none; box-shadow: none; outline-color: {{accent}}; }
+window, .background, dialog, notebook > stack, .view, iconview, treeview.view, textview text, list, scrolledwindow, viewport { background-color: {{bg}}; color: {{fg}}; }
+headerbar, .titlebar, toolbar, .toolbar, .primary-toolbar, menubar, statusbar, actionbar > revealer > box, notebook > header, infobar, .location-bar {
+    background-color: {{bg_alt}}; background-image: none; color: {{fg}}; border-color: {{overlay}}; }
+headerbar, .titlebar { min-height: 34px; padding: 2px 6px; }
+decoration { border-radius: 0; box-shadow: none; border: none; margin: 0; }
+paned > separator, separator { background-color: {{overlay}}; background-image: none; }
+.sidebar, .sidebar .view, .sidebar list, placessidebar, placessidebar list { background-color: {{surface}}; color: {{fg_dim}}; border-color: {{overlay}}; }
+
+button, headerbar button, toolbar button, combobox button { background-color: alpha({{overlay}}, 0.45); background-image: none; border: 1px solid transparent; color: {{fg}}; padding: 4px 10px; }
+button:hover, toolbar button:hover { background-color: {{overlay}}; }
+button:active, button:checked, button.suggested-action, toolbar button:checked, .path-bar button:checked { background-color: {{accent}}; color: {{on_accent}}; }
+button:active *, button:checked *, button.suggested-action * { color: {{on_accent}}; }
+button.destructive-action { background-color: {{urgent}}; color: {{on_accent}}; }
+button:disabled, button:disabled *, label:disabled { color: {{muted}}; }
+button.flat, toolbar button, .path-bar button, tab button, .sidebar button, headerbar button.titlebutton { background-color: transparent; }
+button.flat:hover, .path-bar button:hover { background-color: {{overlay}}; }
+.path-bar button:checked { background-color: {{overlay}}; color: {{fg}}; }
+.path-bar button:checked * { color: {{fg}}; }
+
+entry, spinbutton, spinbutton entry { background-color: {{surface}}; background-image: none; border: 1px solid {{overlay}}; color: {{fg}}; caret-color: {{accent}}; }
+entry:focus, spinbutton:focus { border-color: {{accent}}; }
+entry selection, textview text selection, label selection { background-color: {{accent}}; color: {{on_accent}}; }
+.view:selected, iconview:selected, treeview.view:selected, row:selected, .sidebar row:selected, .sidebar .view:selected, placessidebar row:selected { background-color: {{accent}}; color: {{on_accent}}; }
+row:selected *, placessidebar row:selected * { color: {{on_accent}}; }
+row:hover:not(:selected) { background-color: alpha({{overlay}}, 0.6); }
+rubberband, .rubberband { background-color: alpha({{accent}}, 0.15); border: 1px solid {{accent}}; }
+treeview.view header button { background-color: {{bg_alt}}; color: {{fg_dim}}; border-color: {{overlay}}; }
+treeview.view:drop(active), iconview:drop(active) { border: 1px solid {{accent}}; }
+
+menu, .menu, .context-menu, popover.background, popover { background-color: {{surface}}; background-image: none; color: {{fg}}; border: 1px solid {{overlay}}; }
+menuitem, modelbutton { padding: 4px 8px; }
+menu menuitem:hover, menubar > menuitem:hover, modelbutton:hover { background-color: {{overlay}}; color: {{fg}}; }
+menuitem accelerator { color: {{muted}}; }
+tooltip, tooltip.background { background-color: {{surface}}; border: 1px solid {{overlay}}; }
+tooltip * { color: {{fg}}; }
+
+notebook > header > tabs > tab { background-image: none; color: {{fg_dim}}; border: none; padding: 4px 12px; }
+notebook > header > tabs > tab:checked { background-color: {{surface}}; color: {{fg}}; box-shadow: inset 0 -2px {{accent}}; }
+check, radio { background-color: {{surface}}; background-image: none; border: 1px solid {{muted}}; color: {{on_accent}}; }
+check:checked, radio:checked, check:indeterminate { background-color: {{accent}}; border-color: {{accent}}; color: {{on_accent}}; }
+switch { background-color: {{overlay}}; background-image: none; border: none; }
+switch:checked { background-color: {{accent}}; }
+switch slider { background-color: {{fg}}; background-image: none; border: 2px solid {{overlay}}; }
+switch:checked slider { background-color: {{on_accent}}; border-color: {{accent}}; }
+scrollbar, scrollbar trough { background-color: transparent; border: none; }
+scrollbar slider { background-color: {{muted}}; border: 3px solid transparent; }
+scrollbar slider:hover { background-color: {{fg_dim}}; }
+scale trough, progressbar trough, levelbar trough { background-color: {{overlay}}; background-image: none; border: none; }
+scale highlight, progressbar progress, levelbar block.filled { background-color: {{accent}}; background-image: none; border: none; }
+scale slider { background-color: {{accent}}; background-image: none; border: none; }
+frame > border, .frame { border-color: {{overlay}}; }
+*:link, link, button.link { color: {{accent2}}; }

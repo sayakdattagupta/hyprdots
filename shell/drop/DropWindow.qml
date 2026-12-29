@@ -42,7 +42,7 @@ PanelWindow {
                 x: 10
                 focus: true
                 active: root.visible
-                source: ({ sound: "Sound.qml", wifi: "Wifi.qml", bluetooth: "Buds.qml", quick: "Quick.qml" })[root.last] ?? ""
+                source: ({ sound: "Sound.qml", wifi: "Wifi.qml", bluetooth: "Buds.qml", quick: "Quick.qml", privacy: "PrivacyList.qml", notes: "Notes.qml" })[root.last] ?? ""
                 onLoaded: item.forceActiveFocus()
                 Keys.onEscapePressed: Drops.close()
             }

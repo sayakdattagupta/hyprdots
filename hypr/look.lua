@@ -73,6 +73,8 @@ hl.window_rule({ name = "tearing", enabled = T.tearing == true, match = { conten
 
 -- the shell draws its own movement, Hyprland only blurs what is behind it
 hl.layer_rule({ name = "shell", match = { namespace = "^hyprdots-.*$" }, no_anim = true, blur = on(T.blur), ignore_alpha = 0.42 })
+-- what helps choosing an area is there and gone at once, or it ends up in recordings
+hl.layer_rule({ name = "choosing", match = { namespace = "^(selection|hyprpicker)$" }, no_anim = true })
 hl.layer_rule({ name = "launcher", match = { namespace = "^launcher$" }, blur = on(T.blur), ignore_alpha = 0.42 })
 
 -- animations. The numbers are tenths of a second and short on purpose. ANIM_SPEED makes them longer (2) or shorter (0.5)

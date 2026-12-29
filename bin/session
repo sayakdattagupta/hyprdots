@@ -4,12 +4,15 @@
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
 SCHEMA=org.gnome.desktop.interface
 SAVED="$STATE/hyprdots/gtk-before"
-KEYS=(font-name monospace-font-name color-scheme gtk-theme cursor-size)
+KEYS=(font-name monospace-font-name color-scheme gtk-theme icon-theme cursor-size)
 
 save() { # what was there before. Kept if the last logout did not get to put it back
-    [[ -f $SAVED ]] && return
-    mkdir -p "${SAVED%/*}"
     local key
+    if [[ -f $SAVED ]]; then   # an older version did not know every setting yet
+        for key in "${KEYS[@]}"; do grep -q "^$key"$'\t' "$SAVED" || printf '%s\t\n' "$key" >> "$SAVED"; done
+        return
+    fi
+    mkdir -p "${SAVED%/*}"
     for key in "${KEYS[@]}"; do   # dconf prints nothing for a setting nobody changed
         printf '%s\t%s\n' "$key" "$(dconf read "/org/gnome/desktop/interface/$key")"
     done > "$SAVED.new" && mv "$SAVED.new" "$SAVED"
@@ -19,7 +22,10 @@ theme() {
     gsettings set $SCHEMA font-name "$gtk_font"
     gsettings set $SCHEMA monospace-font-name "$mono_font"
     gsettings set $SCHEMA color-scheme "$color_scheme"
+    # programs only read a theme again when its name changes
+    [[ $(gsettings get $SCHEMA gtk-theme) != "'$gtk_theme'" ]] || { gsettings set $SCHEMA gtk-theme Adwaita; gsettings set $SCHEMA icon-theme Adwaita; }
     gsettings set $SCHEMA gtk-theme "$gtk_theme"
+    gsettings set $SCHEMA icon-theme "$icon_theme"
     gsettings set $SCHEMA cursor-size 24
     # only this session's own X server, ~/.Xresources belongs to i3
     [[ -z ${DISPLAY:-} ]] || timeout 5 xrdb -merge "$GEN/Xresources" || echo "X11 programs keep their own size, xrdb did not work" >&2
@@ -32,9 +38,13 @@ restore() {
     done < "$SAVED"
     rm -f "$SAVED"
 }
+# a portal that is still running from the last session (i3, say) knows nothing about this screen, and sharing it fails.
+# It is started again when a program asks for it
+fresh_portal() { systemctl --user stop xdg-desktop-portal.service xdg-desktop-portal-gtk.service xdg-desktop-portal-hyprland.service 2>/dev/null; }
+
 case ${1:-} in
-    start) save; theme ;;
-    theme) [[ -f $SAVED ]] || save; theme ;;
-    stop)  restore ;;
+    start) fresh_portal; save; theme ;;
+    theme) save; theme ;;
+    stop)  restore; fresh_portal ;;
     *) sed -n '2,3s/^# //p' "$0" >&2; exit 1 ;;
 esac

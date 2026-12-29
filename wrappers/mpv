@@ -1,0 +1,5 @@
+#!/bin/sh
+# only in PATH under Hyprland: this theme's settings, and the plugin that lets media keys and the sound menu control it
+set -- --config-dir="$(dirname "$(dirname "$(readlink -f "$0")")")/generated/mpv" "$@"
+[ -e /usr/lib/mpv-mpris/mpris.so ] && set -- --script=/usr/lib/mpv-mpris/mpris.so "$@"
+exec /usr/bin/mpv "$@"

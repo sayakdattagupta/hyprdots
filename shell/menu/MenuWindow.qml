@@ -5,7 +5,7 @@ import Quickshell.Widgets
 import qs.common
 
 // a list to pick from. present({ name, prompt, rows() }) with these for each row:
-//   text, more (also searched), side (shown on the right), icon or glyph, score, stay (do not close), run()
+//   text, more (also searched), side (shown on the right), icon, glyph or picture (a file), score, stay (do not close), run(), remove() for the Delete key
 Overlay {
     id: root
     property string name: ""
@@ -102,6 +102,7 @@ Overlay {
                     case Qt.Key_Up: case Qt.Key_Backtab: root.step(-1); break
                     case Qt.Key_PageDown: root.choose(list.currentIndex + 8); break
                     case Qt.Key_PageUp: root.choose(list.currentIndex - 8); break
+                    case Qt.Key_Delete: { const row = root.shown[list.currentIndex], at = list.currentIndex; if (!row?.remove) return; row.remove(); root.choose(at); break }
                     case Qt.Key_G: if (ctrl) { root.hide(); break } return
                     case Qt.Key_N: if (ctrl) { root.step(1); break } return
                     case Qt.Key_P: if (ctrl) { root.step(-1); break } return
@@ -115,7 +116,7 @@ Overlay {
         ListView {
             id: list
             width: parent.width
-            height: Math.min(count, 8) * 42 - 4
+            height: Math.min(contentHeight, 8 * 42 - 4)
             visible: count > 0
             clip: true
             spacing: 4
@@ -128,7 +129,7 @@ Overlay {
                 required property int index
                 readonly property bool chosen: ListView.isCurrentItem
                 readonly property color ink: chosen ? Theme.onAccent : Theme.fg
-                width: list.width; height: 38
+                width: list.width; height: modelData.picture ? 76 : 38
                 color: chosen ? Theme.accent : "transparent"
                 radius: Theme.radiusSmall
 
@@ -140,9 +141,10 @@ Overlay {
                     implicitSize: 22
                     source: file
                 }
+                Image { id: photo; visible: !!row.modelData.picture; x: 12; anchors.verticalCenter: parent.verticalCenter; width: 104; height: 62; fillMode: Image.PreserveAspectFit; asynchronous: true; sourceSize: Qt.size(208, 124); source: visible ? "file://" + row.modelData.picture : "" }
                 Label { id: glyph; visible: !!row.modelData.glyph; x: 12; height: parent.height; text: row.modelData.glyph ?? ""; color: row.ink }
                 Label {
-                    readonly property real start: row.modelData.icon !== undefined || glyph.visible ? 46 : 12
+                    readonly property real start: photo.visible ? 130 : row.modelData.icon !== undefined || glyph.visible ? 46 : 12
                     x: start; height: parent.height
                     width: parent.width - start - 12 - (side.text ? side.implicitWidth + 12 : 0)
                     text: row.modelData.text; color: row.ink; elide: Text.ElideRight

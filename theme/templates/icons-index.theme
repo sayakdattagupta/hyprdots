@@ -1,0 +1,11 @@
+[Icon Theme]
+Name=hyprdots
+Comment=square folders in the colours of the palette, everything else from Adwaita
+Inherits=Adwaita,hicolor
+Directories=scalable/places
+[scalable/places]
+Size=64
+MinSize=8
+MaxSize=512
+Context=Places
+Type=Scalable

@@ -66,11 +66,26 @@ elif [[ -f $CONFIG/theme/theme.conf ]]; then
       done )
     echo "theme.conf starts with your i3 settings, in a new look"
 fi
+# the bell came later. Only added when the list was never changed
+sed -i 's/^BAR_MODULES="pulseaudio network bluetooth battery tray power"$/BAR_MODULES="pulseaudio network bluetooth battery notifications tray power"/' "$DEST/theme/theme.conf"
 if [[ $using && -f $SRC/theme/looks/$using && ${1:-} != --fresh ]]; then
     ( source "$DEST/bin/lib.sh"; while IFS='=' read -r name value; do conf_set "$name" "$value"; done < "$SRC/theme/looks/$using" )
 fi
 cp "$SRC/hypr/hyprland.lua" "$CONFIG/hypr/hyprland.lua"
+# what the portal for screen sharing asks. Only bin/record needs its own answer
+asks=$(printf 'screencopy {\n    custom_picker_binary = %s\n}' "$DEST/bin/share-picker")
+if [[ $(cat "$CONFIG/hypr/xdph.conf" 2>/dev/null) != "$asks" ]]; then
+    printf '%s\n' "$asks" > "$CONFIG/hypr/xdph.conf"
+    systemctl --user try-restart xdg-desktop-portal-hyprland.service 2>/dev/null || true   # it only reads this when it starts
+fi
 ln -sfn "$DEST/generated/hyprtoolkit.conf" "$CONFIG/hypr/hyprtoolkit.conf"   # colours of Hyprland's own dialogs
+# the GTK theme and the folder icons. Only this session chooses them, i3 keeps its own
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+mkdir -p "$data/themes" "$data/icons" "$data/applications"
+ln -sfn "$DEST/generated/gtk" "$data/themes/hyprdots"
+ln -sfn "$DEST/generated/icons" "$data/icons/hyprdots"
+cp "$SRC/theme/apps/"*.desktop "$data/applications/"
+cp "$SRC/theme/apps/mimeapps.list" "$CONFIG/hyprland-mimeapps.list"   # which program opens what, only used under Hyprland
 mkdir -p "$UNITS/dunst.service.d" "$UNITS/hyprland-session.target.d"
 (cd "$SRC/units" && cp *.service "$UNITS/" && cp dunst.service.d/hyprdots.conf "$UNITS/dunst.service.d/" \
     && cp hyprland-session.target.d/hyprdots.conf "$UNITS/hyprland-session.target.d/")
@@ -79,7 +94,7 @@ for a in picom nm-applet; do ln -sfn /dev/null "$UNITS/app-$(systemd-escape "$a"
 
 "$DEST/theme/apply.sh" --no-reload
 systemctl --user daemon-reload
-systemctl --user -q enable hyprdots-{session,shell,wallpaper,idle,lid,night,guard}.service
+systemctl --user -q enable hyprdots-{session,shell,wallpaper,idle,lid,night,clipboard,guard}.service
 
 # checking runs the config, so keep it away from the session you are in
 empty=$(mktemp -d); trap 'rm -rf "$empty"' EXIT

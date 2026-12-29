@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Text editor
+Comment=Neovim in the terminal
+Icon=nvim
+Exec=alacritty -e nvim %F
+Terminal=false
+NoDisplay=true
+MimeType=text/plain;

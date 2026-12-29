@@ -9,7 +9,7 @@ list() {
                     "XF86AudioMicMute": "Mic mute", "XF86MonBrightnessUp": "Brightness +", "XF86MonBrightnessDown": "Brightness -", "XF86Launch1": "Armoury Crate" }[.] // .;
         [ .[] | select(.has_description) | (.description | index(": ")) as $i
           | { group: (if $i then .description[:$i] else "Other" end), about: (if $i then .description[$i + 2:] else .description end), keys: ((.modmask | mods) + [.key | nice]) } ]
-        + [ { group: "Workspaces", about: "Next or previous workspace", keys: ["Three fingers sideways"] } ]
+        + [ { group: "Workspaces", about: "Next or previous workspace", keys: ["Three fingers sideways"] }, { group: "Programs", about: "Overview of all workspaces", keys: ["Three fingers up"] } ]
         | reduce .[] as $b ([]; (map(.name) | index($b.group)) as $g
             | if $g == null then . + [{ name: $b.group, rows: [{ about: $b.about, keys: [$b.keys] }] }]
               else (.[$g].rows | map(.about) | index($b.about)) as $r

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# the portal runs this to ask what may be shared, see xdph.conf. When bin/record has just had a window chosen the answer
+# is that window, once. Everything else gets the normal question
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+note="$RUN/share-window"   # its address
+if [[ -s $note && $(( EPOCHSECONDS - $(stat -c %Y "$note") )) -lt 10 ]]; then
+    address=$(( $(<"$note") )); rm -f "$note"
+    # the list is id[HC>]class[HT>]title[HE>]address[HA>], again and again
+    id=$(ADDRESS=$address perl -e 'for (split /\[HA>\]/, $ENV{XDPH_WINDOW_SHARING_LIST}) { print($1), last if /^(\d+)\[HC>\].*\[HE>\](\d+)$/s && $2 == $ENV{ADDRESS} }')
+    [[ $id ]] && { echo "[SELECTION]/window:$id"; exit; }
+fi
+exec hyprland-share-picker "$@"

@@ -24,6 +24,18 @@ for card = 0, 9 do
     end
 end
 
+-- external screens as they were left, see bin/screens
+local saved = io.open(ROOT .. "/screens.lua")
+if saved then
+    saved:close()
+    local places = { right = "auto-right", left = "auto-left", up = "auto-up", down = "auto-down" }
+    for _, s in ipairs(dofile(ROOT .. "/screens.lua")) do
+        if s.place == "off" then hl.monitor({ output = s.output, disabled = true })
+        elseif s.place == "mirror" then hl.monitor({ output = s.output, mode = s.mode, position = "auto", scale = 1, mirror = "eDP-1" })
+        else hl.monitor({ output = s.output, mode = s.mode, position = places[s.place] or "auto", scale = tonumber(s.scale) or "auto" }) end
+    end
+end
+
 -- a screen that is plugged in later needs its wallpaper too
 hl.on("monitor.added", function()
     hl.timer(function() hl.exec_cmd(ROOT .. "/bin/wallpaper start") end, { timeout = 600, type = "oneshot" })

@@ -11,6 +11,7 @@ hl.config({
     gestures = { workspace_swipe_create_new = false },
 })
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+hl.gesture({ fingers = 3, direction = "up", action = function() hl.dispatch(hl.dsp.global("hyprdots:overview")) end })
 
 local devices = io.open("/proc/bus/input/devices")
 if devices then

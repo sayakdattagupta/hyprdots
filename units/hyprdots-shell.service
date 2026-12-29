@@ -5,6 +5,8 @@ After=graphical-session-pre.target hyprdots-session.service
 Before=xdg-desktop-autostart.target
 
 [Service]
+# no window about a crash, systemd starts it again at once. coredumpctl still has the details
+Environment=QS_DISABLE_CRASH_HANDLER=1
 ExecStart=/usr/bin/qs --path %E/hyprdots/shell
 Restart=always
 RestartSec=0.5

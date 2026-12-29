@@ -2,7 +2,9 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import Quickshell.Services.Notifications
+import qs.drop
 
 // takes notifications from programs, keeps the last 30
 Singleton {
@@ -10,6 +12,32 @@ Singleton {
     property var popups: []     // newest first: { key, notification or null, app, title, body, icon, image, urgency, count, value, until }
     property var history: []    // the same, newest first
     property int nextKey: 1
+    property int unread: 0
+    property bool quiet: false  // do not disturb: only critical ones pop up, the others go straight to the list
+    onQuietChanged: save()
+    onHistoryChanged: save()
+
+    // both survive a restart of the shell
+    property bool loaded: false
+    FileView {
+        id: file
+        path: Quickshell.statePath("notices.json")
+        blockLoading: true; printErrors: false
+        onLoaded: {
+            try { const j = JSON.parse(text()); root.quiet = j.quiet ?? false; root.history = j.history ?? []; root.nextKey = 1 + Math.max(0, ...root.history.map(h => h.key)) } catch (e) {}
+            root.loaded = true
+        }
+        onLoadFailed: root.loaded = true
+    }
+    function save(): void { if (loaded) file.setText(JSON.stringify({ quiet, history: history.map(h => Object.assign({}, h, { notification: null, image: "" })) })) }
+    function remember(entry: var): void {
+        // what our own scripts say about a value or a setting is not worth keeping
+        if (entry.app === "hyprdots" && !entry.actions) return
+        history = [Object.assign({}, entry, { notification: null, image: "" }), ...history.filter(h => h.key !== entry.key)].slice(0, 30)
+        if (Drops.name !== "notes") unread++
+    }
+    function remove(key: int): void { history = history.filter(h => h.key !== key) }
+    function clear(): void { history = []; unread = 0 }
 
     function seconds(urgency: int): int { return urgency === NotificationUrgency.Critical ? 0 : urgency === NotificationUrgency.Low ? 4 : 8 }
     function tag(n: var): string { return n.hints["x-canonical-private-synchronous"] ?? n.hints["x-dunst-stack-tag"] ?? "" }
@@ -21,23 +49,28 @@ Singleton {
             entry.count = entry.tag ? 1 : same.count + 1
             drop(same, false)
         }
+        if (quiet && entry.urgency !== NotificationUrgency.Critical && entry.app !== "hyprdots") {
+            remember(entry)
+            if (entry.notification) entry.notification.dismiss()
+            return
+        }
         popups = [entry, ...popups]
         if (popups.length > 5) drop(popups[popups.length - 1], true)
     }
     function local(title: string, body: string): void {
-        add({ key: nextKey++, notification: null, app: "hyprdots", tag: title, title, body, icon: "", image: "", urgency: 1, count: 1, value: -1, seconds: 8 })
+        add({ key: nextKey++, notification: null, app: "hyprdots", tag: title, title, body, icon: "", image: "", urgency: 1, count: 1, value: -1, seconds: 8, time: Date.now(), actions: false })
     }
     function drop(entry: var, keep: bool): void {
         if (!popups.some(p => p.key === entry.key)) return
         popups = popups.filter(p => p.key !== entry.key)
-        if (keep) history = [Object.assign({}, entry, { notification: null }), ...history].slice(0, 30)
+        if (keep) remember(entry)
         if (entry.notification) entry.notification.dismiss()
     }
     function closeAll(): void { for (const p of [...popups].reverse()) drop(p, true) }
     function last(): void {
         if (!history.length) return
         const [entry, ...rest] = history
-        history = rest
+        history = rest; unread = Math.max(0, unread - 1)
         popups = [Object.assign({}, entry, { key: nextKey++, seconds: 8 }), ...popups].slice(0, 5)
     }
 
@@ -51,7 +84,7 @@ Singleton {
         onNotification: n => {
             n.tracked = true
             const entry = {
-                key: root.nextKey++, notification: n, app: n.appName, tag: root.tag(n), title: n.summary, body: n.body,
+                key: root.nextKey++, notification: n, time: Date.now(), actions: n.actions.length > 0, file: n.appName === "hyprdots" ? n.hints["x-hyprdots-file"] ?? "" : "", app: n.appName, tag: root.tag(n), title: n.summary, body: n.body,
                 icon: n.appIcon, image: n.image, urgency: n.urgency, count: 1, value: n.hints["value"] ?? -1,
                 seconds: n.expireTimeout > 0 ? n.expireTimeout : n.expireTimeout === 0 ? 0 : root.seconds(n.urgency)
             }
@@ -62,5 +95,6 @@ Singleton {
     }
 
     GlobalShortcut { appid: "hyprdots"; name: "notifications-close"; description: "Close all notifications"; onPressed: root.closeAll() }
+    GlobalShortcut { appid: "hyprdots"; name: "notifications"; description: "Notifications so far"; onPressed: { const s = Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]; Drops.at = s.width; if (Drops.name === "notes") Drops.close(); else { Drops.screen = s; Drops.name = "notes" } } }
     GlobalShortcut { appid: "hyprdots"; name: "notifications-last"; description: "Last notification again"; onPressed: root.last() }
 }

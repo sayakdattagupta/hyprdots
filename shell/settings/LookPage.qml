@@ -103,4 +103,6 @@ Page {
     }
     LookSlider { title: "Blur strength"; words: "size"; available: LookState.on("BLUR"); key: "BLUR_SIZE"; from: 1; to: 20 }
     LookSlider { title: "Blur passes"; about: "More are softer and wider, and cost more"; words: "quality"; available: LookState.on("BLUR"); key: "BLUR_PASSES"; from: 1; to: 6 }
+    Setting { title: "Blur behind the overview"; about: "The wallpaper behind the workspaces"; words: "overview background wallpaper"
+              Toggle { on: LookState.on("OVERVIEW_BLUR"); onToggled: on => LookState.set({ OVERVIEW_BLUR: on ? "on" : "off" }) } }
 }

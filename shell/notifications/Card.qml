@@ -10,7 +10,7 @@ Panel {
     readonly property var note: modelData
     readonly property bool critical: note.urgency === NotificationUrgency.Critical
     readonly property bool low: note.urgency === NotificationUrgency.Low
-    readonly property string picture: note.image || (note.icon ? Quickshell.iconPath(note.icon, true) : "")
+    readonly property string picture: note.image || (note.icon ? (note.icon[0] === "/" ? "file://" + note.icon : Quickshell.iconPath(note.icon, true)) : "")
     readonly property var actions: (note.notification?.actions ?? []).filter(a => a.identifier !== "default")
 
     width: parent?.width ?? 0
@@ -29,6 +29,7 @@ Panel {
         onClicked: mouse => {
             if (mouse.button === Qt.RightButton) return Notices.closeAll()
             if (mouse.button === Qt.MiddleButton) root.note.notification?.actions.find(a => a.identifier === "default")?.invoke()
+            if (mouse.button === Qt.LeftButton && root.note.file) Run.script("open", root.note.file)
             Notices.drop(root.note, true)
         }
     }

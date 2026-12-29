@@ -34,7 +34,7 @@ one_of SHADOWS off soft hard; one_of BAR_STYLE islands floating full; one_of POP
 one_of BLUR_VARIANT kawase frost prism acrylic haze aurora drops heat_shimmer fluid_jar ripple water
 curves='(smooth|snappy|linear|spring|bouncy)'
 [[ $ANIM_OPEN =~ ^(off|fade|popin|slide|gnomed)\ $curves$ && $ANIM_CLOSE =~ ^(off|fade|popin|slide|gnomed)\ $curves$ && $ANIM_MOVE =~ ^(on|off)\ $curves$ \
-   && $ANIM_WORKSPACE =~ ^(off|fade|slide|slidevert|slidefade)\ $curves$ && $ANIM_LAYERS =~ ^(off|fade|popin|slide)\ $curves$ && $ANIM_FADE =~ ^(on|off)\ $curves$ ]] \
+   && $ANIM_WORKSPACE =~ ^(off|fade|slide|slidevert|slidefade)\ $curves$ && $ANIM_LAYERS =~ ^(off|fade|popin|slide)\ $curves$ && $ANIM_FADE =~ ^(on|off)\ $curves$ && $ANIM_OVERVIEW =~ ^(off|fade|zoom)\ $curves$ ]] \
     || die "one of the ANIM_ settings is not a style and a curve"
 [[ $OPACITY_SOLID != *[\"\\]* ]] || die "OPACITY_SOLID cannot contain quotes"
 
@@ -43,7 +43,7 @@ effects=true
 preset=$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/laptop-preset" 2>/dev/null || true)
 plain=$ROOT/effects-off; [[ -f $plain ]] || plain=$THEME_DIR/effects-off
 [[ $preset ]] && grep -qxF -- "$preset" "$plain" 2>/dev/null && effects=false
-if [[ $effects == false ]]; then BLUR=off SHADOWS=off TERM_OPACITY=1 BAR_OPACITY=1 POPUP_OPACITY=1; fi
+if [[ $effects == false ]]; then BLUR=off OVERVIEW_BLUR=off SHADOWS=off TERM_OPACITY=1 BAR_OPACITY=1 POPUP_OPACITY=1; fi
 
 # --- fonts and icons
 families=$(fc-list : family | tr ',' '\n')
@@ -69,6 +69,7 @@ opacity_active=$OPACITY_ACTIVE opacity_inactive=$OPACITY_INACTIVE popup_opacity=
 smart_gaps=$(bool "$SMART_GAPS") tearing=$(bool "$TEARING") is_dark=$( (( dark )) && echo true || echo false)
 blur=$(on "$BLUR" && echo on || echo off) blur_size=$BLUR_SIZE blur_passes=$BLUR_PASSES blur_variant=$BLUR_VARIANT
 wobble=$(on "$WOBBLE" && echo on || echo off) motion_blur=$(on "$MOTION_BLUR" && echo on || echo off)
+overview_blur=$(bool "$OVERVIEW_BLUR") anim_overview=$ANIM_OVERVIEW wallpaper_mode=$WALLPAPER_MODE
 animations=$([[ $ANIMATIONS == off ]] && echo off || echo on) anim_speed=$ANIM_SPEED term_opacity=$TERM_OPACITY bar_style=$BAR_STYLE
 anim_open=$ANIM_OPEN anim_close=$ANIM_CLOSE anim_move=$ANIM_MOVE anim_workspace=$ANIM_WORKSPACE anim_layers=$ANIM_LAYERS anim_fade=$ANIM_FADE
 nvim_border=rounded; (( ${RADIUS%.*} > 0 )) || nvim_border=single
@@ -104,20 +105,24 @@ icons_json=${icons_json%, }
 
 colors=(bg bg_alt surface overlay fg fg_dim muted accent accent2 on_accent urgent warn ok)
 for v in "${colors[@]}"; do printf -v "${v}_hex" %s "${!v#\#}"; done
+rgb_of() { printf "%d,%d,%d" "0x${1:1:2}" "0x${1:3:2}" "0x${1:5:2}"; }
+accent_rgb=$(rgb_of "$accent") accent2_rgb=$(rgb_of "$accent2")
+view_text=$(awk -v p="$font_px" -v s="$SCALE" 'BEGIN { printf "%d", p * s * 0.9 }')
 vars=(root scale font term_font font_size term_font_size font_px gaps_inner gaps_outer border radius roundness smart_gaps shadows shadow_size
       border_color border_idle popup_border popup_px popup_border_hex popup_alpha opacity_active opacity_inactive popup_opacity opacity_solid inactive_dim
       blur blur_size blur_passes blur_variant wobble motion_blur effects animations anim_speed anim_open anim_close anim_move anim_workspace anim_layers anim_fade
       term_opacity bar_style bar_position bar_height bar_border bar_opacity bar_modules ws_style is_dark tearing lock_picture lock_border
       clock_format clock_format_alt terminal touchpad_speed mouse_speed hypr_mod vrr nvim_background color_scheme gtk_theme
-      dots_rounding nvim_bg nvim_border small_radius dpi x_cursor_size palette_name icons_json PALETTE WALLPAPER ICONS
+      dots_rounding overview_blur anim_overview wallpaper_mode accent_rgb accent2_rgb view_text nvim_bg nvim_border small_radius dpi x_cursor_size palette_name icons_json PALETTE WALLPAPER ICONS
       ff_accent ff_accent2 ff_fg ff_muted ff_ok ff_warn ff_urgent
       "${colors[@]}" "${colors[@]/%/_hex}" color{0..15} "${icon_vars[@]}")
 for v in "${vars[@]}"; do export "TPL_$v=${!v}"; done
 
-render() { # render <template> <file below generated/>. An unchanged file is left alone, so nothing reloads for no reason
+if (( dark )); then export TPL_adwaita_css=gtk-contained-dark TPL_default_css=Default-dark; else export TPL_adwaita_css=gtk-contained TPL_default_css=Default-light; fi
+render() { # render <template> <file below generated/> [more perl]. An unchanged file is left alone, so nothing reloads for no reason
     local out="$OUT/$2"
     mkdir -p "${out%/*}"
-    perl -pe 's/\{\{(\w+)\}\}/exists $ENV{"TPL_$1"} ? $ENV{"TPL_$1"} : die "undefined placeholder {{$1}} in $ARGV\n"/ge' \
+    perl -pe 's/\{\{(\w+)\}\}/exists $ENV{"TPL_$1"} ? $ENV{"TPL_$1"} : die "undefined placeholder {{$1}} in $ARGV\n"/ge;'"${3:-}" \
         "$THEME_DIR/templates/$1" > "$out.tmp" || die "could not write $2"
     if cmp -s "$out.tmp" "$out"; then rm "$out.tmp"; else mv "$out.tmp" "$out"; changed+=" $2 "; fi
 }
@@ -132,6 +137,35 @@ render fastfetch.jsonc  fastfetch.jsonc
 render nvim-colors.lua  nvim/colors/palette.lua
 render Xresources       Xresources
 render session.env      session.env
+render swayimg.lua       swayimg.lua
+render mpv.conf          mpv/mpv.conf
+render mpv-osc.conf      mpv/script-opts/osc.conf
+render zathurarc         zathura/zathurarc
+# GTK's own rules are very specific. An id that nothing has makes ours win against all of them
+strong='if (/^([^\s@\/{}][^{}]*?)\s*\{/) { my $all = $1; my $new = join(", ", map { s/^\s+|\s+$//gr . ":not(#x)" } split /,/, $all); s/^\Q$all\E/$new/ }'
+for dark_or_not in gtk gtk-dark; do   # GTK asks for either, both are this palette
+    render gtk3.css "gtk/gtk-3.0/$dark_or_not.css" "$strong"
+    render gtk4.css "gtk/gtk-4.0/$dark_or_not.css" "$strong"
+done
+render gtk-index.theme   gtk/index.theme
+render icons-index.theme icons/index.theme
+for icon in folder folder-open folder-documents folder-download folder-music folder-pictures folder-videos folder-publicshare folder-templates \
+            user-home user-desktop user-trash user-trash-full folder-remote; do
+    case $icon in
+        *documents)   sign='<path d="M26 34h12M26 39h12M26 44h8"/>' ;;
+        *download)    sign='<path d="M32 31v13M26 38l6 6 6-6"/>' ;;
+        *music)       sign='<path d="M29 45V32l9-2v12M25 45h4v-3h-4zM34 42h4v-3h-4z"/>' ;;
+        *pictures)    sign='<path d="M25 31h14v13H25zM25 42l5-5 4 4 2-2 3 3"/>' ;;
+        *videos)      sign='<path d="M27 31l12 7-12 7z"/>' ;;
+        user-home)    sign='<path d="M25 38l7-7 7 7M27 37v8h10v-8"/>' ;;
+        user-desktop) sign='<path d="M25 31h14v10H25zM32 41v4M28 45h8"/>' ;;
+        user-trash*)  sign='<path d="M26 33h12M28 33v12h8V33M31 30h2"/>' ;;
+        *remote)      sign='<path d="M26 32h12v5H26zM26 40h12v5H26z"/>' ;;
+        *)            sign="" ;;
+    esac
+    export TPL_sign=$sign
+    render folder.svg "icons/scalable/places/$icon.svg"
+done
 
 echo "theme: wrote '$name' (scale $SCALE, font '$FONT', icons $ICONS) to $OUT"
 
@@ -143,7 +177,19 @@ if touched theme.lua; then
     if [[ $core == "$(grep -m1 'core = ' "$OUT/theme.lua")" && $(hyprctl eval 'RELOOK()') == ok ]]; then :
     else hyprctl -q reload || warn "Hyprland did not reload"; fi
 fi
-if touched session.env || touched Xresources; then "$ROOT/bin/session" theme || warn "could not set the GTK and X11 settings"; fi
+# Firefox: its fonts follow GTK, only code on web pages needs setting. Both sessions share its profile, so this stays out
+# as long as i3 uses the same fonts. If not, the theme that was applied last wins, after a restart of Firefox
+i3_conf="${XDG_CONFIG_HOME:-$HOME/.config}/theme/theme.conf"
+same=$( [[ -f $i3_conf ]] && ( set +u; source "$i3_conf"; [[ "$TERM_FONT $FONT_SIZE" == "$term_font $font_size" ]] ) && echo yes || true)
+for prefs in "$HOME"/.config/mozilla/firefox/*/prefs.js "$HOME"/.mozilla/firefox/*/prefs.js; do
+    [[ -f $prefs ]] || continue
+    userjs="${prefs%/*}/user.js"
+    if [[ $same ]]; then [[ ! -f $userjs ]] || ! grep -q '^// >>> hyprdots' "$userjs" || sed -i '/^\/\/ >>> hyprdots/,/^\/\/ <<< hyprdots/d' "$userjs"; continue; fi
+    touch "$userjs"; sed -i '/^\/\/ >>> hyprdots/,/^\/\/ <<< hyprdots/d' "$userjs"
+    printf '// >>> hyprdots (theme/apply.sh)\nuser_pref("font.name.monospace.x-western", "%s");\nuser_pref("font.size.monospace.x-western", %s);\n// <<< hyprdots\n' \
+        "$term_font" "$(awk -v s="$font_size" 'BEGIN { printf "%d", s * 7 / 6 + 0.5 }')" >> "$userjs"
+done
+if touched session.env || touched Xresources || touched gtk/gtk-3.0/gtk.css || touched icons/scalable/places/folder.svg; then "$ROOT/bin/session" theme || warn "could not set the GTK and X11 settings"; fi
 shown=$(cat "$OUT/.wallpaper" 2>/dev/null || true)
 if [[ $shown != "$WALLPAPER|$WALLPAPER_MODE|$bg" ]]; then
     "$ROOT/bin/wallpaper" restore && echo "$WALLPAPER|$WALLPAPER_MODE|$bg" > "$OUT/.wallpaper" || warn "could not set the wallpaper"

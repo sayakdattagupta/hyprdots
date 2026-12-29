@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# usage: record <screen | area | window> [sound | voice] | record stop | record toggle [sound | voice]
+#   a window is recorded wherever it is, also covered or on another workspace
+#   sound records what is playing, voice also the microphone. The bar shows a running recording, a click there stops it
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+source "$ROOT/bin/pictures.sh"
+UNIT=hyprdots-record.service
+STATE_FILE="$RUN/recording"   # what the bar shows. Always there, empty when nothing is recorded
+[[ -e $STATE_FILE ]] || : > "$STATE_FILE"
+running() { systemctl --user is-active -q $UNIT; }
+
+# programs stop drawing when nobody sees them, a window that is recorded has to go on
+keep_drawing() { hyprctl -q dispatch "hl.dsp.window.set_prop({ window = \"address:$1\", prop = \"render_unfocused\", value = \"$2\" })"; }
+
+start() {
+    running && fail "A recording is running already"
+    local what=$1 file folder source=() sound=() area window=""
+    folder=$(folder_of VIDEOS Videos)/Recordings; mkdir -p "$folder"
+    file="$folder/$(date +%Y-%m-%d_%H-%M-%S).mp4"
+    if [[ $what == area ]]; then
+        area=$(choose_area -f '%wx%h+%x+%y') || exit 0
+        source=(-w region -region "$area")
+    elif [[ $what == window ]]; then
+        window=$(choose_window) && [[ $window == 0x* ]] || exit 0
+        printf %s "$window" > "$RUN/share-window"   # answers the question of the portal, see share-picker
+        keep_drawing "$window" 1; printf %s "$window" > "$RUN/recorded-window"
+        source=(-w portal -restore-portal-session no)
+    else source=(-w "$(hyprctl activeworkspace -j | jq -r .monitor)"); fi
+    case ${2:-} in sound) sound=(-a default_output) ;; voice) sound=(-a "default_output|default_input") ;; esac
+    systemctl --user reset-failed $UNIT 2>/dev/null
+    # as a service: it goes on when the shell restarts, and SIGINT lets it finish the file properly
+    systemd-run --user --quiet --collect --unit=$UNIT -p KillSignal=SIGINT -p TimeoutStopSec=15 -p "ExecStopPost=$ROOT/bin/record done $file" \
+        "${HYPRDOTS_RECORDER:-gpu-screen-recorder}" "${source[@]}" -f 60 "${sound[@]}" -cursor yes -o "$file" || fail "The recorder did not start"
+    if [[ $window ]]; then   # the portal takes the note when it answers. It does not while another question of it is open
+        for (( i = 0; i < 40; i++ )); do [[ -e $RUN/share-window ]] || break; sleep 0.1; done
+        if [[ -e $RUN/share-window ]]; then
+            echo "Is a question about sharing the screen still open somewhere? Answer that first" > "$RUN/record-why"
+            systemctl --user kill -s KILL $UNIT; exit 1   # it does not listen while it waits, and there is no file to lose
+        fi
+    fi
+    printf '{"start":%s,"what":"%s","window":"%s","file":"%s"}' "$EPOCHSECONDS" "$what" "${window#0x}" "$file" > "$STATE_FILE"
+}
+finished() { # finished <file>: tells about it, and offers what to do
+    local file=$1
+    if [[ ! -s $file ]]; then
+        say "Nothing was recorded" record "$(cat "$RUN/record-why" 2>/dev/null || echo "journalctl --user -u $UNIT says why")"
+        rm -f "$RUN/record-why"; exit
+    fi
+    case $(notify-send -a hyprdots -h "string:x-hyprdots-file:$file" -A play=Play -A folder=Folder -A delete=Delete "Recording saved" "${file##*/}, $(du -h "$file" | cut -f1)") in
+        play)   open_file "$file" ;;
+        folder) open_file "${file%/*}" ;;
+        delete) rm -f "$file" ;;
+    esac
+}
+case ${1:-} in
+    screen|area|window) start "$@" ;;
+    stop)   running && systemctl --user stop $UNIT ;;
+    toggle) if running; then systemctl --user stop $UNIT; else start screen "${2:-}"; fi ;;
+    done)   : > "$STATE_FILE"   # called by the service when it ends, whatever the reason
+            [[ -s $RUN/recorded-window ]] && { keep_drawing "$(<"$RUN/recorded-window")" unset; rm -f "$RUN/recorded-window" "$RUN/share-window"; }
+            systemd-run --user --quiet --collect "$ROOT/bin/record" finished "$2" ;;
+    finished) finished "$2" ;;
+    init)   running || : > "$STATE_FILE" ;;
+    *) sed -n '2,4s/^# //p' "$0" >&2; exit 1 ;;
+esac

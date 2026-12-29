@@ -1,0 +1,37 @@
+import QtQuick
+import Quickshell
+import qs.common
+import qs.drop
+
+// only there while something listens, watches or records
+Row {
+    id: root
+    height: Theme.barHeight
+    readonly property bool shown: Privacy.recording !== null || Privacy.shared || Privacy.cameras.length > 0 || Privacy.mics.length > 0
+    function details(item) { Drops.toggle("privacy", item, item.QsWindow.window.screen) }
+
+    BarItem {   // recording: a click stops it
+        visible: Privacy.recording !== null
+        glyph: Theme.ic.record ?? "REC"; glyphColor: Theme.urgent
+        text: Privacy.clock(); textColor: Theme.urgent
+        onClicked: button => { if (button === Qt.LeftButton) Run.script("record", "stop"); else root.details(this) }
+    }
+    BarItem {
+        visible: Privacy.shared
+        glyph: Theme.ic.share ?? "SHARE"; glyphColor: Theme.urgent
+        active: Drops.name === "privacy"
+        onClicked: root.details(this)
+    }
+    BarItem {
+        visible: Privacy.cameras.length > 0
+        glyph: Theme.ic.camera ?? "CAM"; glyphColor: Theme.ok
+        active: Drops.name === "privacy"
+        onClicked: root.details(this)
+    }
+    BarItem {   // middle click mutes, like the volume
+        visible: Privacy.mics.length > 0
+        glyph: (Privacy.micMuted ? Theme.ic.mic_off : Theme.ic.mic) ?? "MIC"; glyphColor: Privacy.micMuted ? Theme.muted : Theme.warn
+        active: Drops.name === "privacy"
+        onClicked: button => { if (button === Qt.MiddleButton) Run.command(["pactl", "set-source-mute", "@DEFAULT_SOURCE@", "toggle"], ""); else root.details(this) }
+    }
+}

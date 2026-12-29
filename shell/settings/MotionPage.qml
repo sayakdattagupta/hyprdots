@@ -7,9 +7,9 @@ Page {
     readonly property var n: LookState.now
     readonly property bool on: LookState.on("ANIMATIONS")
     readonly property var presets: ({
-        Snappy: { ANIMATIONS: "on", ANIM_SPEED: "1", ANIM_OPEN: "popin snappy", ANIM_CLOSE: "popin snappy", ANIM_MOVE: "on snappy", ANIM_WORKSPACE: "slide snappy", ANIM_LAYERS: "slide snappy", ANIM_FADE: "on snappy" },
-        Smooth: { ANIMATIONS: "on", ANIM_SPEED: "1.6", ANIM_OPEN: "popin spring", ANIM_CLOSE: "popin smooth", ANIM_MOVE: "on spring", ANIM_WORKSPACE: "slidefade smooth", ANIM_LAYERS: "slide smooth", ANIM_FADE: "on smooth" },
-        Bouncy: { ANIMATIONS: "on", ANIM_SPEED: "1.4", ANIM_OPEN: "popin bouncy", ANIM_CLOSE: "popin smooth", ANIM_MOVE: "on bouncy", ANIM_WORKSPACE: "slide bouncy", ANIM_LAYERS: "popin bouncy", ANIM_FADE: "on smooth" }
+        Snappy: { ANIMATIONS: "on", ANIM_SPEED: "1", ANIM_OPEN: "popin snappy", ANIM_CLOSE: "popin snappy", ANIM_MOVE: "on snappy", ANIM_WORKSPACE: "slide snappy", ANIM_LAYERS: "slide snappy", ANIM_FADE: "on snappy", ANIM_OVERVIEW: "zoom snappy" },
+        Smooth: { ANIMATIONS: "on", ANIM_SPEED: "1.6", ANIM_OPEN: "popin spring", ANIM_CLOSE: "popin smooth", ANIM_MOVE: "on spring", ANIM_WORKSPACE: "slidefade smooth", ANIM_LAYERS: "slide smooth", ANIM_FADE: "on smooth", ANIM_OVERVIEW: "zoom smooth" },
+        Bouncy: { ANIMATIONS: "on", ANIM_SPEED: "1.4", ANIM_OPEN: "popin bouncy", ANIM_CLOSE: "popin smooth", ANIM_MOVE: "on bouncy", ANIM_WORKSPACE: "slide bouncy", ANIM_LAYERS: "popin bouncy", ANIM_FADE: "on smooth", ANIM_OVERVIEW: "zoom smooth" }
     })
     readonly property string current: !on ? "Off" : Object.keys(presets).find(k => Object.entries(presets[k]).every(([a, b]) => n[a] === b || Number(n[a]) === Number(b))) ?? ""
 
@@ -44,6 +44,7 @@ Page {
     Kind { title: "Windows move"; key: "ANIM_MOVE"; styles: [["off", "Off"], ["on", "On"]] }
     Kind { title: "Workspaces"; key: "ANIM_WORKSPACE"; styles: [["off", "Off"], ["fade", "Fade"], ["slide", "Slide"], ["slidefade", "Glide"], ["slidevert", "Upwards"]] }
     Kind { title: "Menus and notifications"; key: "ANIM_LAYERS"; styles: [["off", "Off"], ["fade", "Fade"], ["popin", "Grow"], ["slide", "Slide"]] }
+    Kind { title: "Overview"; key: "ANIM_OVERVIEW"; styles: [["off", "Off"], ["fade", "Fade"], ["zoom", "Zoom"]] }
     Kind { title: "Fading"; key: "ANIM_FADE"; styles: [["off", "Off"], ["on", "On"]] }
     Setting { title: "Wobbly windows"; about: "Windows bend while you move them"; words: "wobble compiz"; available: page.on
               Toggle { on: LookState.on("WOBBLE"); onToggled: on => LookState.set({ WOBBLE: on ? "on" : "off" }) } }

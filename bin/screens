@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# usage: screens json | screens set <description> <place | mode | scale> <value> | screens forget <description>
+# How external screens are arranged. Remembered by the screen's own name, so each one comes back as you left it
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+SAVED="$ROOT/screens.json"
+[[ -s $SAVED ]] || echo '{}' > "$SAVED"
+write_lua() { # hypr/monitors.lua reads this one
+    jq -r '"return {", (to_entries[] | "    { output = \("desc:" + .key | tojson), place = \(.value.place // "right" | tojson), mode = \(.value.mode // "preferred" | tojson), scale = \(.value.scale // "auto" | tojson) },"), "}"' "$SAVED" > "$ROOT/screens.lua"
+}
+case ${1:-} in
+    json) hyprctl monitors all -j | jq -c --slurpfile saved "$SAVED" '[.[] | select(.name | startswith("eDP") | not) | select(.description != "")
+              | { name, desc: .description, size: "\(.width)x\(.height)", rate: (.refreshRate | round), disabled, scale } + { saved: ($saved[0][.description] // {}) }]' ;;
+    set)
+        [[ $2 && $2 != *[\"\\]* ]] || fail "No such screen"
+        case $3:$4 in
+            place:right|place:left|place:up|place:down|place:mirror|place:off|mode:preferred|mode:highres|mode:highrr|scale:auto) ;;
+            scale:*) [[ $4 =~ ^[0-9](\.[0-9]{1,4})?$ ]] && awk -v v="$4" 'BEGIN { exit !(v >= 0.5 && v <= 4) }' || fail "Use a number from 0.5 to 4" ;;
+            *) fail "No such setting" ;;
+        esac
+        new=$(jq --arg d "$2" --arg k "$3" --arg v "$4" '.[$d][$k] = $v' "$SAVED") && printf '%s\n' "$new" > "$SAVED"
+        write_lua; hyprctl -q reload ;;
+    forget) new=$(jq --arg d "$2" 'del(.[$d])' "$SAVED") && printf '%s\n' "$new" > "$SAVED"; write_lua; hyprctl -q reload ;;
+    *) sed -n '2s/^# //p' "$0" >&2; exit 1 ;;
+esac

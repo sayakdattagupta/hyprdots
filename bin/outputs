@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# usage: outputs <set <device> [<device>...] | off>
+#   set plays on all of these at once, each keeps its own volume. pactl list short sinks shows their names
+# The faster devices wait for the slowest one (Bluetooth), so there is no echo
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+NOTE="$RUN/outputs"   # what the shell shows: { sinks, before }
+exec 8>"$RUN/outputs.lock"; flock 8
+modules() { pactl list short modules | awk '/sink_name=hyprdots_multi_/ { print $1 }'; }
+exists()  { pactl list short sinks | cut -f2 | grep -qxF -- "$1"; }
+
+case ${1:-} in
+    set)
+        shift; (( $# )) || fail "Choose at least one device"
+        for sink in "$@"; do [[ $sink =~ ^[A-Za-z0-9_.:+-]+$ && $sink != hyprdots_multi_* ]] && exists "$sink" || fail "There is no device called $sink"; done
+        old=$(modules) now=$(pactl get-default-sink) volume=100%
+        if [[ $now == hyprdots_multi_* ]]; then before=$(jq -r '.before // ""' "$NOTE" 2>/dev/null); volume=$(pactl get-sink-volume "$now" | grep -o '[0-9]*%' | head -1); else before=$now; fi
+        # the new one is there before the old one goes, so the sound does not jump to another device in between
+        name=hyprdots_multi_a; ! exists $name || name=hyprdots_multi_b
+        pactl load-module module-combine-sink sink_name=$name "sinks=$(IFS=,; echo "$*")" latency_compensate=true \
+            'sink_properties=device.description="Several\ devices"' >/dev/null || fail "PipeWire could not put them together"
+        for (( i = 0; i < 20; i++ )); do exists $name && break; sleep 0.05; done
+        pactl set-sink-volume $name "$volume"; pactl set-sink-mute $name 0
+        jq -nc --arg before "$before" '{ sinks: $ARGS.positional, before: $before }' --args "$@" > "$NOTE.new" && mv "$NOTE.new" "$NOTE"
+        pactl set-default-sink $name
+        [[ -z $old ]] || { sleep 0.15; for id in $old; do pactl unload-module "$id"; done; }
+        ;;
+    off)
+        old=$(modules)
+        if [[ $(pactl get-default-sink) == hyprdots_multi_* ]]; then
+            # back to what was used before, or to one of them that is still there
+            while IFS= read -r sink; do [[ $sink ]] && exists "$sink" && { pactl set-default-sink "$sink"; break; }; done < <(jq -r '.before, .sinks[]' "$NOTE" 2>/dev/null)
+            sleep 0.15
+        fi
+        for id in $old; do pactl unload-module "$id"; done
+        rm -f "$NOTE"
+        ;;
+    *) sed -n '2,3s/^# //p' "$0" >&2; exit 1 ;;
+esac
+exit 0

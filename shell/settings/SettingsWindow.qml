@@ -80,6 +80,7 @@ FloatingWindow {
                 // ---------------------------------------------------------------- screen
                 Page {
                     name: "Screen"; query: root.query
+                    Screens {}
                     Setting {
                         title: "Brightness"; words: "light backlight"; available: (root.s.light ?? null) !== null
                         Label { text: Math.round(light.shown) + "%"; color: Theme.fgDim }

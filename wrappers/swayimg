@@ -1,0 +1,3 @@
+#!/bin/sh
+# only in PATH under Hyprland: this theme's settings
+exec /usr/bin/swayimg --config="$(dirname "$(dirname "$(readlink -f "$0")")")/generated/swayimg.lua" "$@"

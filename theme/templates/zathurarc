@@ -1,0 +1,43 @@
+# written by theme/apply.sh
+set font "{{font}} {{font_size}}"
+set default-bg "{{bg}}"
+set default-fg "{{fg}}"
+set statusbar-bg "{{bg_alt}}"
+set statusbar-fg "{{fg_dim}}"
+set inputbar-bg "{{surface}}"
+set inputbar-fg "{{fg}}"
+set completion-bg "{{surface}}"
+set completion-fg "{{fg}}"
+set completion-highlight-bg "{{accent}}"
+set completion-highlight-fg "{{on_accent}}"
+set completion-group-bg "{{surface}}"
+set completion-group-fg "{{fg_dim}}"
+set notification-bg "{{surface}}"
+set notification-fg "{{fg}}"
+set notification-error-bg "{{urgent}}"
+set notification-error-fg "{{on_accent}}"
+set notification-warning-bg "{{warn}}"
+set notification-warning-fg "{{on_accent}}"
+set index-bg "{{bg}}"
+set index-fg "{{fg}}"
+set index-active-bg "{{accent}}"
+set index-active-fg "{{on_accent}}"
+set highlight-color "rgba({{accent2_rgb}},0.35)"
+set highlight-active-color "rgba({{accent_rgb}},0.5)"
+set render-loading-bg "{{bg}}"
+set render-loading-fg "{{fg_dim}}"
+set recolor-lightcolor "{{bg}}"
+set recolor-darkcolor "{{fg}}"
+set recolor-keephue true
+set selection-clipboard clipboard
+set adjust-open width
+set page-v-padding 8
+set page-h-padding 8
+set scroll-step 80
+set guioptions sv
+set window-title-basename true
+set statusbar-basename true
+# i turns the page dark and back
+map i recolor
+map f toggle_fullscreen
+map <F11> toggle_fullscreen

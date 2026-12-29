@@ -37,7 +37,13 @@ PanelWindow {
             Title { room: clock.x - left.x - x - 40 }
         }
         Island { id: clock; anchors.horizontalCenter: parent.horizontalCenter; Clock {} }
+        Island {   // left of the rest, and only there when something is in use
+            visible: indicators.shown
+            anchors { right: right.left; rightMargin: Theme.barStyle === "islands" ? 6 : 0 }
+            Indicators { id: indicators }
+        }
         Island {
+            id: right
             anchors.right: parent.right
             Repeater {
                 model: (Theme.t.bar_modules ?? "pulseaudio network bluetooth battery tray power").split(/\s+/).filter(m => m)
@@ -45,7 +51,7 @@ PanelWindow {
                     required property string modelData
                     readonly property var known: ({
                         pulseaudio: "Volume", network: "Wifi", bluetooth: "BluetoothState", battery: "Battery",
-                        tray: "Tray", power: "Power", cpu: "Cpu", memory: "Memory", filesystem: "Storage"
+                        tray: "Tray", notifications: "Bell", power: "Power", cpu: "Cpu", memory: "Memory", filesystem: "Storage"
                     })
                     visible: item?.shown ?? false
                     source: known[modelData] ? known[modelData] + ".qml" : ""
