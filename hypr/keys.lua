@@ -27,6 +27,8 @@ end
 section("Programs")
 bind("MOD + Return", "Terminal", run(terminal))
 bind("MOD + SHIFT + Return", "Files", run("thunar"))
+-- with both keys, some keyboards swap them
+for _, key in ipairs({ "ALT", "SUPER" }) do bind(key .. " + space", "Search: programs, files, clipboard, scratchpad, sums", shell("search", bin .. "fuzzel")) end
 bind("MOD + D", "Launcher", shell("launcher", bin .. "fuzzel"))
 bind("MOD + SHIFT + D", "Plain launcher, works without the shell", run(bin .. "fuzzel"))
 bind("MOD + Tab", "Window switcher", shell("windows"))
@@ -138,7 +140,7 @@ bind("MOD + E", "Dissolve the group, or turn the split", function()
     if w and w.group then go(hl.dsp.group.toggle()) else go(hl.dsp.layout("togglesplit")) end
 end)
 bind("MOD + SHIFT + space", "Float or tile", hl.dsp.window.float({ action = "toggle" }))
-bind("MOD + space", "Focus between floating and tiled", function()
+bind("MOD + CTRL + space", "Focus between floating and tiled", function()
     local ws, now = hl.get_active_workspace(), hl.get_active_window()
     if not ws then return end
     local want, best = not (now and now.floating), nil

@@ -1,0 +1,427 @@
+#!/usr/bin/env python3
+# usage: search              one question per line on stdin as {"n": 1, "q": "text", "files": 6}, one answer per line as JSON. For the search window
+#        search <text>       the same once, in a terminal. "search 15% of 240" calculates
+# Looks through the folders each time it starts, so nothing is stored about your files. "/" at the start searches the whole system.
+import heapq, json, math, os, queue, re, sys, threading, time, unicodedata
+from fractions import Fraction
+
+HOME = os.path.expanduser("~")
+
+
+# ---------------------------------------------------------------- files
+class Tree:
+    """all files below some folders, read in the background"""
+    def __init__(self, roots, skip_paths=(), skip_names=()):
+        self.roots, self.paths, self.names = roots, set(skip_paths), set(skip_names)
+        self.items = []                    # (name to compare, whole path to compare, path, is a folder, hidden)
+        self.done = threading.Event()
+        threading.Thread(target=self.read, daemon=True).start()
+
+    def read(self):
+        todo = [(root, False) for root in self.roots]
+        while todo:
+            folder, hidden = todo.pop()
+            try:
+                with os.scandir(folder) as entries:
+                    for e in entries:
+                        if e.path in self.paths or e.name.startswith(".~lock."):
+                            continue
+                        is_folder = e.is_dir(follow_symlinks=False)
+                        secret = hidden or e.name.startswith(".")
+                        try:
+                            e.path.encode()
+                        except UnicodeEncodeError:
+                            continue
+                        self.items.append((plain(e.name), plain(e.path), e.path, is_folder, secret))
+                        if is_folder and e.name not in self.names:
+                            todo.append((e.path, secret))
+            except OSError:
+                pass
+        self.done.set()
+
+
+def plain(text):
+    """small letters without accents"""
+    text = text.lower()
+    return text if text.isascii() else "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+
+
+JUNK = ("node_modules", "__pycache__", ".git", ".venv", "venv", ".cache", "Cache", "cache2", "Trash", "site-packages")
+home = None
+system = None
+
+
+def trees():
+    global home
+    home = Tree([HOME] + [d for d in ("/run/media/" + os.environ.get("USER", ""), "/mnt", "/media") if os.path.isdir(d)], skip_names=JUNK)
+
+
+def whole():
+    global system
+    if system is None:
+        system = Tree(["/"], skip_paths=("/proc", "/sys", "/dev", "/run", "/tmp", "/var/cache", "/var/lib/pacman", "/lost+found", HOME), skip_names=JUNK)
+    return system
+
+
+def points(item, words):
+    name, path = item[0], item[1]
+    if "-backup-" in path and not any("backup" in w for w in words):   # the same files again, from install.sh
+        return None
+    total = 0
+    for word in words:
+        at = name.find(word)
+        if at >= 0:
+            total += 40 + (25 if at == 0 else 15 if not name[at - 1].isalnum() else 0) + (30 if name == word or name.rsplit(".", 1)[0] == word else 0)
+        elif word in path:
+            total += 8
+        else:
+            return None
+    # at least one word has to be in the name itself, or everything in a folder is found
+    return total - path.count("/") * 1.5 - len(name) * 0.1 if total > 8 * len(words) else None
+
+
+def best(items, words, count, hidden):
+    found = []
+    for item in items:
+        if item[4] == hidden or hidden is None:
+            p = points(item, words)
+            if p is not None:
+                found.append((p, item[2], item[3]))
+    top = heapq.nlargest(max(60, count * 3), found)
+    now, out = time.time(), []
+    for p, path, is_folder in top:
+        try:
+            age = (now - os.stat(path).st_mtime) / 86400
+        except OSError:
+            continue
+        out.append((p + 12 / (1 + max(0, age) / 7), path, is_folder))   # new ones first when the rest is the same
+    return [(path, is_folder) for p, path, is_folder in sorted(out, key=lambda o: (-o[0], o[1]))[:count]]
+
+
+def recent(count):
+    found = []
+    for name, _, path, is_folder, hidden in home.items:
+        if not hidden and not is_folder:
+            try:
+                found.append((os.stat(path).st_mtime, path))
+            except OSError:
+                pass
+    return [(path, False) for _, path in heapq.nlargest(count, found)]
+
+
+def files(text, count, deep):
+    home.done.wait(3)
+    words = plain(text).split()
+    if not words:
+        return recent(count)
+    if text.startswith("/"):
+        whole().done.wait(6)
+        words = [w.lstrip("/") if i == 0 and w.count("/") == 1 else w for i, w in enumerate(words)]
+        words = [w for w in words if w]
+        everything = system.items + home.items
+        if "/" in text[1:]:   # looks like a path
+            start = plain(text)
+            exact = sorted((len(i[1]), i[2], i[3]) for i in everything if i[1].startswith(start))[:count]
+            if exact:
+                return [(p, d) for _, p, d in exact]
+        return best(everything, words, count, None) if words else []
+    out = best(home.items, words, count, False)
+    left = min(deep, count - len(out))
+    if left > 0 and max(map(len, words)) >= 3:
+        more = best(home.items, words, left, True)          # then what is in hidden folders
+        if len(more) < left:
+            whole().done.wait(4)
+            more += best(system.items, words, left - len(more), None)    # and then the system
+        out += more
+    return out
+
+
+def shown(path, is_folder):
+    folder = os.path.dirname(path)
+    return {"path": path, "name": os.path.basename(path), "folder": is_folder,
+            "where": "~" + folder[len(HOME):] if folder == HOME or folder.startswith(HOME + "/") else folder}
+
+
+# ---------------------------------------------------------------- calculating
+class NoSum(Exception):
+    pass
+
+
+class Percent:
+    def __init__(self, value):
+        self.value = value
+
+
+def exact(x):
+    return Fraction(x) if not isinstance(x, float) else x
+
+
+def power(a, b):
+    if isinstance(a, Fraction) and isinstance(b, Fraction) and b.denominator == 1:
+        if abs(b) * max(a.numerator.bit_length(), a.denominator.bit_length()) > 20000 or (a == 0 and b < 0):
+            raise NoSum
+        return a ** int(b)
+    out = float(a) ** float(b)
+    if isinstance(out, complex):
+        raise NoSum
+    return out
+
+
+def root(x):
+    if isinstance(x, Fraction) and x >= 0:   # √16 is 4, not 4.0000001
+        n, d = math.isqrt(x.numerator), math.isqrt(x.denominator)
+        if n * n == x.numerator and d * d == x.denominator:
+            return Fraction(n, d)
+    return math.sqrt(x)
+
+
+def factorial(x):
+    if not isinstance(x, Fraction) or x.denominator != 1 or not 0 <= x <= 1000:
+        raise NoSum
+    return Fraction(math.factorial(int(x)))
+
+
+FUNCTIONS = {"sqrt": root, "cbrt": lambda x: math.cbrt(x), "abs": abs, "round": lambda x, n=Fraction(0): Fraction(round(exact(x), int(n))), "floor": lambda x: Fraction(math.floor(x)), "ceil": lambda x: Fraction(math.ceil(x)),
+             "sin": math.sin, "cos": math.cos, "tan": math.tan, "asin": math.asin, "acos": math.acos, "atan": math.atan, "ln": math.log, "log": lambda x, b=None: math.log10(x) if b is None else math.log(x, b),
+             "log10": math.log10, "log2": math.log2, "exp": math.exp, "min": min, "max": max, "fact": factorial}
+NUMBERS = {"pi": math.pi, "π": math.pi, "e": math.e, "tau": math.tau}
+TOKEN = re.compile(r"\s*(?:(0x[0-9a-f]+|0b[01]+)|((?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+(?![\w.]))?)|(sqrt|[a-z]+(?:10|2)?(?=\s*\()|[a-zπ]+)|(\*\*|[-+*/^%()!,°√]))")
+
+
+class Sum:
+    """a + b, a * b, a ^ b, brackets, functions and percent, nothing else. Never runs what was typed"""
+    def __init__(self, text):
+        text = text.lower().strip().lstrip("=").strip()
+        for a, b in (("×", "*"), ("·", "*"), ("÷", "/"), ("−", "-"), ("–", "-"), ("²", "^2"), ("³", "^3")):
+            text = text.replace(a, b)
+        if not re.search(r"[a-z]\w*\s*\([^)]*,", text):   # 1,250.50 and 1,00,000. In max(1,200) the comma means something else
+            text = re.sub(r"\d{1,3}(?:,\d{2,3})*,\d{3}(?!\d)", lambda m: m[0].replace(",", ""), text)
+        text = re.sub(r"(?<=[\d)])\s*x\s*(?=[\d(.])", lambda m: m[0] if text[max(0, m.start() - 1):m.start()] == "0" and not text[max(0, m.start() - 2):m.start() - 1].isdigit() and m[0] == "x" and re.match(r"[0-9a-f]", text[m.end():]) else "*", text)
+        self.tokens, at = [], 0
+        while at < len(text):
+            m = TOKEN.match(text, at)
+            if not m:
+                raise NoSum
+            for kind, value in zip(("base", "number", "word", "sign"), m.groups()):
+                if value:
+                    self.tokens.append((kind, value))
+            at = m.end()
+        self.at, self.steps, self.depth = 0, 0, 0
+
+    def peek(self, *values):
+        return self.at < len(self.tokens) and self.tokens[self.at][0] in ("sign", "word") and self.tokens[self.at][1] in values
+
+    def take(self, *values):
+        if self.peek(*values):
+            self.at += 1
+            return True
+        return False
+
+    def result(self):
+        value = self.plus()
+        if self.at != len(self.tokens) or not self.steps:   # a number alone is no calculation
+            raise NoSum
+        return self.number(value)
+
+    def number(self, x):
+        return x.value / 100 if isinstance(x, Percent) else x
+
+    def plus(self):
+        self.depth += 1
+        if self.depth > 60:
+            raise NoSum
+        left = self.times()
+        while self.peek("+", "-"):
+            sign = 1 if self.tokens[self.at][1] == "+" else -1
+            self.at += 1
+            self.steps += 1
+            right = self.times()
+            left = self.number(left)
+            left = left * (1 + sign * right.value / 100) if isinstance(right, Percent) else add(left, sign * right)   # 80 + 15%
+        self.depth -= 1
+        return left
+
+    def starts(self):
+        return self.at < len(self.tokens) and (self.tokens[self.at][0] != "sign" or self.tokens[self.at][1] in "(√") and not self.peek("of", "off", "mod")
+
+    def times(self):
+        left = self.sign()
+        while True:
+            if self.take("*"):
+                left = mul(self.number(left), self.number(self.sign()))
+            elif self.take("/"):
+                right = self.number(self.sign())
+                if right == 0:
+                    raise NoSum
+                left = div(self.number(left), right)
+            elif self.take("mod"):
+                right = self.number(self.sign())
+                if right == 0:
+                    raise NoSum
+                left = self.number(left) % right
+            elif self.peek("%"):
+                self.at += 1
+                if self.starts() or self.peek("√"):      # 17 % 5
+                    right = self.number(self.sign())
+                    if right == 0:
+                        raise NoSum
+                    left = self.number(left) % right
+                else:
+                    left = Percent(self.number(left))
+            elif isinstance(left, Percent) and self.take("of"):
+                left = mul(left.value / 100, self.number(self.sign()))
+            elif isinstance(left, Percent) and self.take("off"):
+                left = mul(1 - left.value / 100, self.number(self.sign()))
+            elif self.starts() and not isinstance(left, Percent) and self.tokens[self.at][0] != "number":      # 2pi, 3(4 + 5)
+                left = mul(left, self.number(self.sign()))
+            else:
+                return left
+            self.steps += 1
+
+    def sign(self):
+        if self.take("-"):
+            return -self.number(self.sign())
+        if self.take("+"):
+            return self.sign()
+        left = self.after()
+        if self.take("^", "**"):
+            self.steps += 1
+            left = power(self.number(left), self.number(self.sign()))
+        return left
+
+    def after(self):
+        value = self.one()
+        while True:
+            if self.take("!"):
+                value = factorial(value)
+            elif self.take("°", "deg"):
+                value = float(value) * math.pi / 180
+            else:
+                return value
+            self.steps += 1
+
+    def one(self):
+        if self.at >= len(self.tokens):
+            raise NoSum
+        kind, text = self.tokens[self.at]
+        self.at += 1
+        if kind == "base":
+            self.steps += 1          # 0xff alone is worth an answer
+            return Fraction(int(text, 0))
+        if kind == "number":
+            if "e" in text and abs(int(text.split("e")[1])) > 300:
+                raise NoSum
+            return Fraction(text)
+        if text == "(":
+            value = self.number(self.plus())
+            if not self.take(")") and self.at != len(self.tokens):   # the last bracket may still be missing
+                raise NoSum
+            return value
+        if text == "√":
+            self.steps += 1
+            return root(self.after())
+        if kind == "word" and text in FUNCTIONS and self.take("("):
+            values = [self.number(self.plus())]
+            while self.take(","):
+                values.append(self.number(self.plus()))
+            if not self.take(")") and self.at != len(self.tokens):
+                raise NoSum
+            self.steps += 1
+            return FUNCTIONS[text](*values)
+        if kind == "word" and text in NUMBERS:
+            return NUMBERS[text]
+        raise NoSum
+
+
+def both(a, b):
+    return (a, b) if isinstance(a, Fraction) and isinstance(b, Fraction) else (float(a), float(b))
+
+
+def add(a, b):
+    a, b = both(a, b)
+    return a + b
+
+
+def mul(a, b):
+    a, b = both(a, b)
+    return a * b
+
+
+def div(a, b):
+    a, b = both(a, b)
+    return a / b
+
+
+def calculate(text):
+    """{"text": "1,234.5", "value": "1234.5"} or None"""
+    if len(text) > 300 or not re.search(r"[\dπ(]", text) or re.fullmatch(r"\d{1,2}-\d{1,2}-\d{4}|\d{4}-\d{1,2}-\d{1,2}", text):   # that is a day
+        return None
+    try:
+        x = Sum(text).result()
+        if isinstance(x, float):
+            if not math.isfinite(x):
+                return None
+            if abs(x) < 1e-14:
+                x = 0.0
+        if x == int(x) and abs(x) < 10 ** 40:
+            value = str(int(x))
+        elif x == int(x) and isinstance(x, Fraction) and abs(x) >= 10 ** 300:
+            digits = str(int(abs(x)))
+            value = f"{'-' if x < 0 else ''}{digits[0]}.{digits[1:12]}e+{len(digits) - 1}"
+        else:
+            value = f"{float(x):.12g}"
+    except (NoSum, ValueError, TypeError, OverflowError, ZeroDivisionError, RecursionError):
+        return None
+    whole_part, dot, rest = value.partition(".")
+    nice = value if "e" in value else re.sub(r"(?<=\d)(?=(\d{3})+$)", ",", whole_part) + dot + rest
+    return {"text": nice, "value": value}
+
+
+# ----------------------------------------------------------------
+def answer(ask):
+    text = ask.get("q", "").strip()
+    return {"n": ask.get("n", 0), "sum": calculate(text), "files": [shown(*f) for f in files(text, ask.get("files", 6), ask.get("deep", 99))] if ask.get("files", 6) else []}
+
+
+def main():
+    if len(sys.argv) > 1:
+        text = " ".join(sys.argv[1:])
+        if text in ("-h", "--help"):
+            with open(__file__) as f:
+                sys.exit("".join(line[2:] for line in f.readlines()[1:4]))
+        trees()
+        out = answer({"q": text, "files": 15})
+        if out["sum"]:
+            print("=", out["sum"]["text"])
+        print("\n".join(f["path"] for f in out["files"]))
+        return
+    trees()
+    asked = queue.Queue()
+
+    def listen():
+        for line in sys.stdin:
+            asked.put(line)
+        asked.put(None)
+    threading.Thread(target=listen, daemon=True).start()
+    while True:
+        line, last = asked.get(), False
+        while line is not None and not asked.empty():   # typed on since: only the last one counts
+            following = asked.get()
+            if following is None:
+                last = True
+                break
+            line = following
+        if line is None:
+            return
+        try:
+            print(json.dumps(answer(json.loads(line)), ensure_ascii=False), flush=True)
+        except BrokenPipeError:
+            os._exit(0)
+        except ValueError:
+            pass
+        if last:
+            return
+
+
+if __name__ == "__main__":
+    main()

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: clip <watch | json | copy <id> | delete <id> | wipe>
+# usage: clip <watch | json | copy <id> | text <text> | delete <id> | wipe>
 # Clipboard history. What a password manager marks as secret is never stored
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
 PICTURES="$RUN/clip"
@@ -25,6 +25,7 @@ case ${1:-} in
         jq -Rnc --arg dir "$PICTURES" '[inputs | select(contains("\t")) | (index("\t")) as $i | { id: .[:$i], text: .[$i + 1:] }
             | (.text | capture("^\\[\\[ binary data (?<size>.*) (?<kind>[a-z]+) (?<shape>[0-9]+x[0-9]+) \\]\\]$")? // null) as $p
             | if $p then { id, text: "Picture  \($p.shape)", side: $p.size, picture: "\($dir)/\(.id)" } else . end]' <<< "$list" ;;
+    text)   printf %s "$2" | wl-copy ;;
     copy)   cliphist decode <<< "$2"$'\t' | wl-copy ;;
     delete) cliphist delete <<< "$2"$'\t'; rm -f "$PICTURES/$2" ;;
     wipe)   cliphist wipe; rm -rf "$PICTURES" ;;

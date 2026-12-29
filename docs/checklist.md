@@ -71,3 +71,4 @@ Done and tested in a sandbox unless noted. "real" means it still has to be tried
 - [x] calendar: dropdown below the clock, window with month and week, events that repeat, reminders, several calendars with colours
 - [x] calendar import: .ics and .zip files, addresses that stay up to date (tested with a local server, Google and Outlook: real), dropping a file on the window (real)
 - [x] `setup` for a fresh system and `backup` for personal settings, tested with stand-ins for sudo, pacman and systemctl (a real fresh Arch: real)
+- [x] one search for programs, files, windows, scratchpad and clipboard, with a calculator

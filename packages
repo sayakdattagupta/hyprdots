@@ -12,3 +12,5 @@ jq perl python ffmpeg brightnessctl libpulse libnotify wl-clipboard cliphist gri
 ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji
 # files, pictures, videos, documents
 thunar thunar-volman thunar-archive-plugin xarchiver tumbler ffmpegthumbnailer gvfs swayimg mpv mpv-mpris zathura zathura-pdf-mupdf
+# documents, sheets, slides. The fonts are as wide as Arial, Times New Roman, Calibri and Cambria
+libreoffice-fresh ttf-liberation ttf-carlito ttf-caladea hunspell-en_us hunspell-en_gb

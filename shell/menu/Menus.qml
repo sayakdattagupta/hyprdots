@@ -82,6 +82,8 @@ Singleton {
 
     // --- capture
     CapturePanel { id: capturing }
+    // --- one search for everything
+    SearchPanel { id: searching }
     // --- clipboard
     property var clips: []
     function clipboard(): void {
@@ -102,6 +104,7 @@ Singleton {
     Key { name: "windows"; description: "Window switcher"; onPressed: window.open && window.name === "windows" ? window.step(1) : root.windows() }
     Key { name: "power"; description: "Power menu"; onPressed: root.toggle("power", root.power) }
     Key { name: "capture"; description: "Capture"; onPressed: { if (capturing.open) return capturing.hide(); window.hide(); capturing.present() } }
+    Key { name: "search"; description: "Search everything"; onPressed: { if (searching.open) return searching.hide(); window.hide(); searching.present() } }
     Key { name: "clipboard"; description: "Clipboard history"; onPressed: root.toggle("clipboard", root.clipboard) }
     Key { name: "keys"; description: "List of keys"; onPressed: Settings.toggle("Keybinds") }
     Key { name: "theme"; description: "Theme"; onPressed: Settings.toggle("Theme") }

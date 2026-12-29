@@ -47,6 +47,15 @@ optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot), usbmuxd (internet 
 - click the bell for the notifications so far and do not disturb. the ones about a screenshot or a recording can still open the file
 - signs appear next to the volume while a program uses the **camera** or the **microphone**, while the **screen is shared**, and while a **recording** runs. click one to see which program it is, or to stop the recording
 
+### search
+`alt+space` or `super+space` opens one search for everything. type and press `enter`:
+- **programs**, open windows and what is in the **scratchpad**, which comes to the workspace you are on
+- **files** and folders by name, several words in any order. your own files come first, then hidden folders and the system. start with `/` to look through the whole system. `ctrl+enter` opens the folder, `ctrl+c` copies the path. nothing about your files is stored, it looks through the folders each time it opens
+- the **clipboard** history, `enter` copies something again, `delete` forgets it
+- **sums**: `(12+8)*3.5`, `15% of 1,240`, `80+15%`, `20% off 80`, `2^10`, `sqrt(2)`, `sin(30°)`, `17 mod 5`, `0xff`. `enter` copies the result
+- `tab` switches between everything and only one kind. without typing, files shows the newest ones
+- in a terminal: `~/.config/hyprdots/bin/search`
+
 ### calendar
 - click the clock for the month: arrows change the day, the wheel changes the month, and a click on the name of the month lets you jump to any month and year. type `15:00 dentist` or `3pm-4pm call` in the line below to add something to the chosen day, without a time it takes the whole day
 - `mod+t`, `enter` in the small one, or "calendar" in the launcher opens the window with a month and a week view. click an event to change it, double click a day (or click an hour in the week) for a new one. keys: arrows, `page up` and `page down`, `t` today, `n` new, `m` month, `w` week
@@ -75,6 +84,7 @@ optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot), usbmuxd (internet 
 - pictures (swayimg): arrows for the next one, wheel to zoom, `e` draws on it, `c` copies it, `enter` shows the whole folder, `delete` moves it to the bin
 - videos and music (mpv): `space` pauses, `f` is fullscreen. media keys and the sound menu control it too
 - documents (zathura): `i` makes the pages dark, `/` searches
+- word, excel, powerpoint and opendocument files open in libreoffice, `.csv` too. it follows the theme by itself, the pages stay white like on paper
 - which program opens what is in `~/.config/hyprland-mimeapps.list`, it only counts in this session. the copy in the repository is `theme/apps/mimeapps.list`
 
 ### network
@@ -106,12 +116,13 @@ the tab `sharing`:
 mod is alt. `mod+/` or `mod+f1` shows all of them, the most important ones:<br>
 `mod+enter` terminal<br>
 `mod+shift+enter` files<br>
+`alt+space` or `super+space` search everything, calculate<br>
 `mod+d` app launcher<br>
 `mod+tab` window switcher<br>
 `mod+t` calendar<br>
 `mod+o` or three fingers up: overview of all workspaces, drag windows between them<br>
 `mod+1` to `mod+0` workspaces, with `shift` to move the window there<br>
-`mod+shift+q` close, `mod+f` fullscreen, `mod+shift+space` float<br>
+`mod+shift+q` close, `mod+f` fullscreen, `mod+shift+space` float, `mod+ctrl+space` focus between floating and tiled<br>
 `mod+w` tabs, `mod+s` stack, `mod+e` back to normal<br>
 `mod+r` resize mode<br>
 `mod+minus` scratchpad<br>

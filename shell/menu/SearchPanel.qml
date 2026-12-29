@@ -1,0 +1,216 @@
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Io
+import Quickshell.Wayland
+import qs.common
+import "match.js" as Match
+
+// one search for programs, files, windows, the scratchpad and the clipboard, and it calculates. bin/search does files and sums
+Overlay {
+    id: root
+    WlrLayershell.namespace: "hyprdots-menu"
+    boxWidth: 760
+    readonly property var kinds: [{ value: "all", text: "All" }, { value: "apps", text: "Programs" }, { value: "files", text: "Files" }, { value: "clips", text: "Clipboard" }, { value: "scratch", text: "Scratchpad" }]
+    property string kind: "all"
+    readonly property string typed: field.text.trim()
+    property var clips: []
+    property int asked: 0
+    property var found: ({ n: 0, sum: null, files: [] })
+    readonly property bool pending: found.n !== asked
+    property bool moved: false         // chosen by hand, otherwise it stays on the first line
+    property bool eager: false         // Enter came before the answer
+    property string at: ""             // the chosen line, by its key
+
+    function present(): void {
+        kind = "all"; field.text = ""; clips = []; found = { n: asked, sum: null, files: [] }; moved = false; eager = false; at = ""
+        Hyprland.refreshToplevels()
+        Run.job(["clip", "json"], "", (ok, text) => { try { clips = JSON.parse(text) } catch (e) { clips = [] } })
+        show()
+        field.forceActiveFocus()
+    }
+    function turn(by: int): void { const names = kinds.map(k => k.value); kind = names[(names.indexOf(kind) + by + names.length) % names.length] }
+    onKindChanged: { moved = false; ask() }
+    onTypedChanged: { moved = false; ask() }     // not the field's own signal, "typed" would still be the old text
+
+    // --- files and sums
+    Process {   // only runs while the window is open, and reads the folders new each time
+        id: finder
+        command: [Run.root + "/bin/search"]
+        running: root.open
+        stdinEnabled: true
+        onStarted: root.ask()
+        stdout: SplitParser {
+            onRead: line => {
+                const answer = JSON.parse(line)
+                if (answer.n < root.asked && root.found.n) return
+                root.found = answer
+                if (root.eager && !root.pending) { root.eager = false; root.accept(false) }
+            }
+        }
+    }
+    function ask(): void {
+        eager = false
+        if (!finder.running) return
+        asked++
+        finder.write(JSON.stringify({ n: asked, q: typed, files: kind === "files" ? 40 : kind === "all" && typed.length > 1 ? 6 : 0, deep: kind === "files" ? 40 : 3 }) + "\n")
+    }
+
+    // --- what there is
+    function sign(f: var): string {
+        if (f.folder) return Theme.ic.f_folder ?? ""
+        const end = f.name.toLowerCase().split(".").pop()
+        const kinds = { image: "png jpg jpeg gif webp svg avif heic bmp tiff", video: "mp4 mkv webm mov avi", audio: "mp3 flac ogg opus wav m4a aac", pdf: "pdf epub", doc: "doc docx odt rtf", sheet: "xls xlsx ods csv",
+                        slides: "ppt pptx odp", zip: "zip gz xz zst 7z rar tar bz2", code: "py js ts lua qml sh c h cpp rs go java html css json toml yaml yml" }
+        for (const k in kinds) if (kinds[k].split(" ").includes(end)) return Theme.ic["f_" + k] ?? ""
+        return Theme.ic.f_file ?? ""
+    }
+    // how well a name fits: 60 begins with it, 45 a word does, 12 somewhere inside, 8 only in the keywords, 0 not at all
+    function fit(name: string, more: string): real {
+        const needle = typed.toLowerCase(), words = needle.split(/\s+/), text = name.toLowerCase(), starts = (hay, w) => hay.split(/[\s\-_.,:;()\/\[\]"']+/).some(part => part.startsWith(w))
+        if (text.startsWith(needle)) return 60
+        if (words.every(w => starts(text, w) || text.includes(" " + w))) return 45
+        if (words.every(w => text.includes(w))) return 12
+        const all = text + " " + more.toLowerCase()
+        return words.every(w => starts(all, w)) ? 8 : 0
+    }
+    // the ones that fit, best first. Only when there are none, letters in the right order will do
+    function pick(list: var, name: var, more: var, use: var): var {
+        const needle = typed.toLowerCase()
+        let out = list.map(one => ({ one, fits: fit(name(one), more(one)) })).filter(o => o.fits > 0)
+        if (!out.length && needle.length > 1) out = list.map(one => ({ one, fits: 0, points: Match.match(needle, name(one).toLowerCase()) })).filter(o => o.points > needle.length * 5)
+        for (const o of out) o.points = (o.points ?? o.fits) + Math.min(12, use(o.one)) - name(o.one).length * 0.05
+        return out.sort((a, b) => b.points - a.points || name(a.one).localeCompare(name(b.one))).map(o => o.one)
+    }
+    function programs(): var {
+        const list = DesktopEntries.applications.values.filter(a => !a.noDisplay), use = a => Menus.launches[a.id] ?? 0
+        const sorted = typed ? pick(list, a => a.name, a => [a.genericName, a.keywords.join(" "), a.id].join(" "), use) : [...list].sort((a, b) => use(b) - use(a) || a.name.localeCompare(b.name))
+        return sorted.map(a => ({ key: "app " + a.id, type: "app", fits: typed ? fit(a.name, [a.genericName, a.keywords.join(" "), a.id].join(" ")) : 0, text: a.name, side: a.genericName, icon: a.icon, run: () => Menus.start(a) }))
+    }
+    function stashed(w: var): bool { return w.workspace?.name === "special:scratch" || (w.lastIpcObject?.tags ?? []).some(t => t.replace(/\*$/, "") === "scratch") }
+    function windows(scratch: bool): var {
+        const kind = w => w.lastIpcObject?.class ?? w.wayland?.appId ?? ""
+        const list = Hyprland.toplevels.values.filter(w => w.workspace && stashed(w) === scratch)
+        return (typed ? pick(list, w => w.title || kind(w), kind, w => 0) : list).map(w => {
+            const id = "address:0x" + w.address.replace(/^0x/, ""), focus = 'hl.dsp.focus({ window = "' + id + '" })'
+            return { key: "window " + id, type: scratch ? "scratch" : "window", fits: typed ? fit(w.title || kind(w), kind(w)) : 0, text: w.title || kind(w), side: scratch ? "scratchpad" : "workspace " + w.workspace.name, icon: DesktopEntries.heuristicLookup(kind(w))?.icon ?? "",
+                     run: () => {
+                         if (scratch) Hyprland.dispatch('hl.dsp.window.move({ workspace = ' + (Hyprland.focusedWorkspace?.id ?? 1) + ', follow = false, window = "' + id + '" })')
+                         Hyprland.dispatch(focus)
+                         if (scratch) for (const what of ['center({ window = "' + id + '" })', 'alter_zorder({ mode = "top", window = "' + id + '" })']) Hyprland.dispatch("hl.dsp.window." + what)
+                     } }
+        })
+    }
+    function copied(): var {
+        const words = typed.toLowerCase().split(/\s+/)
+        return clips.filter(c => words.every(w => c.text.toLowerCase().includes(w))).map(c => ({
+            key: "clip " + c.id, type: "clip", text: c.text.replace(/\s+/g, " "), side: c.side ?? "", picture: root.kind === "clips" ? c.picture ?? "" : "", glyph: root.kind === "clips" && c.picture ? "" : Theme.ic.clipboard ?? "",
+            run: () => Run.script("clip", "copy", c.id), remove: () => { clips = clips.filter(o => o.id !== c.id); Run.job(["clip", "delete", c.id], "", null) } }))
+    }
+    function files(): var {
+        return found.files.map(f => ({ key: "file " + f.path, type: "file", fits: fit(f.name, "") * (/\/\./.test(f.path) || !/^(~|\/(run\/media|mnt|media)\/)/.test(f.where) && typed[0] !== "/" ? 0.5 : 1),   // your own files count more
+                                         text: f.name, side: f.where, glyph: sign(f), run: () => Run.script("open", f.path), folder: () => Run.script("open", f.path.replace(/\/[^\/]*$/, "") || "/"), path: f.path }))
+    }
+    readonly property var rows: {
+        if (kind === "apps") return programs()
+        if (kind === "files") return files()
+        if (kind === "clips") return copied()
+        if (kind === "scratch") return windows(true)
+        const out = [], add = (head, list) => { if (list.length) out.push({ head: head, key: "" }, ...list) }
+        if (found.sum && !pending) out.push({ key: "sum", type: "sum", text: "= " + found.sum.text, side: "", glyph: Theme.ic.calc ?? "", run: () => Run.script("clip", "text", found.sum.value) })
+        if (!typed) {
+            add("Programs", programs().slice(0, 4)); add("Scratchpad", windows(true).slice(0, 4)); add("Clipboard", copied().slice(0, 3))
+            return out
+        }
+        // the kind with the best result comes first, otherwise in this order
+        const kinds = [["Programs", programs(), 5], ["Scratchpad", windows(true), 4], ["Open windows", windows(false), 4], ["Files", typed.length > 1 ? files() : [], 6], ["Clipboard", copied(), 4]]
+            .map(([head, list, most], i) => ({ head, nth: i, list: list.slice(0, most), points: head === "Clipboard" || !list.length ? 0 : list[0].fits - i * 2 }))
+        kinds.sort((a, b) => b.points - a.points || a.nth - b.nth)
+        for (const k of kinds) add(k.head, k.list)
+        return out
+    }
+    readonly property var row: rows[list.currentIndex]
+
+    // --- choosing. New answers must not move the choice to something else
+    function settle(): void {
+        let i = moved ? rows.findIndex(r => r.key === at) : -1
+        if (i < 0) { moved = false; i = rows.findIndex(r => !r.head) }
+        list.currentIndex = i
+        if (i >= 0) at = rows[i].key
+        if (i <= 1) list.positionViewAtBeginning()
+    }
+    function choose(i: int): void { if (rows[i] && !rows[i].head) { list.currentIndex = i; at = rows[i].key; moved = true } }
+    function step(by: int): void {
+        for (let i = list.currentIndex, n = 0; n < rows.length; n++) {
+            i = (i + by + rows.length) % rows.length
+            if (!rows[i].head) { choose(i); if (i === 1 && rows[0].head) list.positionViewAtBeginning(); return }
+        }
+    }
+    function page(by: int): void { let i = Math.max(0, Math.min(rows.length - 1, list.currentIndex + by * 8)); while (rows[i]?.head) i += i + by < 0 ? 1 : by; choose(i) }
+
+    property var waiting: null         // runs once the window is gone, or it would take the focus back from what just opened
+    onBackingWindowVisibleChanged: if (!backingWindowVisible && waiting) { const run = waiting; waiting = null; Qt.callLater(run) }
+    function later(run: var): void { waiting = run; hideNow() }
+    function accept(folder: bool): void {
+        // typed faster than it calculates or finds files: a program is there at once, the rest is worth the moment
+        if (pending && !moved && !(row?.type === "app" && row.fits >= 45)) { eager = true; return }
+        if (!row || row.head) return
+        later(folder && row.folder ? row.folder : row.run)
+    }
+
+    Column {
+        width: parent.width
+        spacing: 12
+        Rectangle {
+            width: parent.width; height: 42
+            color: Theme.thin ? Theme.alpha(Theme.overlay, 0.35) : Theme.bgAlt; radius: Theme.radiusSmall
+            Label { id: prompt; x: 12; height: parent.height; text: Theme.ic.search ?? ""; color: Theme.accent }
+            TextInput {
+                id: field
+                anchors { left: prompt.right; right: parent.right; leftMargin: 12; rightMargin: 12 }
+                height: parent.height; verticalAlignment: TextInput.AlignVCenter
+                color: Theme.fg; selectionColor: Theme.accent; selectedTextColor: Theme.onAccent
+                font { family: Theme.font; pixelSize: Theme.fontPx + 1 } clip: true; focus: true; maximumLength: 300
+                Keys.onPressed: event => {
+                    const ctrl = event.modifiers & Qt.ControlModifier, row = root.row
+                    switch (event.key) {
+                    case Qt.Key_Escape: root.hide(); break
+                    case Qt.Key_Return: case Qt.Key_Enter: root.accept(!!ctrl); break
+                    case Qt.Key_Down: root.step(1); break
+                    case Qt.Key_Up: root.step(-1); break
+                    case Qt.Key_Tab: root.turn(1); break
+                    case Qt.Key_Backtab: root.turn(-1); break
+                    case Qt.Key_PageDown: root.page(1); break
+                    case Qt.Key_PageUp: root.page(-1); break
+                    case Qt.Key_Delete: if (!row?.remove || cursorPosition < text.length) return; row.remove(); break
+                    case Qt.Key_C: if (ctrl && row?.path && !selectedText) { const path = row.path; root.later(() => Run.script("clip", "text", path)); break } return
+                    case Qt.Key_N: if (ctrl) { root.step(1); break } return
+                    case Qt.Key_P: if (ctrl) { root.step(-1); break } return
+                    default: return
+                    }
+                    event.accepted = true
+                }
+                Label { visible: field.text === ""; text: "Search, or calculate…"; color: Theme.muted; height: parent.height }
+            }
+        }
+        Choices { options: root.kinds; value: root.kind; onChosen: v => { root.kind = v; field.forceActiveFocus() } }
+        ListView {
+            id: list
+            width: parent.width; height: Math.min(contentHeight, 440)
+            visible: count > 0; clip: true; spacing: 2
+            model: root.rows
+            onModelChanged: root.settle()   // the list goes back to its first line by itself, after rowsChanged
+            boundsBehavior: Flickable.StopAtBounds; highlightMoveDuration: 0
+            delegate: MenuRow { width: list.width; onChosenBy: root.choose(index); onClicked: { root.choose(index); root.accept(false) } }
+        }
+        Label {
+            visible: root.rows.length === 0; leftPadding: 12; height: 30; color: Theme.fgDim
+            text: root.pending ? "…" : root.typed ? "Nothing found" : root.kind === "scratch" ? "Empty. Alt+Shift+- puts a window in here" : root.kind === "clips" ? "Nothing copied yet" : ""
+        }
+        Label {
+            leftPadding: 12; height: 18; color: Theme.muted; font.pixelSize: Theme.smallPx
+            text: ({ sum: "Enter copies the result", app: "Enter starts it", window: "Enter goes there", scratch: "Enter brings it here", clip: "Enter copies it   Delete forgets it", file: "Enter opens it   Ctrl+Enter its folder   Ctrl+C copies the path" })[root.row?.type] ?? ""
+            Label { visible: root.kind === "all"; x: root.boxWidth - 40 - width; height: parent.height; text: "Tab: only one kind"; color: Theme.muted; font.pixelSize: Theme.smallPx }
+        }
+    }
+}
