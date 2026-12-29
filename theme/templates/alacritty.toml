@@ -45,8 +45,8 @@ text = "{{bg}}"
 cursor = "{{accent}}"
 
 [colors.selection]
-text = "CellForeground"
-background = "{{surface}}"
+text = "{{on_accent}}"
+background = "{{accent}}"
 
 [colors.search.matches]
 foreground = "{{bg}}"
