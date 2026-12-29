@@ -10,11 +10,16 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.namespace: "hyprdots-bar"   // hypr/keys.lua looks for this name to see if the shell is there
     anchors { left: true; right: true; top: !Theme.barBottom; bottom: Theme.barBottom }
-    implicitHeight: Theme.barHeight + Theme.barBorder
+    implicitHeight: Theme.barMargin + Theme.barHeight + Theme.barBorder
+    readonly property real side: Theme.barStyle === "full" ? 0 : Theme.gap
 
     Rectangle {
-        anchors.fill: parent
-        color: Theme.alpha(Theme.bgAlt, Theme.barOpacity)
+        visible: Theme.barStyle !== "islands"
+        x: bar.side; width: parent.width - 2 * bar.side
+        y: Theme.barBottom ? 0 : Theme.barMargin; height: Theme.barHeight + Theme.barBorder
+        radius: Theme.barStyle === "floating" ? Math.min(Theme.radius, height / 2) : 0
+        color: Theme.bar
+        border { width: Theme.barStyle === "floating" && Theme.thin ? 1 : 0; color: Theme.alpha(Theme.overlay, 0.55) }
         Rectangle {
             width: parent.width; height: Theme.barBorder
             y: Theme.barBottom ? 0 : parent.height - height
@@ -22,21 +27,18 @@ PanelWindow {
         }
     }
     Item {
-        y: Theme.barBottom ? Theme.barBorder : 0
-        width: parent.width; height: Theme.barHeight
+        x: bar.side; width: parent.width - 2 * bar.side
+        y: Theme.barBottom ? Theme.barBorder : Theme.barMargin
+        height: Theme.barHeight
 
-        Row {
+        Island {
             id: left
-            height: parent.height
-            spacing: 9
             Workspaces { screenName: bar.screen?.name ?? "" }
-            Title { room: clock.x - x - 24 }
+            Title { room: clock.x - left.x - x - 40 }
         }
-        Clock { id: clock; anchors.horizontalCenter: parent.horizontalCenter }
-        Row {
+        Island { id: clock; anchors.horizontalCenter: parent.horizontalCenter; Clock {} }
+        Island {
             anchors.right: parent.right
-            height: parent.height
-            spacing: 18
             Repeater {
                 model: (Theme.t.bar_modules ?? "pulseaudio network bluetooth battery tray power").split(/\s+/).filter(m => m)
                 Loader {

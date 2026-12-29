@@ -6,8 +6,8 @@ Item {
     id: root
     property bool long: false
     readonly property string format: (long ? Theme.t.clock_format_alt : Theme.t.clock_format) ?? "%H:%M"
-    width: item.implicitWidth
-    height: parent.height
+    implicitWidth: item.implicitWidth
+    implicitHeight: item.implicitHeight
 
     SystemClock {
         id: clock

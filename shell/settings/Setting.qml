@@ -1,8 +1,8 @@
 import QtQuick
 import qs.common
 
-// one setting. Shown on its own page, and on every page's list when the search finds it
-Column {
+// one setting, as a card. Shown on its own page, and wherever the search finds it
+Item {
     id: root
     property string title
     property string about
@@ -12,21 +12,28 @@ Column {
     property alias below: under.data
     readonly property var page: { let p = parent; while (p && p.isPage === undefined) p = p.parent; return p }
     readonly property bool found: page ? page.matches(title + " " + about + " " + words) : true
+    readonly property real pad: Theme.thin ? 14 : 0
     visible: available && found
     width: parent?.width ?? 0
-    spacing: 6
+    height: body.height + 2 * (Theme.thin ? 11 : 4)
 
-    Item {
-        width: parent.width; height: Math.max(text.implicitHeight, side.implicitHeight, 32)
-        Column {
-            id: text
-            anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - side.implicitWidth - 20
-            Label { width: parent.width; text: root.title; elide: Text.ElideRight }
-            Label { width: parent.width; visible: root.about !== ""; text: root.about; color: Theme.fgDim; font.pixelSize: Theme.fontPx - 3; wrapMode: Text.Wrap }
+    Rectangle { anchors.fill: parent; visible: Theme.thin; color: Theme.card; radius: Theme.round ? Math.min(12, Theme.radius) : 0 }
+    Column {
+        id: body
+        x: root.pad; anchors.verticalCenter: parent.verticalCenter
+        width: parent.width - 2 * root.pad
+        spacing: 8
+        Item {
+            width: parent.width; height: Math.max(text.implicitHeight, side.implicitHeight, 28)
+            Column {
+                id: text
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - side.implicitWidth - 20
+                Label { width: parent.width; text: root.title; elide: Text.ElideRight }
+                Label { width: parent.width; visible: root.about !== ""; text: root.about; color: Theme.fgDim; font.pixelSize: Theme.smallPx; wrapMode: Text.Wrap }
+            }
+            Row { id: side; anchors { right: parent.right; verticalCenter: parent.verticalCenter } spacing: 10 }
         }
-        Row { id: side; anchors { right: parent.right; verticalCenter: parent.verticalCenter } spacing: 10 }
+        Column { id: under; width: parent.width; spacing: 8 }
     }
-    Column { id: under; width: parent.width; spacing: 6 }
-    Item { width: 1; height: 6 }
 }

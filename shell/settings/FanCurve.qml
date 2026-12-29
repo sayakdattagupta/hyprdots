@@ -58,7 +58,7 @@ Item {
             required property int index
             readonly property var p: root.points[index] ?? [0, 0]
             x: root.px(p[0]) - 7; y: root.py(p[1]) - 7
-            width: 14; height: 14; radius: Theme.radius ? 7 : 0
+            width: 14; height: 14; radius: Theme.round ? 7 : 0
             color: area.containsMouse || area.pressed ? Theme.accent : Theme.bg
             border { width: 2; color: root.fine ? Theme.accent : Theme.urgent }
             MouseArea {

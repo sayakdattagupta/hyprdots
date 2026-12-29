@@ -6,6 +6,7 @@ import qs.drop
 
 BarItem {
     id: root
+    active: Drops.name === "wifi"
     readonly property var card: Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
     readonly property var network: card?.networks.values.find(n => n.connected) ?? null
     readonly property string name: network?.name ?? ""

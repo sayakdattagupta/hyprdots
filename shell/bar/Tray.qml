@@ -6,7 +6,8 @@ import qs.common
 
 Row {
     id: root
-    spacing: 8
+    spacing: 10
+    leftPadding: 10; rightPadding: 10
     height: Theme.barHeight
     readonly property bool shown: SystemTray.items.values.length > 0
 

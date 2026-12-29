@@ -20,18 +20,24 @@ refresh_set() { # refresh_set <low|Hz>
     remember refresh "$want"
 }
 
-# --- memory reserved for graphics (amd apus). Kept in the firmware, shared with Windows, needs a reboot
+# --- memory reserved for graphics (amd apus). Kept in the firmware, shared with Windows, needs a reboot.
+# The kernel only takes sizes from the firmware's own list. Adrenalin's "Custom" goes up to three quarters of the memory,
+# that size is shown too, but it can only be chosen in Windows
 UMA=${HYPRDOTS_UMA:-$(compgen -G '/sys/class/drm/card*/device/uma/carveout' | head -1)}
-uma_options() { # "<number> <MB>" per line
-    sed -n 's/^\([0-9]*\):.*(\([0-9]*\) \([MG]\)B)$/\1 \2 \3/p' "${UMA}_options" 2>/dev/null | awk '{ print $1, $2 * ($3 == "G" ? 1024 : 1) }'
+uma_options() { # "<number> <MB> <name>" per line
+    sed -n 's/^\([0-9]*\): *\([^(]*[^( ]\)\{0,1\} *(\([0-9]*\) \([MG]\)B)$/\1 \3 \4 \2/p' "${UMA}_options" 2>/dev/null | awk '{ print $1, $2 * ($3 == "G" ? 1024 : 1), $4 }'
 }
 uma_json() {
     [[ $UMA && -r $UMA ]] || { echo null; return; }
     local live total
     live=$(awk '{ printf "%d", $1 / 1048576 }' "${UMA%/uma/carveout}/mem_info_vram_total" 2>/dev/null)
-    total=$(( $(awk '/^MemTotal/ { print int($2 / 1024) }' /proc/meminfo) + ${live:-0} ))
-    uma_options | jq -Rnc --argjson live "${live:-0}" --argjson total "$total" --argjson chosen "$(<"$UMA")" \
-        '{ live: $live, total: $total, chosen: $chosen, options: [inputs | split(" ") | { id: (.[0] | tonumber), mb: (.[1] | tonumber) }] }'
+    # what is built in: the firmware keeps a little for itself, so round up to the next 2 GB
+    total=$(( ($(awk '/^MemTotal/ { print int($2 / 1024) }' "${HYPRDOTS_MEMINFO:-/proc/meminfo}") + ${live:-0} + 2047) / 2048 * 2048 ))
+    uma_options | jq -Rnc --argjson live "${live:-0}" --argjson total "$total" --argjson chosen "$(<"$UMA")" '
+        [inputs | split(" ") | { id: (.[0] | tonumber), mb: (.[1] | tonumber), name: (.[2] // "") }] as $list
+        | ($total * 3 / 4 | floor) as $most
+        | { live: $live, total: $total, chosen: $chosen,
+            options: ($list + (if ($list | length) > 0 and $most > ($list | map(.mb) | max) then [{ id: -1, mb: $most, name: "Custom" }] else [] end)) }'
 }
 uma_set() {
     [[ $UMA && $1 =~ ^[0-9]+$ ]] && uma_options | grep -q "^$1 " || fail "No such option"

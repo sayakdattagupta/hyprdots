@@ -9,7 +9,7 @@ PanelWindow {
     id: root
     property bool open: false
     property real boxWidth: 512
-    default property alias content: inner.data
+    default property alias content: box.content
     property bool closeOutside: true
     signal dismissed()
 
@@ -17,12 +17,12 @@ PanelWindow {
         const name = Hyprland.focusedMonitor?.name
         screen = Quickshell.screens.find(s => s.name === name) ?? Quickshell.screens[0]
         open = true
+        box.shown = true
     }
-    function hide() { if (open) { open = false; dismissed() } }
+    function hide() { if (open) { open = false; box.shown = false; dismissed() } }
+    function hideNow() { if (open) { open = false; box.hideNow(); dismissed() } }
 
-    function hideNow() { fading.enabled = false; hide(); fading.enabled = true }
-
-    visible: open || box.opacity > 0
+    visible: open || !box.gone
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
@@ -35,21 +35,14 @@ PanelWindow {
         acceptedButtons: Qt.AllButtons
         onPressed: if (root.closeOutside) root.hide()
     }
-    Rectangle {
+    Panel {
         id: box
-        anchors.centerIn: parent
+        shown: false
+        from: 1
+        anchors.horizontalCenter: parent.horizontalCenter
+        // the top edge stays where it is while a list gets shorter
+        y: Math.round(Math.max(40, parent.height * 0.24))
         width: root.boxWidth
-        height: inner.childrenRect.height + 2 * (18 + Theme.border)
-        color: Theme.bg
-        border { width: Theme.border; color: Theme.accent }
-        radius: Theme.radius
-        opacity: root.open ? 1 : 0
-        Behavior on opacity { id: fading; NumberAnimation { duration: Theme.fade } }
-
-        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
-        Item {
-            id: inner
-            anchors { fill: parent; margins: 18 + Theme.border }
-        }
+        height: inner.childrenRect.height + 2 * inset
     }
 }

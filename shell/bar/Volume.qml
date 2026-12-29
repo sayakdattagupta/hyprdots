@@ -6,6 +6,7 @@ import qs.drop
 
 BarItem {
     id: root
+    active: Drops.name === "sound"
     readonly property var audio: Pipewire.defaultAudioSink?.audio ?? null
     readonly property int percent: Math.round((audio?.volume ?? 0) * 100)
     shown: audio !== null

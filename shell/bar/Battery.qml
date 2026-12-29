@@ -7,6 +7,7 @@ import qs.settings
 
 BarItem {
     id: root
+    active: Drops.name === "quick"
     readonly property var battery: UPower.displayDevice
     readonly property int percent: Math.round((battery?.percentage ?? 0) * 100)
     readonly property bool charging: battery?.state === UPowerDeviceState.Charging

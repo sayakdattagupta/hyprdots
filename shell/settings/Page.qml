@@ -11,9 +11,9 @@ Column {
     visible: query ? children.some(c => c.title !== undefined && c.available && c.found) : current
     width: parent?.width ?? 0
     spacing: 8
-    function matches(text) {   // every typed word has to start one of the words
-        const words = (name + " " + text).toLowerCase().split(/[^\p{L}\p{N}]+/u)
-        return query.toLowerCase().split(/\s+/).every(q => !q || words.some(w => w.startsWith(q)))
+    function matches(text) {   // every typed word has to start one of the words. "alt+w" works too
+        const words = (name + " " + text).toLowerCase().split(/[\s+,.:;()"\/-]+/)
+        return query.toLowerCase().split(/[\s+]+/).every(q => !q || words.some(w => w.startsWith(q)))
     }
-    Label { text: root.name; color: Theme.accent; font.bold: true; height: 34 }
+    Label { text: root.name; color: Theme.accent; font { bold: true; pixelSize: Theme.fontPx + 4 } height: 38 }
 }

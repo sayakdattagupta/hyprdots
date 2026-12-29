@@ -3,6 +3,7 @@
 Done and tested in a sandbox unless noted. "real" means it still has to be tried on the laptop.
 
 ## Stage 1
+- [x] list of all keys in the settings, `alt+F1`
 - [x] every key from `i3.config` except `mod+a` (focus parent, does not exist here)
 - [x] resize mode, scratchpad one window at a time, gaps toggle, tabs and stacks as groups
 - [x] floating: size limit. Dialogs, file chooser and mixer rules (real)
@@ -26,8 +27,13 @@ Done and tested in a sandbox unless noted. "real" means it still has to be tried
 - [x] power preset, refresh rate, night light and charge limit tried on the laptop
 
 ## Stage 3
-- [ ] look panel, look presets
+- [x] look panel: corners, gaps, border and colours, shadows, dimming, bar style, transparency for each part, exceptions by program, blur with all variants, wobble, motion blur
+- [x] animations: off, snappy, smooth, bouncy, speed, and a style and curve for each kind
+- [x] changes show while dragging, are saved to theme.conf, and can be undone
+- [x] looks: Ink (default), Glass, Flat, Classic (what i3 looks like), all with square corners. Save, rename and delete your own
+- [x] battery saver turns blur, shadows, transparency and animations off, any own preset can do that too
+- [x] variable refresh rate (real) and tearing for games (real), wallpaper for a screen that is plugged in later (real)
 
 ## Stage 4
-- [ ] screenshots, recording, clipboard, on-screen display, notification history, media, overview, key list, colour picker
-- [ ] battery saver turns effects off, power measurement, Firefox fonts, login theme, README
+- [ ] screenshots, recording, clipboard, on-screen display, notification history, media, overview, colour picker
+- [ ] power measurement, Firefox fonts, login theme, README

@@ -35,6 +35,9 @@ old=("$CONFIG"/hyprdots-backup-*)
 for (( i = 0; i < ${#old[@]} - 5; i++ )); do rm -r -- "${old[i]}"; done
 shopt -u nullglob
 
+# an included look that is in use, unchanged, follows its new version
+using=""
+[[ -x $DEST/bin/look ]] && using=$("$DEST/bin/look" json 2>/dev/null | jq -r '.current as $c | .looks[] | select(.name == $c and .fixed).name')
 # --- files
 conf=""
 [[ -f $DEST/theme/theme.conf && ${1:-} != --fresh ]] && conf=$(<"$DEST/theme/theme.conf")
@@ -43,6 +46,11 @@ for d in theme hypr shell bin wrappers; do rm -rf "${DEST:?}/$d"; cp -a "$SRC/$d
 cp -an "$SRC/walls/." "$DEST/walls/"
 if [[ $conf ]]; then
     printf '%s\n' "$conf" > "$DEST/theme/theme.conf"
+    if ! grep -q '^ANIM_OPEN=' "$DEST/theme/theme.conf"; then
+        # from before the look panel: move to the new look once. The old one is still there as "Classic"
+        ( source "$DEST/bin/lib.sh"; while IFS='=' read -r name value; do conf_set "$name" "$value"; done < "$SRC/theme/looks/Ink" )
+        echo "New look: Ink. The old one is called Classic, in the settings under Look"
+    fi
     # settings that are new since then
     while IFS= read -r line; do
         [[ $line =~ ^([A-Z_]+)= ]] && ! grep -q "^${BASH_REMATCH[1]}=" "$DEST/theme/theme.conf" && printf '%s\n' "$line" >> "$DEST/theme/theme.conf"
@@ -51,15 +59,18 @@ elif [[ -f $CONFIG/theme/theme.conf ]]; then
     # the first time: start with what i3 looks like now
     ( source "$DEST/bin/lib.sh"
       [[ -d $CONFIG/walls ]] && cp -an "$CONFIG/walls/." "$DEST/walls/"
-      for name in PALETTE WALLPAPER WALLPAPER_MODE SCALE FONT FONT_FALLBACK FONT_SIZE TERM_FONT_SIZE ICONS GAPS_INNER GAPS_OUTER SMART_GAPS BORDER RADIUS \
-                  TERM_OPACITY BAR_OPACITY INACTIVE_DIM ANIMATIONS ANIM_SPEED SHADOWS BLUR BAR_POSITION BAR_HEIGHT BAR_BORDER BAR_MODULES \
-                  WS_STYLE CLOCK_FORMAT CLOCK_FORMAT_ALT MOD TERMINAL TOUCHPAD_SPEED MOUSE_SPEED NIGHT_START NIGHT_END; do
+      for name in WALLPAPER WALLPAPER_MODE SCALE FONT FONT_FALLBACK FONT_SIZE TERM_FONT_SIZE ICONS SMART_GAPS BAR_POSITION BAR_MODULES \
+                  CLOCK_FORMAT CLOCK_FORMAT_ALT MOD TERMINAL TOUCHPAD_SPEED MOUSE_SPEED NIGHT_START NIGHT_END; do
           value=$(set +u; source "$CONFIG/theme/theme.conf"; printf %s "${!name}")
           [[ -z $value ]] || conf_set "$name" "$value"
       done )
-    echo "theme.conf starts with your i3 settings"
+    echo "theme.conf starts with your i3 settings, in a new look"
+fi
+if [[ $using && -f $SRC/theme/looks/$using && ${1:-} != --fresh ]]; then
+    ( source "$DEST/bin/lib.sh"; while IFS='=' read -r name value; do conf_set "$name" "$value"; done < "$SRC/theme/looks/$using" )
 fi
 cp "$SRC/hypr/hyprland.lua" "$CONFIG/hypr/hyprland.lua"
+ln -sfn "$DEST/generated/hyprtoolkit.conf" "$CONFIG/hypr/hyprtoolkit.conf"   # colours of Hyprland's own dialogs
 mkdir -p "$UNITS/dunst.service.d" "$UNITS/hyprland-session.target.d"
 (cd "$SRC/units" && cp *.service "$UNITS/" && cp dunst.service.d/hyprdots.conf "$UNITS/dunst.service.d/" \
     && cp hyprland-session.target.d/hyprdots.conf "$UNITS/hyprland-session.target.d/")
@@ -77,7 +88,8 @@ if [[ $result == *"config ok"* ]]; then echo "Hyprland accepts the config"
 else echo "install: Hyprland does not like the config:" >&2; sed -n '/Config parsing result/,$p' <<< "$result" >&2; exit 1; fi
 
 if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
-    "$DEST/theme/apply.sh" >/dev/null
+    hyprctl -q reload   # the files are written already, so apply.sh would find nothing new
+    "$DEST/bin/session" theme || true
     systemctl --user restart hyprdots-{shell,idle,lid}.service
     systemctl --user start hyprland-session.target   # services that are new since the last time
     echo "Installed and running."

@@ -6,7 +6,10 @@ import Quickshell.Io
 // everything from generated/shell.json, which theme/apply.sh writes. Follows changes by itself
 Singleton {
     id: root
-    property var t: ({})
+    property var saved: ({})
+    property var trial: ({})       // values the look panel tries out, gone as soon as something is saved
+    readonly property var t: Object.assign({}, saved, trial)
+    function tryOut(values: var): void { trial = Object.assign({}, trial, values) }
 
     readonly property color bg: t.bg ?? "#000000"
     readonly property color bgAlt: t.bg_alt ?? "#000000"
@@ -24,20 +27,44 @@ Singleton {
 
     readonly property string font: t.font ?? "monospace"
     readonly property int fontPx: t.font_px ?? 16
-    readonly property real border: t.border ?? 4
-    readonly property real radius: t.radius ?? 0
-    readonly property real radiusSmall: radius * 0.6
-    readonly property real gap: t.gap ?? 6
+    readonly property int smallPx: fontPx - 3
     readonly property var ic: t.ic ?? ({})
 
+    // --- shape
+    readonly property real border: t.border ?? 2
+    readonly property real radius: t.radius ?? 0
+    readonly property bool round: radius > 0
+    readonly property real radiusSmall: Math.min(9, radius * 0.6)
+    readonly property real gap: (t.gaps_inner ?? 6) + (t.gaps_outer ?? 0)
+
+    // --- menus and popups
+    readonly property bool thin: t.popup_border === "thin"
+    readonly property real line: thin ? 1 : border
+    readonly property color lineColor: thin ? alpha(overlay, 0.9) : accent
+    readonly property color popup: alpha(bg, t.popup_opacity ?? 1)
+    // boxes inside them. A little see-through, so they work on any background
+    readonly property color card: thin ? alpha(surface, 0.55) : "transparent"
+    readonly property color hover: alpha(overlay, 0.6)
+    readonly property bool shadow: t.shadows === "soft" && t.effects !== false
+
+    // --- bar
+    readonly property string barStyle: t.bar_style ?? "full"
     readonly property bool barBottom: t.bar_position === "bottom"
     readonly property real barHeight: t.bar_height ?? 30
-    readonly property real barBorder: t.bar_border ?? 3
-    readonly property real barOpacity: t.bar_opacity ?? 1
+    readonly property real barBorder: barStyle === "full" ? t.bar_border ?? 0 : 0
+    readonly property real barMargin: barStyle === "full" ? 0 : Math.max(4, Math.min(8, gap))
+    readonly property color bar: alpha(bgAlt, t.bar_opacity ?? 1)
 
-    // how long a fade takes, 0 when animations are off
-    readonly property int fade: t.animations === "off" ? 0 : Math.round(120 * (t.anim_speed ?? 1))
+    // --- movement
+    readonly property bool moves: t.animations !== "off" && t.effects !== false
+    readonly property var layer: (t.anim_layers ?? "fade smooth").split(" ")
+    readonly property string motion: moves ? layer[0] : "off"
+    readonly property int fade: moves ? Math.round(60 * (t.anim_speed ?? 1)) : 0
+    readonly property int slow: moves ? Math.round(110 * (t.anim_speed ?? 1)) : 0
+    readonly property int curve: ({ snappy: Easing.OutExpo, linear: Easing.Linear, spring: Easing.OutBack, bouncy: Easing.OutBack })[layer[1]] ?? Easing.OutCubic
+    readonly property real overshoot: layer[1] === "bouncy" ? 2.2 : 1.0
 
+    function bullet(on: bool): string { return round ? (on ? "● " : "○ ") : (on ? "■ " : "□ ") }
     function alpha(c: color, a: real): color { return Qt.rgba(c.r, c.g, c.b, a) }
 
     FileView {
@@ -46,7 +73,7 @@ Singleton {
         watchChanges: true
         onFileChanged: reload()
         onLoaded: {
-            try { root.t = JSON.parse(text()) }
+            try { root.saved = JSON.parse(text()); root.trial = {} }
             catch (e) { console.warn("shell.json is not readable, keeping the old theme:", e) }
         }
     }

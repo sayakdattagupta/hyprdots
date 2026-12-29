@@ -23,3 +23,8 @@ for card = 0, 9 do
         end
     end
 end
+
+-- a screen that is plugged in later needs its wallpaper too
+hl.on("monitor.added", function()
+    hl.timer(function() hl.exec_cmd(ROOT .. "/bin/wallpaper start") end, { timeout = 600, type = "oneshot" })
+end)

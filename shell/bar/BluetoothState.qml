@@ -6,6 +6,7 @@ import qs.drop
 
 BarItem {
     id: root
+    active: Drops.name === "bluetooth"
     readonly property var adapter: Bluetooth.defaultAdapter
     readonly property bool on: adapter?.enabled ?? false
     shown: adapter !== null

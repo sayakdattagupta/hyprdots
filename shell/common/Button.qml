@@ -2,21 +2,26 @@ import QtQuick
 import qs.common
 
 // text that lights up under the pointer. filled: looks like a button
-Rectangle {
+Item {
     id: root
     property string text
     property color ink: Theme.fg
+    property color color: filled ? Theme.alpha(Theme.overlay, 0.45) : "transparent"
     property bool filled: false
     property bool stretch: false   // text on the left, as wide as the row
     signal clicked()
     implicitWidth: label.implicitWidth + (filled ? 24 : 12); implicitHeight: 28
-    radius: Theme.radiusSmall
     opacity: enabled ? 1 : 0.4
-    color: area.containsMouse && enabled ? (filled ? Theme.overlay : Theme.surface) : filled ? Theme.surface : "transparent"
+    Rectangle {
+        anchors { fill: parent; leftMargin: root.stretch && !root.filled ? -8 : 0; rightMargin: anchors.leftMargin }
+        radius: Theme.radiusSmall
+        color: root.color
+        Rectangle { anchors.fill: parent; radius: parent.radius; color: Theme.hover; opacity: area.containsMouse && root.enabled ? 1 : 0; Behavior on opacity { NumberAnimation { duration: Theme.fade } } }
+    }
     Label {
         id: label
-        anchors { left: root.stretch ? parent.left : undefined; leftMargin: 6; right: root.stretch ? parent.right : undefined; rightMargin: 6
-                  horizontalCenter: root.stretch ? undefined : parent.horizontalCenter }
+        anchors { left: root.stretch ? parent.left : undefined; right: root.stretch ? parent.right : undefined
+                  leftMargin: root.filled ? 8 : 0; rightMargin: root.filled ? 8 : 0; horizontalCenter: root.stretch ? undefined : parent.horizontalCenter }
         height: parent.height; text: root.text; color: root.ink; elide: Text.ElideRight
     }
     MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.clicked() }

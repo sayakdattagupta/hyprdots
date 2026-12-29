@@ -15,14 +15,18 @@ PanelWindow {
     exclusionMode: ExclusionMode.Normal
     exclusiveZone: 0
     anchors { right: true; top: !Theme.barBottom; bottom: Theme.barBottom }
-    margins { right: Theme.gap + 6; top: Theme.gap + 6; bottom: Theme.gap + 6 }
-    implicitWidth: 360
-    implicitHeight: Math.max(1, column.implicitHeight)
+    // room around the cards for their shadow
+    readonly property real room: Theme.shadow ? 30 : 0
+    margins { right: Theme.gap - room; top: Theme.barBottom ? 0 : Theme.gap - room; bottom: Theme.barBottom ? Theme.gap - room : 0 }
+    implicitWidth: 370 + 2 * room
+    implicitHeight: Math.max(1, column.implicitHeight + 2 * room)
+    mask: Region { item: column }
 
     Column {
         id: column
-        width: parent.width
-        spacing: 6
+        x: root.room; y: root.room
+        width: 370
+        spacing: 8
         Repeater {
             model: ScriptModel { values: Notices.popups; objectProp: "key" }
             Card {}

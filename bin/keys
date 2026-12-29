@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# usage: keys [json]   lists every key, as Hyprland has it bound right now
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+list() {
+    hyprctl binds -j | jq -c '
+        def mods: . as $m | [[64, "Super"], [4, "Ctrl"], [8, "Alt"], [1, "Shift"]] | map(select((($m / .[0]) | floor) % 2 == 1) | .[1]);
+        def nice: { "Return": "Enter", "Escape": "Esc", "semicolon": ";", "minus": "-", "grave": "`", "space": "Space", "left": "←", "right": "→", "up": "↑", "down": "↓",
+                    "mouse:272": "Left mouse button", "mouse:273": "Right mouse button", "XF86AudioRaiseVolume": "Volume +", "XF86AudioLowerVolume": "Volume -", "XF86AudioMute": "Mute",
+                    "XF86AudioMicMute": "Mic mute", "XF86MonBrightnessUp": "Brightness +", "XF86MonBrightnessDown": "Brightness -", "XF86Launch1": "Armoury Crate" }[.] // .;
+        [ .[] | select(.has_description) | (.description | index(": ")) as $i
+          | { group: (if $i then .description[:$i] else "Other" end), about: (if $i then .description[$i + 2:] else .description end), keys: ((.modmask | mods) + [.key | nice]) } ]
+        + [ { group: "Workspaces", about: "Next or previous workspace", keys: ["Three fingers sideways"] } ]
+        | reduce .[] as $b ([]; (map(.name) | index($b.group)) as $g
+            | if $g == null then . + [{ name: $b.group, rows: [{ about: $b.about, keys: [$b.keys] }] }]
+              else (.[$g].rows | map(.about) | index($b.about)) as $r
+                | if $r == null then .[$g].rows += [{ about: $b.about, keys: [$b.keys] }] else .[$g].rows[$r].keys += [$b.keys] end end)
+        # a row of numbers is shown as first … last
+        | map(.rows |= map(if (.keys | length) > 4 then .keys = [.keys[0], ["…"], .keys[-1]] else . end))'
+}
+case ${1:-} in
+    json) list ;;
+    "")   list | jq -r '.[] | "\n\(.name)", (.rows[] | "  \(.keys | map(join("+")) | join("  or  "))\t\(.about)")' | column -t -s $'\t' -L 2>/dev/null ;;
+    *) sed -n '2s/^# //p' "$0" >&2; exit 1 ;;
+esac

@@ -75,7 +75,7 @@ Overlay {
 
         Rectangle {
             width: parent.width; height: 38
-            color: Theme.bgAlt
+            color: Theme.thin ? Theme.alpha(Theme.overlay, 0.35) : Theme.bgAlt
             radius: Theme.radiusSmall
             Label {
                 id: prompt
@@ -142,7 +142,7 @@ Overlay {
                 }
                 Label { id: glyph; visible: !!row.modelData.glyph; x: 12; height: parent.height; text: row.modelData.glyph ?? ""; color: row.ink }
                 Label {
-                    readonly property real start: picture.visible || glyph.visible ? 46 : 12
+                    readonly property real start: row.modelData.icon !== undefined || glyph.visible ? 46 : 12
                     x: start; height: parent.height
                     width: parent.width - start - 12 - (side.text ? side.implicitWidth + 12 : 0)
                     text: row.modelData.text; color: row.ink; elide: Text.ElideRight

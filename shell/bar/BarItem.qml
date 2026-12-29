@@ -9,22 +9,35 @@ Item {
     property color glyphColor: Theme.accent
     property string text
     property color textColor: Theme.fg
+    property bool active: false    // its dropdown is open
+    property color lit: Theme.hover
     signal clicked(int button)
     signal scrolled(int steps)
 
-    implicitWidth: row.implicitWidth
+    implicitWidth: row.implicitWidth + 20
     implicitHeight: Theme.barHeight
 
+    Rectangle {
+        anchors { fill: parent; margins: Theme.round ? 3 : 0 }
+        radius: Math.min(Theme.radius, height / 2)
+        color: root.lit
+        opacity: area.containsMouse || root.active ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Theme.fade } }
+    }
     Row {
         id: row
+        anchors.horizontalCenter: parent.horizontalCenter
         height: parent.height
-        spacing: 8
+        spacing: 7
         Label { visible: text !== ""; text: root.glyph; color: root.glyphColor; height: parent.height }
-        Label { visible: text !== ""; text: root.text; color: root.textColor; height: parent.height }
+        Label { visible: text !== ""; text: root.text; color: root.textColor; height: parent.height; font.pixelSize: Theme.fontPx - 1 }
     }
     MouseArea {
-        anchors { fill: parent; leftMargin: -5; rightMargin: -5 }
+        id: area
+        // up to the edge of the screen, so it is easy to hit
+        anchors { fill: parent; topMargin: Theme.barBottom ? 0 : -Theme.barMargin; bottomMargin: Theme.barBottom ? -Theme.barMargin : 0 }
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+        hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         property int turned: 0
         onClicked: mouse => root.clicked(mouse.button)

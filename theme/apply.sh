@@ -25,8 +25,25 @@ source "$THEME_DIR/theme.conf"
 palette_file="$THEME_DIR/palettes/$PALETTE.palette"
 [[ -f $palette_file ]] || die "palette '$PALETTE' not found"
 source "$palette_file"
-for v in SCALE FONT_SIZE TERM_FONT_SIZE GAPS_INNER GAPS_OUTER BORDER RADIUS TERM_OPACITY BAR_OPACITY INACTIVE_DIM \
-         ANIM_SPEED BAR_HEIGHT BAR_BORDER TOUCHPAD_SPEED MOUSE_SPEED; do num "$v"; done
+for v in SCALE FONT_SIZE TERM_FONT_SIZE GAPS_INNER GAPS_OUTER BORDER RADIUS ROUNDNESS SHADOW_SIZE OPACITY_ACTIVE OPACITY_INACTIVE \
+         TERM_OPACITY BAR_OPACITY POPUP_OPACITY INACTIVE_DIM BLUR_SIZE BLUR_PASSES ANIM_SPEED BAR_HEIGHT BAR_BORDER TOUCHPAD_SPEED MOUSE_SPEED; do num "$v"; done
+color() { [[ ${!1} =~ ^(accent|accent2|blend|overlay|muted|none|#[0-9a-fA-F]{6})$ ]] || die "$1 must be accent, accent2, blend, overlay, muted, none or #rrggbb"; }
+color BORDER_COLOR; color BORDER_IDLE
+one_of() { local v=$1 x; shift; for x in "$@"; do [[ ${!v} == "$x" ]] && return; done; die "$v must be one of: $*"; }
+one_of SHADOWS off soft hard; one_of BAR_STYLE islands floating full; one_of POPUP_BORDER thin match; one_of VRR off fullscreen on; one_of BAR_POSITION top bottom
+one_of BLUR_VARIANT kawase frost prism acrylic haze aurora drops heat_shimmer fluid_jar ripple water
+curves='(smooth|snappy|linear|spring|bouncy)'
+[[ $ANIM_OPEN =~ ^(off|fade|popin|slide|gnomed)\ $curves$ && $ANIM_CLOSE =~ ^(off|fade|popin|slide|gnomed)\ $curves$ && $ANIM_MOVE =~ ^(on|off)\ $curves$ \
+   && $ANIM_WORKSPACE =~ ^(off|fade|slide|slidevert|slidefade)\ $curves$ && $ANIM_LAYERS =~ ^(off|fade|popin|slide)\ $curves$ && $ANIM_FADE =~ ^(on|off)\ $curves$ ]] \
+    || die "one of the ANIM_ settings is not a style and a curve"
+[[ $OPACITY_SOLID != *[\"\\]* ]] || die "OPACITY_SOLID cannot contain quotes"
+
+# the power preset can switch the expensive effects off, see bin/presets
+effects=true
+preset=$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/laptop-preset" 2>/dev/null || true)
+plain=$ROOT/effects-off; [[ -f $plain ]] || plain=$THEME_DIR/effects-off
+[[ $preset ]] && grep -qxF -- "$preset" "$plain" 2>/dev/null && effects=false
+if [[ $effects == false ]]; then BLUR=off SHADOWS=off TERM_OPACITY=1 BAR_OPACITY=1 POPUP_OPACITY=1; fi
 
 # --- fonts and icons
 families=$(fc-list : family | tr ',' '\n')
@@ -47,9 +64,21 @@ source "$THEME_DIR/icons/$ICONS.sh"
 root=$ROOT scale=$SCALE font=$FONT term_font=$TERM_FONT font_size=$FONT_SIZE term_font_size=$TERM_FONT_SIZE
 font_px=$(awk -v s="$FONT_SIZE" 'BEGIN { printf "%d", s * 96 / 72 + 0.5 }')
 gaps_inner=$GAPS_INNER gaps_outer=$GAPS_OUTER border=$BORDER radius=$RADIUS
-gap=$(awk -v a="$GAPS_INNER" -v b="$GAPS_OUTER" 'BEGIN { print a + b }')
-smart_gaps=$(bool "$SMART_GAPS") blur=$(bool "$BLUR") shadows=$SHADOWS inactive_dim=$INACTIVE_DIM
-animations=$ANIMATIONS anim_speed=$ANIM_SPEED term_opacity=$TERM_OPACITY
+roundness=$ROUNDNESS shadow_size=$SHADOW_SIZE shadows=$SHADOWS border_color=$BORDER_COLOR border_idle=$BORDER_IDLE popup_border=$POPUP_BORDER
+opacity_active=$OPACITY_ACTIVE opacity_inactive=$OPACITY_INACTIVE popup_opacity=$POPUP_OPACITY opacity_solid=$OPACITY_SOLID inactive_dim=$INACTIVE_DIM
+smart_gaps=$(bool "$SMART_GAPS") tearing=$(bool "$TEARING") is_dark=$( (( dark )) && echo true || echo false)
+blur=$(on "$BLUR" && echo on || echo off) blur_size=$BLUR_SIZE blur_passes=$BLUR_PASSES blur_variant=$BLUR_VARIANT
+wobble=$(on "$WOBBLE" && echo on || echo off) motion_blur=$(on "$MOTION_BLUR" && echo on || echo off)
+animations=$([[ $ANIMATIONS == off ]] && echo off || echo on) anim_speed=$ANIM_SPEED term_opacity=$TERM_OPACITY bar_style=$BAR_STYLE
+anim_open=$ANIM_OPEN anim_close=$ANIM_CLOSE anim_move=$ANIM_MOVE anim_workspace=$ANIM_WORKSPACE anim_layers=$ANIM_LAYERS anim_fade=$ANIM_FADE
+nvim_border=rounded; (( ${RADIUS%.*} > 0 )) || nvim_border=single
+nvim_bg=$bg; [[ $TERM_OPACITY =~ ^1(\.0*)?$ ]] || nvim_bg=NONE
+popup_alpha=$(awk -v o="$POPUP_OPACITY" 'BEGIN { printf "%02x", o * 255 + 0.5 }')
+if [[ $POPUP_BORDER == thin ]]; then popup_px=1 popup_border_hex=${overlay#\#}; else popup_px=$BORDER popup_border_hex=${accent#\#}; fi
+small_radius=$(( ${RADIUS%.*} > 9 ? 9 : ${RADIUS%.*} ))
+lock_border=$(( ${BORDER%.*} > 0 ? ${BORDER%.*} : 1 ))
+wall=$WALLPAPER; [[ $wall == /* ]] || wall=$ROOT/$wall
+if [[ $blur == on && -f $wall ]]; then printf -v lock_picture '    path = %s\n    blur_passes = 3\n    blur_size = 7\n    brightness = 0.55' "$wall"; else lock_picture=""; fi
 bar_position=$BAR_POSITION bar_height=$BAR_HEIGHT bar_border=$BAR_BORDER bar_opacity=$BAR_OPACITY
 bar_modules=$BAR_MODULES ws_style=$WS_STYLE clock_format=$CLOCK_FORMAT clock_format_alt=$CLOCK_FORMAT_ALT
 terminal=$TERMINAL touchpad_speed=$TOUCHPAD_SPEED mouse_speed=$MOUSE_SPEED
@@ -75,10 +104,12 @@ icons_json=${icons_json%, }
 
 colors=(bg bg_alt surface overlay fg fg_dim muted accent accent2 on_accent urgent warn ok)
 for v in "${colors[@]}"; do printf -v "${v}_hex" %s "${!v#\#}"; done
-vars=(root scale font term_font font_size term_font_size font_px gaps_inner gaps_outer gap border radius smart_gaps blur shadows
-      inactive_dim animations anim_speed term_opacity bar_position bar_height bar_border bar_opacity bar_modules ws_style
+vars=(root scale font term_font font_size term_font_size font_px gaps_inner gaps_outer border radius roundness smart_gaps shadows shadow_size
+      border_color border_idle popup_border popup_px popup_border_hex popup_alpha opacity_active opacity_inactive popup_opacity opacity_solid inactive_dim
+      blur blur_size blur_passes blur_variant wobble motion_blur effects animations anim_speed anim_open anim_close anim_move anim_workspace anim_layers anim_fade
+      term_opacity bar_style bar_position bar_height bar_border bar_opacity bar_modules ws_style is_dark tearing lock_picture lock_border
       clock_format clock_format_alt terminal touchpad_speed mouse_speed hypr_mod vrr nvim_background color_scheme gtk_theme
-      dots_rounding dpi x_cursor_size palette_name icons_json PALETTE WALLPAPER ICONS
+      dots_rounding nvim_bg nvim_border small_radius dpi x_cursor_size palette_name icons_json PALETTE WALLPAPER ICONS
       ff_accent ff_accent2 ff_fg ff_muted ff_ok ff_warn ff_urgent
       "${colors[@]}" "${colors[@]/%/_hex}" color{0..15} "${icon_vars[@]}")
 for v in "${vars[@]}"; do export "TPL_$v=${!v}"; done
@@ -88,12 +119,14 @@ render() { # render <template> <file below generated/>. An unchanged file is lef
     mkdir -p "${out%/*}"
     perl -pe 's/\{\{(\w+)\}\}/exists $ENV{"TPL_$1"} ? $ENV{"TPL_$1"} : die "undefined placeholder {{$1}} in $ARGV\n"/ge' \
         "$THEME_DIR/templates/$1" > "$out.tmp" || die "could not write $2"
-    if cmp -s "$out.tmp" "$out"; then rm "$out.tmp"; else mv "$out.tmp" "$out"; fi
+    if cmp -s "$out.tmp" "$out"; then rm "$out.tmp"; else mv "$out.tmp" "$out"; changed+=" $2 "; fi
 }
+changed="" core=$(grep -m1 'core = ' "$OUT/theme.lua" 2>/dev/null || true)
 render theme.lua        theme.lua
 render shell.json       shell.json
 render alacritty.toml   alacritty.toml
 render fuzzel.ini       fuzzel.ini
+render hyprtoolkit.conf hyprtoolkit.conf
 render hyprlock.conf    hyprlock.conf
 render fastfetch.jsonc  fastfetch.jsonc
 render nvim-colors.lua  nvim/colors/palette.lua
@@ -104,11 +137,22 @@ echo "theme: wrote '$name' (scale $SCALE, font '$FONT', icons $ICONS) to $OUT"
 
 # --- live, only when this copy belongs to the running session
 (( RELOAD )) && [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} && $ROOT == "${XDG_CONFIG_HOME:-$HOME/.config}/hyprdots" ]] || exit 0
-hyprctl -q reload || warn "Hyprland did not reload"
-"$ROOT/bin/session" theme || warn "could not set the GTK and X11 settings"
-"$ROOT/bin/wallpaper" restore || warn "could not set the wallpaper"
-while IFS= read -r sock; do
-    timeout 2 nvim --server "$sock" --remote-expr \
-        "execute(get(g:, 'colors_name', '') ==# 'palette' ? 'colorscheme palette' : '')" >/dev/null 2>&1 9>&- &
-done < <(find "${XDG_RUNTIME_DIR:-/tmp}" -maxdepth 3 -type s -name 'nvim.*' 2>/dev/null)
-wait
+touched() { [[ $changed == *" $1 "* ]]; }
+if touched theme.lua; then
+    # the look alone can change without a reload, which would also set up the screens again
+    if [[ $core == "$(grep -m1 'core = ' "$OUT/theme.lua")" && $(hyprctl eval 'RELOOK()') == ok ]]; then :
+    else hyprctl -q reload || warn "Hyprland did not reload"; fi
+fi
+if touched session.env || touched Xresources; then "$ROOT/bin/session" theme || warn "could not set the GTK and X11 settings"; fi
+shown=$(cat "$OUT/.wallpaper" 2>/dev/null || true)
+if [[ $shown != "$WALLPAPER|$WALLPAPER_MODE|$bg" ]]; then
+    "$ROOT/bin/wallpaper" restore && echo "$WALLPAPER|$WALLPAPER_MODE|$bg" > "$OUT/.wallpaper" || warn "could not set the wallpaper"
+fi
+if touched nvim/colors/palette.lua; then
+    while IFS= read -r sock; do
+        timeout 2 nvim --server "$sock" --remote-expr \
+            "execute(get(g:, 'colors_name', '') ==# 'palette' ? 'colorscheme palette' : '')" >/dev/null 2>&1 9>&- &
+    done < <(find "${XDG_RUNTIME_DIR:-/tmp}" -maxdepth 3 -type s -name 'nvim.*' 2>/dev/null)
+    wait
+fi
+exit 0

@@ -32,25 +32,30 @@ Item {
 
     Rectangle {
         width: parent.width; height: 6; anchors.verticalCenter: parent.verticalCenter
-        color: Theme.overlay; radius: Theme.radius ? 3 : 0
+        color: Theme.overlay; radius: Theme.round ? 3 : 0
         Rectangle { width: knob.x + knob.width / 2; height: 6; radius: parent.radius; color: root.dim ? Theme.muted : Theme.accent }
     }
     Rectangle {
         id: knob
         x: root.part * (root.width - width); anchors.verticalCenter: parent.verticalCenter
-        width: 10; height: 20; radius: Theme.radius ? 5 : 0
-        color: root.dim ? Theme.fgDim : Theme.fg
+        width: Theme.round ? 16 : 10; height: Theme.round ? 16 : 20; radius: Theme.round ? 8 : 0
+        scale: area.pressed ? 1.15 : area.containsMouse ? 1.08 : 1
+        Behavior on scale { NumberAnimation { duration: Theme.fade } }
+        color: root.dim ? Theme.fgDim : Theme.round ? Theme.accent : Theme.fg
+        border { width: Theme.round ? 3 : 0; color: Theme.bg }
     }
     MouseArea {
         id: area
         anchors.fill: parent
         preventStealing: true
+        hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         property real turned: 0
         function at(x) { return root.from + (x - 5) / (root.width - 10) * (root.to - root.from) }
         onPressed: mouse => { root.held = root.value; root.take(at(mouse.x)) }
         onPositionChanged: mouse => { if (pressed) root.take(at(mouse.x)) }
         onReleased: { root.settle(); root.released(root.held) }
+        onCanceled: { root.settle(); root.released(root.held) }   // something took the pointer away: keep what you see
         onWheel: wheel => {
             if (!root.wheel) { wheel.accepted = false; return }
             turned += wheel.angleDelta.y

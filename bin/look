@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# usage: look <json | apply <name> | set <NAME> <value>... | save <name> | update <name> | rename <old> <new> | delete <name>>
+# A look is a set of values from theme.conf. The included ones are in theme/looks, your own in ~/.config/hyprdots/looks
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+FIXED="$ROOT/theme/looks"
+MINE="$ROOT/looks"
+mapfile -t KEYS < <(cut -d= -f1 "$FIXED/Ink")
+file_of() { [[ $1 && $1 != */* ]] || return 1; [[ -f $FIXED/$1 ]] && echo "$FIXED/$1" || { [[ -f $MINE/$1 ]] && echo "$MINE/$1"; }; }
+is_key()  { local k; for k in "${KEYS[@]}" OPACITY_SOLID SMART_GAPS; do [[ $k == "$1" ]] && return 0; done; return 1; }
+free_name() {
+    [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9\ _-]{0,23}$ && $1 != *" " ]] || fail "Use letters, numbers, spaces and dashes, up to 24"
+    [[ ! -e $FIXED/$1 && ! -e $MINE/$1 ]] || fail "$1 already exists"
+}
+now() { ( source "$CONF"; for k in "${KEYS[@]}"; do printf '%s=%s\n' "$k" "${!k}"; done ); }
+use() { # use: NAME=value lines on stdin. Goes back if apply.sh does not accept them
+    local before line n=0; before=$(<"$CONF")
+    while IFS= read -r line; do
+        [[ $line == *=* ]] || continue
+        is_key "${line%%=*}" || fail "No such setting: ${line%%=*}"
+        conf_set "${line%%=*}" "${line#*=}"; (( ++n ))
+    done
+    (( n )) || fail "Nothing to change"
+    local out
+    out=$("$ROOT/theme/apply.sh" 2>&1 >/dev/null) || { printf '%s\n' "$before" > "$CONF"; "$ROOT/theme/apply.sh" >/dev/null 2>&1; fail "${out##*theme: }"; }
+}
+case ${1:-} in
+    json)
+        { for f in "$FIXED"/{Ink,Glass,Flat,Classic} "$MINE"/*; do [[ -f $f ]] || continue; echo "+${f##*/}"; [[ $f == "$FIXED"/* ]] && echo "-fixed"; cat "$f"; done; echo "+"; now
+          ( source "$CONF"; echo "OPACITY_SOLID=$OPACITY_SOLID"; echo "SMART_GAPS=$SMART_GAPS" ); } | jq -Rnc '
+            reduce inputs as $l ([]; if $l[0:1] == "+" then . + [{ name: $l[1:], fixed: false, values: {} }] elif $l == "-fixed" then .[-1].fixed = true
+                elif ($l | contains("=")) then .[-1].values[$l | sub("=.*"; "")] = ($l | sub("^[^=]*="; "")) else . end)
+            | { now: .[-1].values, looks: .[:-1] }
+            | .now as $n | .current = ([.looks[] | select(.values | to_entries | all(.value as $v | $n[.key] | . == $v or (tonumber? // "x") == ($v | tonumber? // "y")))][0].name // "")' ;;
+    apply)  f=$(file_of "${2:-}") || fail "There is no look called ${2:-}"; use < "$f" ;;
+    set)    shift; (( $# >= 2 && $# % 2 == 0 )) || fail "It needs a name and a value"; while (( $# )); do printf '%s=%s\n' "$1" "$2"; shift 2; done | use ;;
+    save)   free_name "${2:-}"; mkdir -p "$MINE"; now > "$MINE/$2" ;;
+    update) [[ -f $MINE/${2:-} ]] || fail "${2:-} cannot be changed"; now > "$MINE/$2" ;;
+    rename) [[ $2 && $2 != */* && -f $MINE/$2 ]] || fail "$2 is fixed"; free_name "${3:-}"; mv "$MINE/$2" "$MINE/$3" ;;
+    delete) [[ $2 && $2 != */* && -f $MINE/$2 ]] || fail "$2 is fixed"; rm -f "$MINE/$2" ;;
+    *) sed -n '2,3s/^# //p' "$0" >&2; exit 1 ;;
+esac

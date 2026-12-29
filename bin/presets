@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: presets <json | current | apply <name> | change <name> <setting> <value> | create <name> <copy of> | rename <old> <new> | delete <name>>
+# usage: presets effects <name> <on|off>, or presets <json | current | apply <name> | change <name> <setting> <value> | create <name> <copy of> | rename <old> <new> | delete <name>>
 # Power presets. Own ones are files in ~/.config/laptop-presets, shared with i3, so only settings i3 knows go in there.
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
 HELPER=${HYPRDOTS_POWER_HELPER:-/usr/local/lib/laptop-power}
@@ -8,9 +8,16 @@ LIMITS=/sys/class/firmware-attributes/asus-armoury/attributes
 MINE="${XDG_CONFIG_HOME:-$HOME/.config}/laptop-presets"
 ACTIVE="$STATE/laptop-preset"
 BEFORE="$ACTIVE-before"   # refresh rate and keyboard light to go back to
+PLAIN="$ROOT/effects-off"  # presets that turn blur, shadows and animations off. Kept here, i3 does not know this setting
+[[ -f $PLAIN ]] || cp "$ROOT/theme/effects-off" "$PLAIN"
 FIXED=("Battery saver" Quiet Balanced Performance)
 KEYS=(mode boost epp speed limits fan_cpu fan_gpu refresh keyboard)
 
+is_plain() { grep -qxF -- "$1" "$PLAIN"; }
+set_plain() { # set_plain <name> <on|off>: off means without effects
+    local rest; rest=$(grep -vxF -- "$1" "$PLAIN"); { [[ -z $rest ]] || printf '%s\n' "$rest"; [[ $2 == on ]] || echo "$1"; } > "$PLAIN.new" && mv "$PLAIN.new" "$PLAIN"
+}
+effects() { "$ROOT/theme/apply.sh" >/dev/null 2>&1; }   # reads the preset in use and that list
 is_fixed() { local f; for f in "${FIXED[@]}"; do [[ ${1,,} == "${f,,}" ]] && return 0; done; return 1; }
 file_of()  { is_fixed "$1" && echo "$ROOT/theme/presets/$1" || echo "$MINE/$1"; }
 get()      { sed -n "s/^$2=//p" "$(file_of "$1")"; }
@@ -28,12 +35,12 @@ json() {
     [[ -x $HELPER ]] || { echo null; return; }
     local name now; now=$(current)
     {
-        for name in "${FIXED[@]}"; do echo "name=$name"; echo "fixed=1"; cat "$ROOT/theme/presets/$name"; done
-        while IFS= read -r name; do echo "name=$name"; cat "$MINE/$name"; done < <(own)
+        for name in "${FIXED[@]}"; do echo "name=$name"; echo "fixed=1"; is_plain "$name" && echo "effects=off"; cat "$ROOT/theme/presets/$name"; done
+        while IFS= read -r name; do echo "name=$name"; cat "$MINE/$name"; echo; is_plain "$name" && echo "effects=off"; done < <(own)
     } | jq -Rnc --arg now "$now" --arg profile "$(cat "$PROFILE" 2>/dev/null)" \
         --arg max "$(cat "$LIMITS"/{ppt_pl1_spl,ppt_pl2_sppt,ppt_pl3_fppt}/max_value 2>/dev/null)" '
         reduce (inputs | select(test("^[a-z_]+=")) | [sub("=.*"; ""), sub("^[^=]*="; "")]) as [$k, $v] ([];
-            if $k == "name" then . + [{ name: $v, fixed: false, speed: "auto", refresh: "keep", keyboard: "keep" }]
+            if $k == "name" then . + [{ name: $v, fixed: false, speed: "auto", refresh: "keep", keyboard: "keep", effects: "on" }]
             elif $k == "fixed" then .[-1].fixed = true else .[-1][$k] = $v end)
         | { now: $now, list: ., max: ($max | split("\n") | map(tonumber? // empty)),
             changed: ((map(select(.name == $now))[0].mode // $profile) != $profile and $profile != "") }'
@@ -61,6 +68,7 @@ apply() {
     (( code == 0 || code == 2 )) || fail "$1: ${err:-could not apply it}"
     echo "$1" > "$ACTIVE"
     device refresh "$(get "$1" refresh)"; device keyboard "$(get "$1" keyboard)"
+    effects
     (( code == 0 )) || fail "$1 is on, but ${err##*$'\n'}"
 }
 change() { # saved only if the helper accepts it
@@ -82,8 +90,9 @@ case ${1:-} in
     current) current ;;
     apply)   apply "${2:-}" ;;
     change)  change "${2:-}" "${3:-}" "${4:-}" ;;
-    create)  free_name "${2:-}"; exists "${3:-}"; mkdir -p "$MINE"; cp --no-preserve=mode "$(file_of "$3")" "$MINE/$2"; apply "$2" ;;
-    rename)  mine "${2:-}"; free_name "${3:-}"; now=$(current); mv "$MINE/$2" "$MINE/$3"; [[ $now != "$2" ]] || echo "$3" > "$ACTIVE" ;;
-    delete)  mine "${2:-}"; now=$(current); rm -f "$MINE/$2"; [[ $now != "$2" ]] || apply Balanced ;;
+    create)  free_name "${2:-}"; exists "${3:-}"; mkdir -p "$MINE"; cp --no-preserve=mode "$(file_of "$3")" "$MINE/$2"; is_plain "$3" && set_plain "$2" off; apply "$2" ;;
+    rename)  mine "${2:-}"; free_name "${3:-}"; now=$(current); mv "$MINE/$2" "$MINE/$3"; is_plain "$2" && { set_plain "$2" on; set_plain "$3" off; }; [[ $now != "$2" ]] || echo "$3" > "$ACTIVE" ;;
+    effects) exists "${2:-}"; [[ ${3:-} =~ ^(on|off)$ ]] || fail "on or off"; set_plain "$2" "$3"; effects ;;
+    delete)  mine "${2:-}"; now=$(current); rm -f "$MINE/$2"; set_plain "$2" on; [[ $now != "$2" ]] || apply Balanced ;;
     *) sed -n '2s/^# //p' "$0" >&2; exit 1 ;;
 esac

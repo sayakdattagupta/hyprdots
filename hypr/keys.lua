@@ -1,11 +1,13 @@
--- every key. The descriptions are what the key list shows
+-- every key. The settings show them as a list, by group and with the descriptions from here
 local mod = T.mod or "ALT"
 local terminal = T.terminal or "alacritty"
 local bin = ROOT .. "/bin/"
 
+local group = ""
+local function section(name) group = name end
 local function bind(keys, about, action, options)
     options = options or {}
-    options.description = about
+    options.description = group .. ": " .. about
     hl.bind(keys:gsub("MOD", mod), action, options)
 end
 local function run(command) return hl.dsp.exec_cmd(command) end
@@ -22,22 +24,28 @@ local function shell(name, plan_b)
 end
 
 -- programs
+section("Programs")
 bind("MOD + Return", "Terminal", run(terminal))
 bind("MOD + D", "Launcher", shell("launcher", bin .. "fuzzel"))
 bind("MOD + SHIFT + D", "Plain launcher, works without the shell", run(bin .. "fuzzel"))
 bind("MOD + Tab", "Window switcher", shell("windows"))
+section("Session")
 bind("MOD + Escape", "Power menu", shell("power", bin .. "power-menu"))
 bind("MOD + SHIFT + E", "Power menu", shell("power", bin .. "power-menu"))
 bind("MOD + SHIFT + X", "Lock", run(bin .. "lock"))
+section("Settings")
 bind("MOD + SHIFT + T", "Theme", shell("theme"))
+bind("MOD + F1", "This list of keys", shell("keys"))
 bind("MOD + SHIFT + W", "Next wallpaper", run(bin .. "wallpaper next"))
 bind("MOD + SHIFT + P", "Laptop settings", shell("settings"))
 bind("XF86Launch1", "Laptop settings", shell("settings"))
 bind("MOD + SHIFT + N", "Night light", shell("night"))
+section("Notifications")
 bind("MOD + SHIFT + M", "Close all notifications", shell("notifications-close"))
 bind("MOD + grave", "Show the last notification again", shell("notifications-last"))
 
 -- volume and brightness, also on the lock screen
+section("Sound and brightness")
 local media = { locked = true, repeating = true }
 bind("XF86AudioRaiseVolume", "Louder", run("pactl set-sink-volume @DEFAULT_SINK@ +5%"), media)
 bind("XF86AudioLowerVolume", "Quieter", run("pactl set-sink-volume @DEFAULT_SINK@ -5%"), { locked = true, repeating = true })
@@ -67,6 +75,7 @@ local function move(direction, dx, dy)
         go(hl.dsp.window.move({ direction = direction }))
     end
 end
+section("Move around")
 for _, d in ipairs({ { "left", "J", -10, 0 }, { "down", "K", 0, 10 }, { "up", "L", 0, -10 }, { "right", "semicolon", 10, 0 } }) do
     for _, key in ipairs({ d[1], d[2] }) do
         bind("MOD + " .. key, "Focus " .. d[1], hl.dsp.focus({ direction = d[1] }), { repeating = true })
@@ -77,6 +86,7 @@ bind("MOD + mouse:272", "Move with the mouse", hl.dsp.window.drag(), { mouse = t
 bind("MOD + mouse:273", "Resize with the mouse", hl.dsp.window.resize(), { mouse = true })
 
 -- layout
+section("Windows")
 bind("MOD + SHIFT + Q", "Close window", hl.dsp.window.close())
 bind("MOD + H", "Next window opens to the right", hl.dsp.layout("preselect r"))
 bind("MOD + V", "Next window opens below", hl.dsp.layout("preselect d"))
@@ -117,6 +127,7 @@ local function has_tag(w, tag)
     return false
 end
 local function stash(w) go(hl.dsp.window.move({ workspace = "special:scratch", follow = false, window = "address:" .. w.address })) end
+section("Scratchpad")
 bind("MOD + SHIFT + minus", "Send to the scratchpad", function()
     local w, screen = hl.get_active_window(), hl.get_active_monitor()
     if not w then return end
@@ -149,6 +160,7 @@ end)
 
 -- gaps on this workspace
 local closed = {}
+section("Windows")
 bind("MOD + SHIFT + G", "Gaps on or off", function()
     local ws = hl.get_active_workspace()
     if not ws then return end
@@ -159,10 +171,11 @@ bind("MOD + SHIFT + G", "Gaps on or off", function()
 end)
 
 -- workspaces
+section("Workspaces")
 for i = 1, 10 do
     local key = i % 10
-    bind("MOD + " .. key, "Workspace " .. i, hl.dsp.focus({ workspace = i }))
-    bind("MOD + SHIFT + " .. key, "Move window to workspace " .. i, hl.dsp.window.move({ workspace = i, follow = false }))
+    bind("MOD + " .. key, "Go to workspace 1 to 10", hl.dsp.focus({ workspace = i }))
+    bind("MOD + SHIFT + " .. key, "Move window to workspace 1 to 10", hl.dsp.window.move({ workspace = i, follow = false }))
 end
 
 -- resize mode
@@ -175,7 +188,8 @@ local function resize(x, y)   -- a twentieth of the screen, floating windows in 
         go(hl.dsp.window.resize({ x = x * sx, y = y * sy, relative = true }))
     end
 end
-bind("MOD + R", "Resize mode", hl.dsp.submap("resize"))
+section("Resize mode")
+bind("MOD + R", "Start resize mode", hl.dsp.submap("resize"))
 hl.define_submap("resize", function()
     for _, r in ipairs({ { "left", "J", -1, 0, "Narrower" }, { "down", "K", 0, 1, "Taller" }, { "up", "L", 0, -1, "Shorter" }, { "right", "semicolon", 1, 0, "Wider" } }) do
         bind(r[1], r[5], resize(r[3], r[4]), { repeating = true })
@@ -185,6 +199,7 @@ hl.define_submap("resize", function()
 end)
 
 -- session
+section("Session")
 bind("MOD + SHIFT + C", "Reload the settings", run("hyprctl reload"))
 bind("MOD + SHIFT + R", "Reload the settings and restart the shell", run("hyprctl reload; systemctl --user restart hyprdots-shell.service"))
 bind("MOD + CTRL + SHIFT + E", "Log out at once, works without the shell", hl.dsp.exit())

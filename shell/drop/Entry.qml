@@ -17,7 +17,7 @@ Column {
 
     Rectangle {
         width: parent.width; height: 30; radius: Theme.radiusSmall
-        color: line.containsMouse || dots.containsMouse ? Theme.surface : "transparent"
+        color: line.containsMouse || dots.containsMouse ? Theme.hover : "transparent"
         readonly property color ink: root.chosen ? Theme.accent : Theme.fg
         MouseArea { id: line; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.clicked() }
         Label { id: symbol; x: 4; width: 22; height: parent.height; text: root.glyph; color: parent.ink }

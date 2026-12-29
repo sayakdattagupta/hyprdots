@@ -24,11 +24,12 @@ vim.cmd("highlight clear")
 if vim.g.syntax_on then vim.cmd("syntax reset") end
 vim.o.background = "{{nvim_background}}"
 vim.g.colors_name = "palette"
+if vim.o.winborder == "rounded" then vim.o.winborder = "{{nvim_border}}" end   -- same corners as everything else
 
 for i, col in ipairs(ansi) do vim.g["terminal_color_" .. (i - 1)] = col end
 
 local hl = {
-    Normal = { fg = c.fg, bg = c.bg },
+    Normal = { fg = c.fg, bg = "{{nvim_bg}}" },   -- NONE lets a see-through terminal show
     NormalNC = { link = "Normal" },
     NormalFloat = { fg = c.fg, bg = c.bg_alt },
     FloatBorder = { fg = c.overlay, bg = c.bg_alt },

@@ -61,7 +61,7 @@ Column {
             required property var modelData
             readonly property bool on: modelData === list.now
             width: root.width; stretch: true
-            text: (on ? "● " : "○ ") + root.device(modelData)
+            text: Theme.bullet(on) + root.device(modelData)
             ink: on ? Theme.accent : Theme.fg
             onClicked: list.picked(modelData)
         }

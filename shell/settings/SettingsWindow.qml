@@ -10,13 +10,14 @@ FloatingWindow {
     title: "hyprdots settings"
     visible: true
     onVisibleChanged: if (!visible) Settings.open = false
-    Component.onCompleted: search.grab()
-    implicitWidth: 980; implicitHeight: 700
+    Component.onCompleted: { search.grab(); LookState.load() }
+    implicitWidth: 1020; implicitHeight: 720
     minimumSize: Qt.size(760, 480)
-    color: Theme.bg
+    color: Theme.popup
     readonly property var s: Laptop.s
     readonly property string query: search.text.trim()
-    readonly property var pages: ["Overview", "Screen", "Power", "Sleep and lid", "Theme", "Pointer", "Graphics memory"]
+    readonly property var pages: [["Overview", "overview"], ["Screen", "screen"], ["Power", "power"], ["Sleep and lid", "sleep"], ["Theme", "theme"],
+                                  ["Look", "look"], ["Animations", "motion"], ["Pointer", "pointer"], ["Keybinds", "keys"], ["Graphics memory", "memory"]]
 
     Item {
         id: keys
@@ -34,16 +35,19 @@ FloatingWindow {
             Item { width: 1; height: 8 }
             Repeater {
                 model: root.pages
-                Button {
-                    required property string modelData
-                    readonly property bool on: !root.query && Settings.page === modelData
-                    width: side.width; height: 34; stretch: true; text: modelData
-                    color: on ? Theme.accent : "transparent"; ink: on ? Theme.onAccent : Theme.fg
-                    onClicked: { search.text = ""; Settings.page = modelData; view.contentY = 0 }
+                Item {
+                    id: entry
+                    required property var modelData
+                    readonly property bool on: !root.query && Settings.page === modelData[0]
+                    width: side.width; height: 36
+                    Rectangle { anchors.fill: parent; radius: Theme.radiusSmall; color: entry.on ? Theme.accent : over.containsMouse ? Theme.hover : "transparent"; Behavior on color { ColorAnimation { duration: Theme.fade } } }
+                    Label { id: symbol; x: 10; width: text ? 28 : 0; height: parent.height; text: Theme.ic["set_" + entry.modelData[1]] ?? ""; color: entry.on ? Theme.onAccent : Theme.accent }
+                    Label { x: 10 + symbol.width; height: parent.height; text: entry.modelData[0]; color: entry.on ? Theme.onAccent : Theme.fg }
+                    MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { search.text = ""; Settings.page = entry.modelData[0]; view.contentY = 0 } }
                 }
             }
         }
-        Rectangle { x: 232; width: 1; height: parent.height; color: Theme.overlay }
+        Rectangle { x: 232; width: 1; height: parent.height; color: Theme.alpha(Theme.overlay, 0.6) }
 
         Flickable {
             id: view
@@ -54,9 +58,10 @@ FloatingWindow {
             Column {
                 id: body
                 width: view.width
-                spacing: 14
+                spacing: 10
                 Label { visible: !Laptop.ready; text: "…"; color: Theme.muted }
                 Label { visible: Laptop.error !== ""; width: parent.width; text: Laptop.error; color: Theme.urgent; wrapMode: Text.Wrap }
+                Label { visible: LookState.error !== ""; width: parent.width; text: LookState.error; color: Theme.urgent; wrapMode: Text.Wrap }
 
                 // ---------------------------------------------------------------- overview
                 Page {
@@ -84,6 +89,11 @@ FloatingWindow {
                         title: "Refresh rate"; about: "Asks once whether a new rate works"; words: "hz 60 165"; available: (root.s.rates ?? []).length > 1
                         Choices { options: (root.s.rates ?? []).map(r => ({ value: r, text: Math.round(r) + " Hz" })); value: root.s.rate; onChosen: v => Laptop.tryScreen("refresh", v) }
                     }
+                    Setting { title: "Variable refresh rate"; about: "Always can flicker on some screens"; words: "vrr adaptive sync freesync"
+                        Choices { options: [{ value: 0, text: "Off" }, { value: 2, text: "Fullscreen" }, { value: 1, text: "Always" }]; value: Theme.t.vrr
+                                  onChosen: v => Run.job(["theme-set", "VRR", ["off", "on", "fullscreen"][v]], "", (ok, text) => { if (!ok) Laptop.error = text }) } }
+                    Setting { title: "Tearing in games"; about: "Shows frames at once, faster but the picture can tear"; words: "latency immediate"
+                        Toggle { on: Theme.t.tearing ?? false; onToggled: on => Run.job(["theme-set", "TEARING", on ? "on" : "off"], "", (ok, text) => { if (!ok) Laptop.error = text }) } }
                     Setting {
                         title: "Scale"; about: "Size of everything. Other numbers snap to the nearest one this screen can show sharply"; words: "size zoom bigger smaller"
                         Choices { options: [1, 1.25, 1.6, 2].concat([1, 1.25, 1.6, 2].some(v => Math.abs(v - root.s.scale) < 0.01) ? [] : [root.s.scale ?? 1]).sort().map(v => ({ value: v, text: String(Math.round(v * 100) / 100) }))
@@ -130,7 +140,7 @@ FloatingWindow {
                                     required property var modelData
                                     readonly property bool on: modelData.name === power.p.now
                                     filled: true; text: modelData.name + (Laptop.busy === "preset:" + modelData.name ? " …" : "")
-                                    color: on ? Theme.accent : Theme.surface; ink: on ? Theme.onAccent : Theme.fg
+                                    color: on ? Theme.accent : Theme.alpha(Theme.overlay, 0.45); ink: on ? Theme.onAccent : Theme.fg
                                     onClicked: { power.naming = ""; power.deleting = false; Laptop.run("preset:" + modelData.name, ["presets", "apply", modelData.name]) }
                                 }
                             }
@@ -192,20 +202,17 @@ FloatingWindow {
                 Page {
                     id: theme
                     name: "Theme"; query: root.query
-                    property var palettes: []
                     property string busy: ""
-                    onVisibleChanged: if (visible && !palettes.length) reader.running = true
-                    Process { id: reader; command: [Run.root + "/bin/palettes"]; stdout: StdioCollector { onStreamFinished: { try { theme.palettes = JSON.parse(text) } catch (e) {} } } }
                     Setting {
                         title: "Palette"; words: "colours colors dark light"
                         below: Flow {
                             width: parent.width; spacing: 8
                             Repeater {
-                                model: theme.palettes
+                                model: LookState.palettes
                                 Rectangle {
                                     required property var modelData
                                     readonly property bool on: modelData.id === Theme.t.palette
-                                    width: 218; height: 58; color: modelData.bg; radius: Theme.radiusSmall
+                                    width: 212; height: 58; color: modelData.bg; radius: Theme.radiusSmall
                                     border { width: on ? 3 : 1; color: on ? Theme.accent : Theme.overlay }
                                     Label { x: 12; y: 8; text: modelData.name + (theme.busy === modelData.id ? " …" : ""); color: modelData.fg }
                                     Grid { x: 12; y: 36; rows: 1; spacing: 6; Repeater { model: modelData.dots; Rectangle { required property var modelData; width: 26; height: 8; color: modelData } } }
@@ -227,16 +234,21 @@ FloatingWindow {
                                     required property string fileName
                                     required property string filePath
                                     readonly property bool on: (Theme.t.wallpaper ?? "").endsWith("/" + fileName)
-                                    width: 218; height: 136; color: Theme.surface; border { width: on ? 3 : 1; color: on ? Theme.accent : Theme.overlay }
+                                    width: 212; height: 132; color: Theme.surface; border { width: on ? 3 : 1; color: on ? Theme.accent : Theme.overlay }
                                     Image { anchors { fill: parent; margins: 3 } source: "file://" + encodeURI(filePath).replace(/#/g, "%23").replace(/\?/g, "%3F"); sourceSize: Qt.size(436, 272); fillMode: Image.PreserveAspectCrop; asynchronous: true }
                                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Run.script("wallpaper", "set", filePath) }
                                 }
                             }
                         }
                     }
-                    Setting { title: "Everything else"; about: "Fonts, bar, gaps and borders are in theme.conf. The look panel comes with stage 3"; words: "font bar modules clock edit"
+                    Setting { title: "Everything else"; about: "Fonts, the modules of the bar and the clock are in theme.conf"; words: "font bar modules clock edit"
                           Button { filled: true; text: "Edit theme.conf"; onClicked: Run.terminal(["sh", "-c", '${EDITOR:-nano} "$1"; "$2" || read -r _', "sh", Run.root + "/theme/theme.conf", Run.root + "/theme/apply.sh"], "") } }
                 }
+
+                // ---------------------------------------------------------------- look and animations, in their own files
+                LookPage { query: root.query }
+                MotionPage { query: root.query }
+                KeysPage { query: root.query }
 
                 // ---------------------------------------------------------------- pointer
                 Page {
@@ -256,39 +268,7 @@ FloatingWindow {
                     Speed { title: "Mouse speed"; words: "sensitivity acceleration"; kind: "mouse"; now: Theme.t.mouse_speed ?? 0 }
                 }
 
-                // ---------------------------------------------------------------- graphics memory
-                Page {
-                    id: uma
-                    name: "Graphics memory"; query: root.query
-                    readonly property var u: root.s.uma
-                    property int want: -1
-                    function gb(mb) { return mb < 1024 ? mb + " MB" : mb / 1024 + " GB" }
-                    Setting {
-                        title: "Reserved for graphics"; words: "vram uma ram amd split"; available: !!uma.u
-                        about: "Works after a reboot and asks for your password. Windows uses the same setting, so shut it down fully before, not hibernated"
-                        Label { color: Theme.fgDim; text: { const next = uma.u?.options.find(o => o.id === uma.u.chosen); return uma.gb(uma.u?.live ?? 0) + (next && next.mb !== uma.u.live ? ", " + uma.gb(next.mb) + " after a reboot" : "") } }
-                        below: [
-                            Flow {
-                                width: parent.width; spacing: 8
-                                Repeater {
-                                    model: uma.u?.options ?? []
-                                    Button {
-                                        required property var modelData
-                                        readonly property bool on: modelData.id === (uma.want >= 0 ? uma.want : uma.u.chosen)
-                                        filled: true; text: uma.gb(modelData.mb); color: on ? Theme.accent : Theme.surface; ink: on ? Theme.onAccent : Theme.fg
-                                        onClicked: uma.want = modelData.id === uma.u.chosen ? -1 : modelData.id
-                                    }
-                                }
-                            },
-                            Item {
-                                width: parent.width; height: 34; visible: uma.want >= 0
-                                Label { height: parent.height; color: Theme.fgDim
-                                        text: "Leaves about " + Math.round(((uma.u?.total ?? 0) - (uma.u?.options.find(o => o.id === uma.want)?.mb ?? 0)) / 1024) + " GB for the system" }
-                                Button { anchors.right: parent.right; filled: true; text: "Change"; onClicked: { const id = uma.want; uma.want = -1; Laptop.run("uma", ["laptop", "graphics-memory", id]) } }
-                            }
-                        ]
-                    }
-                }
+                MemoryPage { query: root.query }
                 Label { visible: !!root.query && ![overviewHit()].some(x => x); text: "Nothing found"; color: Theme.muted
                         function overviewHit() { return body.children.some(c => c.isPage && c.visible) } }
             }

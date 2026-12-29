@@ -15,7 +15,7 @@ show() {
     case $WALLPAPER_MODE in max) how=fit ;; center) how=no ;; scale) how=stretch ;; *) how=crop ;; esac
     if [[ -f $file ]]; then
         local fade=(--transition-type none)
-        [[ $ANIMATIONS == off || ${1:-} == now ]] || fade=(--transition-type fade --transition-duration 0.4 --transition-fps 60)
+        [[ $ANIMATIONS == off || ${1:-} == now ]] || fade=(--transition-type fade --transition-duration 0.2 --transition-fps 60)
         awww img "$file" --resize "$how" --fill-color "${bg#\#}" "${fade[@]}"
     else
         awww clear "${bg#\#}"

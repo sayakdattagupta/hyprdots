@@ -13,7 +13,7 @@ Column {
     spacing: 8
     function set(key, value) {
         const list = Laptop.s.presets.list.map(p => p.name === preset.name ? Object.assign({}, p, { [key]: value }) : p)
-        Laptop.run("edit", ["presets", "change", preset.name, key, value], { presets: Object.assign({}, Laptop.s.presets, { list }) })
+        Laptop.run("edit", key === "effects" ? ["presets", "effects", preset.name, value] : ["presets", "change", preset.name, key, value], { presets: Object.assign({}, Laptop.s.presets, { list }) })
     }
     component Option: Item {
         id: option
@@ -98,4 +98,5 @@ Column {
     }
     Option { text: "Screen"; key: "refresh"; value: root.preset.refresh; options: [{ value: "keep", text: "Leave as it is" }, { value: "low", text: "Lowest refresh rate" }] }
     Option { text: "Keyboard light"; key: "keyboard"; value: root.preset.keyboard; options: [{ value: "keep", text: "Leave as it is" }, { value: "off", text: "Off" }] }
+    Option { text: "Effects"; key: "effects"; value: root.preset.effects ?? "on"; options: [{ value: "on", text: "As in Look" }, { value: "off", text: "Off, saves energy" }] }
 }

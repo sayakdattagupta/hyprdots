@@ -41,7 +41,7 @@ Column {
                     required property var modelData
                     readonly property bool on: modelData.name === root.s.presets.now
                     width: root.width; stretch: true
-                    text: (on ? "● " : "○ ") + modelData.name + (Laptop.busy === "preset:" + modelData.name ? " …" : "")
+                    text: Theme.bullet(on) + modelData.name + (Laptop.busy === "preset:" + modelData.name ? " …" : "")
                     ink: on ? Theme.accent : Theme.fg
                     onClicked: Laptop.run("preset:" + modelData.name, ["presets", "apply", modelData.name])
                 }

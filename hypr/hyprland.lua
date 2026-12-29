@@ -12,7 +12,19 @@ local function load(file)
     problems[#problems + 1] = tostring(result)
 end
 
-T = load("generated/theme.lua") or {}
+local function read_theme()
+    T = load("generated/theme.lua") or {}
+    for name, value in pairs(T.core or {}) do T[name] = value end
+end
+read_theme()
+
+-- apply.sh and the look panel call this: takes over a new look without a full reload.
+-- RELOOK({ radius = 20 }) tries values that are not saved
+function RELOOK(try)
+    read_theme()
+    for name, value in pairs(try or {}) do T[name] = value end
+    dofile(ROOT .. "/hypr/look.lua")
+end
 
 -- the keys come first and do not depend on the look, so a mistake there never locks you out
 for _, part in ipairs({ "keys", "session", "input", "monitors", "windows", "look" }) do load("hypr/" .. part .. ".lua") end

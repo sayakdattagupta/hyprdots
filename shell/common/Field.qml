@@ -12,7 +12,7 @@ Rectangle {
     signal edited(string text)
     function grab() { input.forceActiveFocus() }
     implicitWidth: 200; implicitHeight: 32
-    color: Theme.surface; radius: Theme.radiusSmall
+    color: Theme.alpha(Theme.overlay, 0.45); radius: Theme.radiusSmall
     border { width: input.activeFocus ? 1 : 0; color: Theme.accent }
     MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onPressed: mouse => { root.grab(); mouse.accepted = false } }
     TextInput {

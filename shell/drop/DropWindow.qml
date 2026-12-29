@@ -10,7 +10,7 @@ PanelWindow {
     property string last: ""
     onNameChanged: if (name) last = name
     screen: Drops.screen ?? Quickshell.screens[0]
-    visible: name !== "" || box.opacity > 0
+    visible: name !== "" || !box.gone
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Normal
@@ -20,28 +20,26 @@ PanelWindow {
     WlrLayershell.keyboardFocus: name ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: Drops.close() }
-    Rectangle {
+    Panel {
         id: box
-        readonly property real pad: 16 + Theme.border
-        width: (content.item?.width ?? 300) + 2 * pad
-        height: Math.min(parent.height - 12, (content.item?.implicitHeight ?? 0) + 2 * pad)
-        x: Math.round(Math.max(6, Math.min(parent.width - width - 6, Drops.at - width / 2)))
-        y: Theme.barBottom ? parent.height - height - 6 : 6
-        color: Theme.bg
-        border { width: Theme.border; color: Theme.accent }
-        radius: Theme.radius
-        opacity: root.name ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.fade } }
-        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
+        shown: root.name !== ""
+        from: Theme.barBottom ? 1 : -1
+        pad: 16
+        width: (content.item?.width ?? 300) + 2 * inset
+        height: Math.min(parent.height - 2 * Theme.gap, (content.item?.implicitHeight ?? 0) + 2 * inset)
+        x: Math.round(Math.max(Theme.gap, Math.min(parent.width - width - Theme.gap, Drops.at - width / 2)))
+        y: Theme.barBottom ? parent.height - height - Theme.gap : Theme.gap
+        Behavior on height { enabled: box.opacity === 1; NumberAnimation { duration: Theme.fade; easing.type: Easing.OutCubic } }
 
         Flickable {
-            anchors { fill: parent; margins: box.pad }
+            anchors { fill: parent; leftMargin: -10; rightMargin: -10 }   // room for the highlight of list entries
             contentHeight: content.height
             boundsBehavior: Flickable.StopAtBounds
             interactive: contentHeight > height + 1
-            clip: interactive
+            clip: true
             Loader {
                 id: content
+                x: 10
                 focus: true
                 active: root.visible
                 source: ({ sound: "Sound.qml", wifi: "Wifi.qml", bluetooth: "Buds.qml", quick: "Quick.qml" })[root.last] ?? ""

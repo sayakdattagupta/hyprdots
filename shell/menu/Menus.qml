@@ -85,6 +85,7 @@ Singleton {
     Key { name: "launcher"; description: "Launcher"; onPressed: root.toggle("launcher", root.launcher) }
     Key { name: "windows"; description: "Window switcher"; onPressed: window.open && window.name === "windows" ? window.step(1) : root.windows() }
     Key { name: "power"; description: "Power menu"; onPressed: root.toggle("power", root.power) }
+    Key { name: "keys"; description: "List of keys"; onPressed: Settings.toggle("Keybinds") }
     Key { name: "theme"; description: "Theme"; onPressed: Settings.toggle("Theme") }
     Key { name: "settings"; description: "Laptop settings"; onPressed: Settings.toggle("Overview") }
     Key { name: "night"; description: "Night light"; onPressed: Settings.toggle("Screen") }
