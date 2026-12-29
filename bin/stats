@@ -50,6 +50,8 @@ def traffic():
     """Real network cards only: what goes through a VPN goes through them as well."""
     down = up = 0
     for card in glob.glob("/sys/class/net/*/device"):
+        if "/ap0/" in card:   # the hotspot, its traffic comes in through another one
+            continue
         base = os.path.dirname(card) + "/statistics/"
         down += number(base + "rx_bytes") or 0
         up += number(base + "tx_bytes") or 0

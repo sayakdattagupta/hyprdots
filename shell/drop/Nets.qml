@@ -8,7 +8,8 @@ import qs.notifications
 // joins networks. Lives longer than the dropdown, so the answer is not lost when that is closed
 Singleton {
     id: root
-    readonly property var card: Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
+    readonly property var card: Networking.devices.values.find(d => d.type === DeviceType.Wifi && d.name !== "ap0")   // ap0: the hotspot, see bin/sharing
+        ?? null
     property string busy: ""       // name of the network that is being changed
     property string status: ""
     property bool bad: false

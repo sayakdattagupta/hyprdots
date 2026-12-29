@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# usage: sharing json                               what the settings show
+#        sharing hotspot <on|off>                   next to a Wi-Fi connection this asks for the password, once until the next restart
+#        sharing hotspot set <name> <auto|bg|a>     reads the new password from stdin, an empty one is kept
+#        sharing hotspot code                       the QR code phones can scan, as rows of 0 and 1
+#        sharing link <connect|disconnect> <device>       a phone or a cable
+#        sharing link <first|spare> <device>        use it before Wi-Fi, or only without
+#        sharing link <give|take> <device>          give this laptop's internet to what is on the cable, or take it from there
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+export LC_ALL=C.UTF-8
+SPOT="Hotspot of this laptop" EXTRA=ap0   # EXTRA: a second interface of the same card, for a hotspot next to a connection
+get()   { nmcli -g "$2" connection show uuid "$1" 2>/dev/null | sed 's/\\:/:/g'; }
+spot()  { nmcli -t -f UUID,TYPE,NAME connection show | sed -n "s/^\([^:]*\):802-11-wireless:$SPOT$/\1/p" | head -1; }
+card()  { nmcli -t -f DEVICE,TYPE device | sed -n 's/:wifi$//p' | grep -vx "$EXTRA" | head -1; }
+used()  { nmcli -t -f UUID,DEVICE connection show --active | sed 's/\\:/;/g' | awk -F: -v d="${1//:/;}" '$2 == d { print $1; exit }'; }   # the connection on a device
+missing() { local p; for p in dnsmasq:dnsmasq iw:iw qrencode:qrencode; do command -v "${p%:*}" >/dev/null || echo "${p#*:}"; done; [[ -e /usr/lib/firmware/regulatory.db ]] || echo wireless-regdb; }
+country() { local zone; zone=$(readlink -f /etc/localtime); awk -F'\t' -v z="${zone#*zoneinfo/}" '$3 == z { print $1; exit }' /usr/share/zoneinfo/zone.tab; }
+allowed() { iw phy 2>/dev/null | awk -v f="$1" '$2 == f || $2 == f ".0" { bad = /disabled|no IR|radar/; seen = 1 } END { exit !(seen && !bad) }'; }   # may this frequency (MHz) be used for a hotspot here?
+
+# NetworkManager says it worked before the part that hands out addresses has started, and that can still fail
+stays() {
+    local i
+    sleep 1.3
+    for (( i = 0; i < 16; i++ )); do case $(get "$1" GENERAL.STATE) in activated) return 0 ;; activating) sleep 0.5 ;; *) return 1 ;; esac; done
+    return 1
+}
+
+ensure_spot() {
+    local id pass; id=$(spot)
+    if [[ -z $id ]]; then
+        nmcli connection add type wifi con-name "$SPOT" ifname '*' autoconnect no ssid "$(uname -n)" 802-11-wireless.mode ap \
+            802-11-wireless-security.key-mgmt wpa-psk 802-11-wireless-security.proto rsn 802-11-wireless-security.pairwise ccmp ipv4.method shared ipv6.method ignore >/dev/null 2>&1 || fail "NetworkManager did not take the hotspot"
+        id=$(spot)
+        pass=$(LC_ALL=C tr -dc 'a-hjkmnp-z2-9' < /dev/urandom | head -c 10)
+        set_pass "$id" "$pass"
+    fi
+    echo "$id"
+}
+# through stdin, so it is never in the list of processes
+set_pass() { printf 'set 802-11-wireless-security.psk %s\nsave persistent\nquit\n' "$2" | nmcli connection edit uuid "$1" >/dev/null 2>&1; }
+
+hotspot_on() {
+    local lacks id wifi now="" freq channel mac cc device band out
+    lacks=$(missing | paste -sd' '); [[ -z $lacks ]] || fail "This needs a few packages:  sudo pacman -S $lacks"
+    wifi=$(card); [[ $wifi ]] || fail "There is no Wi-Fi card, or it is switched off"
+    id=$(ensure_spot) || exit 1
+    now=$(used "$wifi"); [[ $now != "$id" ]] || return 0
+    cc=$(country)
+    if [[ $now ]]; then
+        # both use one radio, so the hotspot has to be on the channel of the connection
+        read -r channel freq < <(iw dev "$wifi" info | sed -nE 's/^\s*channel ([0-9]+) \(([0-9]+) MHz.*/\1 \2/p')
+        [[ $channel ]] || fail "The channel of your Wi-Fi is not known. Try again in a moment"
+        if [[ ! -e /sys/class/net/$EXTRA ]] || ! allowed "$freq"; then
+            mac=$(cat "/sys/class/net/$wifi/address"); mac=$(printf '%02x%s' $(( (0x${mac%%:*} | 2) ^ 4 )) "${mac:2}")
+            pkexec /bin/sh -c '[ -z "$4" ] || iw reg set "$4"; [ -e "/sys/class/net/$2" ] || iw dev "$1" interface add "$2" type __ap addr "$3"' sh "$wifi" "$EXTRA" "$mac" "$cc" >/dev/null 2>&1 || fail "Nothing was changed"
+            for (( i = 0; i < 20; i++ )); do nmcli -t -f DEVICE device | grep -qx "$EXTRA" && allowed "$freq" && break; sleep 0.25; done
+        fi
+        nmcli device set "$EXTRA" autoconnect no managed yes >/dev/null 2>&1   # or it would join a network itself
+        allowed "$freq" || fail "Your Wi-Fi is on channel $channel, where a hotspot is not allowed. Connect to the 2.4 GHz network of your router and try again"
+        device=$EXTRA band=$([[ $freq -lt 3000 ]] && echo bg || echo a)
+        nmcli connection modify uuid "$id" 802-11-wireless.band $band 802-11-wireless.channel "$channel" >/dev/null 2>&1
+    else
+        device=$wifi band=$(cat "$STATE/hyprdots/hotspot-band" 2>/dev/null || echo auto)
+        if [[ $band == a ]] && ! allowed 5180; then pkexec iw reg set "$cc" >/dev/null 2>&1 || fail "Nothing was changed"; sleep 1; fi
+        [[ $band == a ]] && channel=36 || { band=bg channel=0; }
+        nmcli connection modify uuid "$id" 802-11-wireless.band "$band" 802-11-wireless.channel $channel >/dev/null 2>&1
+    fi
+    if ! out=$(nmcli --wait 25 connection up uuid "$id" ifname "$device" 2>&1) || ! stays "$id"; then
+        [[ -z $now || $(used "$wifi") == "$now" ]] || nmcli --wait 20 connection up uuid "$now" >/dev/null 2>&1   # the connection matters more
+        [[ $out != *successfully* ]] || out="Handing out addresses failed, journalctl -u NetworkManager says why"
+        fail "The hotspot did not start. ${out##*: }"
+    fi
+}
+hotspot_off() { local id; id=$(spot); [[ -z $id ]] || nmcli --wait 10 connection down uuid "$id" >/dev/null 2>&1; [[ ! -e /sys/class/net/$EXTRA ]] || nmcli device set "$EXTRA" managed no >/dev/null 2>&1; }
+hotspot_set() { # hotspot_set <name> <band>, the password on stdin
+    local id pass was=""; IFS= read -r pass || true
+    [[ $1 && $(printf %s "$1" | wc -c) -le 32 ]] || fail "The name can have 1 to 32 letters"
+    [[ -z $pass || $pass =~ ^[[:print:]]{8,63}$ ]] || fail "The password needs 8 to 63 plain characters"
+    [[ $2 == auto || $2 == bg || $2 == a ]] || exit 1
+    id=$(ensure_spot) || exit 1
+    nmcli connection modify uuid "$id" 802-11-wireless.ssid "$1" >/dev/null 2>&1 || fail "That did not work"
+    [[ -z $pass ]] || set_pass "$id" "$pass"
+    mkdir -p "$STATE/hyprdots"; echo "$2" > "$STATE/hyprdots/hotspot-band"
+    if nmcli -t -f UUID connection show --active | grep -qx "$id"; then was=$(get "$id" GENERAL.DEVICES); nmcli --wait 25 connection up uuid "$id" ifname "$was" >/dev/null 2>&1 || fail "The hotspot did not start again"; fi
+}
+password() { nmcli -s -g 802-11-wireless-security.psk connection show uuid "$1" 2>/dev/null | sed 's/\\\(.\)/\1/g'; }
+code() {
+    local id name pass; id=$(spot); [[ $id ]] || exit 1
+    name=$(nmcli -g 802-11-wireless.ssid connection show uuid "$id" | sed 's/\\\(.\)/\1/g'); pass=$(password "$id")
+    # these characters have a meaning in there
+    printf 'WIFI:T:WPA;S:%s;P:%s;;' "$(sed 's/[\\;,:"]/\\&/g' <<< "$name")" "$(sed 's/[\\;,:"]/\\&/g' <<< "$pass")" | qrencode -m 0 -t ASCII -o - | sed 's/##/1/g; s/  /0/g'
+}
+
+# --- phones and cables
+kind_of() { # usb, bt or cable
+    case $1 in *:*) echo bt ;; *) [[ $(readlink -f "/sys/class/net/$1/device") == */usb* ]] && echo usb || echo cable ;; esac
+}
+label_of() {
+    local at name
+    case $(kind_of "$1") in
+        bt)  bluetoothctl info "$1" 2>/dev/null | sed -n 's/^\s*Alias: //p' ;;
+        usb) at=$(readlink -f "/sys/class/net/$1/device"); name=$(cat "$at/../product" 2>/dev/null); echo "${name:-USB network}" ;;
+        *)   echo "Cable" ;;
+    esac
+}
+links() { # every wired device and every phone that offers its internet by Bluetooth
+    nmcli -t -f DEVICE,TYPE,STATE device | sed 's/\\:/;/g' | while IFS=: read -r device type state; do
+        device=${device//;/:}
+        [[ $type == ethernet || $type == bt ]] || continue
+        local id method metric; id=$(used "$device"); method=$(get "$id" ipv4.method); metric=$(get "$id" ipv4.route-metric)
+        jq -nc --arg device "$device" --arg kind "$(kind_of "$device")" --arg name "$(label_of "$device")" --argjson on "$([[ $state == connected* ]] && echo true || echo false)" --argjson working "$([[ $state == connecting* ]] && echo true || echo false)" \
+            --argjson plugged "$([[ $state == unavailable ]] && echo false || echo true)" --argjson gives "$([[ $method == shared ]] && echo true || echo false)" --argjson spare "$(( ${metric:--1} > 600 ))" \
+            --arg address "$(nmcli -g IP4.ADDRESS device show "$device" 2>/dev/null | head -1 | cut -d'|' -f1 | cut -d/ -f1)" '{ $device, $kind, $name, $on, $working, $plugged, $gives, spare: ($spare == 1), $address }'
+    done | jq -sc .
+}
+link() {
+    local id device=$2 metric
+    nmcli -t -f DEVICE,TYPE device | sed 's/\\:/;/g' | grep -qxE "${device//:/;}:(ethernet|bt)" || fail "It is not there any more"
+    id=$(used "$device")
+    case $1 in
+        connect)    nmcli --wait 30 device connect "$device" >/dev/null 2>&1 || fail "Could not connect. Is tethering switched on, on the phone?" ;;
+        disconnect) nmcli --wait 10 device disconnect "$device" >/dev/null 2>&1 || fail "That did not work" ;;
+        first|spare)
+            [[ $id ]] || fail "Connect it first"
+            metric=$([[ $1 == spare ]] && echo 700 || echo -1)   # Wi-Fi has 600, a lower number goes first
+            nmcli connection modify uuid "$id" ipv4.route-metric $metric ipv6.route-metric $metric >/dev/null 2>&1 && { nmcli device reapply "$device" >/dev/null 2>&1 || nmcli --wait 20 connection up uuid "$id" >/dev/null 2>&1; } || fail "That did not work" ;;
+        give)
+            command -v dnsmasq >/dev/null || fail "This needs a package:  sudo pacman -S dnsmasq"
+            local shared="Internet for $device"
+            nmcli -t -f NAME connection show | grep -qxF "$shared" || nmcli connection add type ethernet ifname "$device" con-name "$shared" autoconnect no ipv4.method shared ipv6.method ignore >/dev/null 2>&1
+            nmcli --wait 20 connection up id "$shared" >/dev/null 2>&1 && stays "$(nmcli -g connection.uuid connection show id "$shared")" || fail "That did not work. Is the cable plugged in at both ends?" ;;
+        take)
+            [[ $(get "$id" ipv4.method) != shared ]] || nmcli --wait 10 connection delete uuid "$id" >/dev/null 2>&1
+            nmcli --wait 20 device connect "$device" >/dev/null 2>&1 || fail "Nothing on the cable gives internet" ;;
+        *) exit 1 ;;
+    esac
+}
+
+json() {
+    local id wifi on=false device="" name="" band clients=0 station=""
+    id=$(spot) wifi=$(card)
+    name=$(uname -n)
+    if [[ $id ]]; then
+        name=$(nmcli -g 802-11-wireless.ssid connection show uuid "$id" | sed 's/\\\(.\)/\1/g')
+        device=$(get "$id" GENERAL.DEVICES)
+        [[ $(get "$id" GENERAL.STATE) == activated ]] && on=true
+    fi
+    [[ $on == false ]] || clients=$(ip -4 neigh show dev "$device" 2>/dev/null | grep -cE 'REACHABLE|STALE|DELAY|PROBE')
+    [[ $wifi ]] && station=$(used "$wifi") && [[ $station != "$id" ]] || station=""
+    jq -nc --arg name "$name" --arg password "$([[ $id ]] && password "$id")" --arg band "$(cat "$STATE/hyprdots/hotspot-band" 2>/dev/null || echo auto)" --argjson on $on --argjson clients "$clients" \
+        --arg missing "$(missing | paste -sd' ')" --argjson card "$([[ $wifi ]] && echo true || echo false)" --arg station "$([[ $station ]] && get "$station" connection.id)" \
+        --arg from "$(ip route show default 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") { print $(i + 1); exit } }')" --argjson links "$(links)" \
+        '{ hotspot: { $name, $password, $band, $on, $clients, $missing, $card, $station, $from }, $links }'
+}
+case ${1:-} in
+    json) json ;;
+    hotspot) case ${2:-} in on) hotspot_on ;; off) hotspot_off ;; set) hotspot_set "${3:-}" "${4:-auto}" ;; code) code ;; *) exit 1 ;; esac ;;
+    link) link "${2:-}" "${3:-}" ;;
+    *) sed -n '2,9s/^# //p' "$0" >&2; exit 1 ;;
+esac

@@ -22,7 +22,10 @@ servers() { # servers <provider>: IPv4, IPv6 and the name their certificate has
     esac
 }
 get()     { nmcli -g "$2" connection show uuid "$1" 2>/dev/null | sed 's/\\:/:/g'; }
-current() { nmcli -t -f UUID,TYPE,DEVICE connection show --active | awk -F: '($2 == "802-11-wireless" || $2 == "802-3-ethernet") && $3 { print $1; exit }'; }   # the network itself, not a VPN on top of it
+current() { # the network itself, not a VPN on top of it, and nothing that is shared from here
+    local u; while IFS= read -r u; do [[ $(get "$u" ipv4.method) == shared ]] || { echo "$u"; return; }; done \
+        < <(nmcli -t -f UUID,TYPE,DEVICE connection show --active | awk -F: '($2 == "802-11-wireless" || $2 == "802-3-ethernet") && $3 { print $1 }')
+}
 need()    { uuid=$(current); [[ $uuid ]] || fail "You are not connected to a network"; device=$(nmcli -g GENERAL.DEVICES connection show uuid "$uuid"); }
 resolved() { systemctl is-active -q systemd-resolved && [[ $(readlink -f /etc/resolv.conf) == /run/systemd/resolve/* ]]; }
 resolves() { timeout "${1:-4}" getent ahosts archlinux.org >/dev/null 2>&1; }
@@ -76,7 +79,8 @@ encrypt() {
     local uuid device now
     case $1 in
         setup)
-            pkexec /bin/sh -c 'systemctl enable --now systemd-resolved && ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf && systemctl reload NetworkManager' >/dev/null 2>&1 \
+            # the link first: a service that starts next to the old file would go on asking the servers in there
+            pkexec /bin/sh -c 'ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf && systemctl enable systemd-resolved && systemctl restart systemd-resolved && systemctl reload NetworkManager' >/dev/null 2>&1 \
                 || fail "Nothing was changed"
             sleep 1.5
             resolves || resolves || { pkexec /bin/sh -c 'rm -f /etc/resolv.conf; systemctl disable --now systemd-resolved; systemctl restart NetworkManager' >/dev/null 2>&1; fail "Names were not found any more, so it is back to how it was"; }

@@ -9,7 +9,7 @@ Singleton {
     property bool open: false
     // the left side: name, symbol and the pages it holds. More than one become tabs
     readonly property var groups: [
-        { name: "Overview", icon: "overview", pages: ["Overview"] }, { name: "Network", icon: "network", pages: ["Network"] }, { name: "Screen", icon: "screen", pages: ["Screen"] },
+        { name: "Overview", icon: "overview", pages: ["Overview"] }, { name: "Network", icon: "network", pages: ["Network", "Sharing"] }, { name: "Screen", icon: "screen", pages: ["Screen"] },
         { name: "Power", icon: "power", pages: ["Power", "Sleep and lid"] }, { name: "Performance", icon: "memory", pages: ["Monitor", "Graphics memory"] },
         { name: "Theme", icon: "theme", pages: ["Theme", "Look", "Animations"] },
         { name: "Controls", icon: "keys", pages: ["Pointer", "Keybinds"] }]

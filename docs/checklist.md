@@ -65,3 +65,6 @@ Done and tested in a sandbox unless noted. "real" means it still has to be tried
 - [ ] encrypted DNS: the addresses are tested, setting up systemd-resolved is not (real)
 - [ ] OpenVPN with user name and password (real)
 - [x] settings with 7 topics and tabs, monitor with graphs that only runs while it is seen
+- [x] sharing over a cable, with addresses and NAT, tested with a real NetworkManager and dnsmasq in a network of their own
+- [ ] hotspot next to a Wi-Fi connection (real, the steps are only tested with pretend commands)
+- [ ] internet from a phone by USB and by Bluetooth (real)

@@ -13,7 +13,7 @@ files, pictures, videos and documents:
 ```
 sudo pacman -S --needed thunar thunar-volman thunar-archive-plugin xarchiver tumbler ffmpegthumbnailer gvfs swayimg mpv mpv-mpris zathura zathura-pdf-mupdf
 ```
-optional: firewalld (firewall), networkmanager-openvpn (openvpn files, wireguard works without), pavucontrol (mixer), nm-connection-editor, neovim, fastfetch, firefox
+optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot), usbmuxd (internet from an iphone), firewalld (firewall), networkmanager-openvpn (openvpn files, wireguard works without), pavucontrol (mixer), nm-connection-editor, neovim, fastfetch, firefox
 
 ### instructions
 - install the dependencies and clone this repository
@@ -68,6 +68,12 @@ in the settings under `network`, together with wi-fi and bluetooth:
 - **encrypted dns** uses systemd-resolved, the switch sets that up once and asks for your password
 - **vpn**: add a wireguard `.conf` or an openvpn `.ovpn`, files in `~/Downloads` are found by themselves. they never connect on their own unless you say so
 - in a terminal: `~/.config/hyprdots/bin/network`
+
+the tab `sharing`:
+- **hotspot**: gives this laptop's internet to other devices, also while it is on wi-fi itself (then both use the same channel, and it asks for your password once after each start). shows a code that phones can scan
+- **phone by usb or bluetooth**: switch on tethering on the phone and it shows up. it can be used before wi-fi, or only when there is no wi-fi
+- **cable**: gives internet to another computer or takes it from there
+- in a terminal: `~/.config/hyprdots/bin/sharing`
 
 ### laptop settings
 - `alt+shift+p` or the armoury crate key. the first page shows battery, processor, memory, storage, fans and power use
