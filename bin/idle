@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# usage: idle <run | screen-off | screen-on | sleep | awake>
+#   run     starts hypridle with the times for the current power source (hyprdots-idle.service)
+#   sleep   called by hypridle when the sleep time is up; waits while sound is playing
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+source "$ROOT/bin/sleep-conf.sh"
+SYSTEMCTL=${HYPRDOTS_SYSTEMCTL:-systemctl}
+MINUTE=${HYPRDOTS_MINUTE:-60}
+me="$ROOT/bin/idle"
+
+pick_source() {
+    load_sleep
+    if on_ac; then screen=$ac_screen sleep_after=$ac_sleep; else screen=$bat_screen sleep_after=$bat_sleep; fi
+    [[ -e $AWAKE ]] && screen=0 sleep_after=0
+}
+playing() { pactl list short sinks 2>/dev/null | grep -q RUNNING; }
+
+case ${1:-} in
+    run)
+        pick_source
+        {
+            printf 'general {\n    lock_cmd = %s\n    on_lock_cmd = touch %s\n    on_unlock_cmd = rm -f %s\n    inhibit_sleep = 0\n}\n' \
+                "$ROOT/bin/lock" "$RUN/locked" "$RUN/locked"
+            (( screen == 0 )) || printf 'listener {\n    timeout = %d\n    on-timeout = %s screen-off\n    on-resume = %s screen-on\n}\n' $(( screen * MINUTE )) "$me" "$me"
+            (( sleep_after == 0 )) || printf 'listener {\n    timeout = %d\n    on-timeout = %s sleep\n    on-resume = %s awake\n}\n' $(( sleep_after * MINUTE )) "$me" "$me"
+            # hypridle refuses to start without any timer, and it is also the one that notices the lock
+            (( screen + sleep_after )) || printf 'listener {\n    timeout = 86400\n    on-timeout = true\n}\n'
+        } > "$RUN/hypridle.conf"
+        exec hypridle --quiet --config "$RUN/hypridle.conf" ;;
+    screen-off)
+        load_sleep
+        [[ $lock == screen ]] && "$ROOT/bin/lock" wait
+        hyprctl -q dispatch 'hl.dsp.dpms({ action = "off" })' ;;
+    screen-off-only) hyprctl -q dispatch 'hl.dsp.dpms({ action = "off" })' ;;
+    screen-on) hyprctl -q dispatch 'hl.dsp.dpms({ action = "on" })' ;;
+    sleep)
+        echo $$ > "$RUN/idle-sleep.pid"
+        pick_source
+        quiet_since=0
+        while playing || (( quiet_since && EPOCHSECONDS - quiet_since < sleep_after * MINUTE )); do
+            playing && quiet_since=$EPOCHSECONDS   # counts again from when the sound stops
+            sleep $(( MINUTE / 2 )) &
+            wait $!
+        done
+        rm -f "$RUN/idle-sleep.pid"
+        $SYSTEMCTL suspend ;;
+    awake) # you are back: do not sleep after all
+        [[ -r $RUN/idle-sleep.pid ]] && kill "$(<"$RUN/idle-sleep.pid")" 2>/dev/null
+        rm -f "$RUN/idle-sleep.pid"; exit 0 ;;
+    *) sed -n '2,4s/^# //p' "$0" >&2; exit 1 ;;
+esac

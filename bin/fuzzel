@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# the plain launcher with the theme's colours. Works without the shell
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+pkill -u "$UID" -x fuzzel && exit   # the same key closes it
+exec /usr/bin/fuzzel --config "$GEN/fuzzel.ini" "$@"

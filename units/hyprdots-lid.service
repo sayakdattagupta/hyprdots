@@ -1,0 +1,15 @@
+[Unit]
+Description=hyprdots: lid, and lock before sleep
+PartOf=hyprland-session.target
+After=graphical-session-pre.target
+StartLimitIntervalSec=0
+
+[Service]
+# logind leaves the lid alone while this runs, and handles it itself if it stops
+ExecStart=/usr/bin/systemd-inhibit --what=handle-lid-switch --mode=block --who=hyprdots --why="Lid settings" %E/hyprdots/bin/lid run
+Restart=always
+RestartSec=1
+Slice=session.slice
+
+[Install]
+WantedBy=hyprland-session.target

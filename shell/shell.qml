@@ -1,0 +1,20 @@
+//@ pragma UseQApplication
+//@ pragma Env QSG_RENDER_LOOP=basic
+import Quickshell
+import qs.bar
+import qs.menu
+import qs.notifications
+import qs.polkit
+
+ShellRoot {
+    settings.watchFiles: false
+
+    Variants {
+        model: Quickshell.screens
+        Bar {}
+    }
+    readonly property var menus: Menus   // a singleton starts when somebody asks for it
+    readonly property var notices: Notices
+    Popups {}
+    Password {}
+}

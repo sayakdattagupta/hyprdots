@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# usage: ./install.sh [--fresh]
+# Copies everything to ~/.config/hyprdots and ~/.config/hypr. Run it again after a change, theme.conf is kept.
+# --fresh also replaces theme.conf. i3's files are not touched, and nothing here needs sudo.
+set -euo pipefail
+SRC="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
+DEST="$CONFIG/hyprdots"
+UNITS="$CONFIG/systemd/user"
+BACKUP="$CONFIG/hyprdots-backup-$(date +%Y%m%d-%H%M%S)"
+[[ $EUID -ne 0 ]] || { echo "install: run this as your own user, not with sudo" >&2; exit 1; }
+[[ $SRC != "$DEST" ]] || { echo "install: run it from the repository" >&2; exit 1; }
+
+missing=()
+for p in hyprland quickshell hyprlock hypridle awww fuzzel jq hyprshutdown wl-clipboard brightnessctl; do
+    pacman -Q "$p" >/dev/null 2>&1 || missing+=("$p")
+done
+(( ${#missing[@]} == 0 )) || { echo "install: missing packages. Run:  sudo pacman -Syu --needed ${missing[*]}" >&2; exit 1; }
+
+# --- backup: only what is replaced and differs. The last five are kept
+kept=""
+backup() { # backup <path below ~/.config>
+    [[ -e $CONFIG/$1 ]] || return 0
+    mkdir -p "$BACKUP/$(dirname "$1")"; cp -a "$CONFIG/$1" "$BACKUP/$1"; kept=1
+}
+if [[ -d $DEST ]]; then for d in theme hypr shell bin wrappers; do backup "hyprdots/$d"; done; fi
+backup hypr
+for f in "$SRC"/units/*.service "$SRC"/units/*.d/*.conf; do
+    rel=${f#"$SRC/units/"}
+    [[ -e $UNITS/$rel ]] && ! cmp -s "$f" "$UNITS/$rel" && backup "systemd/user/$rel"
+done
+[[ $kept ]] && echo "backup: $BACKUP"
+shopt -s nullglob
+old=("$CONFIG"/hyprdots-backup-*)
+for (( i = 0; i < ${#old[@]} - 5; i++ )); do rm -r -- "${old[i]}"; done
+shopt -u nullglob
+
+# --- files
+conf=""
+[[ -f $DEST/theme/theme.conf && ${1:-} != --fresh ]] && conf=$(<"$DEST/theme/theme.conf")
+mkdir -p "$DEST/walls" "$CONFIG/hypr" "$UNITS"
+for d in theme hypr shell bin wrappers; do rm -rf "${DEST:?}/$d"; cp -a "$SRC/$d" "$DEST/$d"; done
+cp -an "$SRC/walls/." "$DEST/walls/"
+if [[ $conf ]]; then
+    printf '%s\n' "$conf" > "$DEST/theme/theme.conf"
+    # settings that are new since then
+    while IFS= read -r line; do
+        [[ $line =~ ^([A-Z_]+)= ]] && ! grep -q "^${BASH_REMATCH[1]}=" "$DEST/theme/theme.conf" && printf '%s\n' "$line" >> "$DEST/theme/theme.conf"
+    done < "$SRC/theme/theme.conf"
+elif [[ -f $CONFIG/theme/theme.conf ]]; then
+    # the first time: start with what i3 looks like now
+    ( source "$DEST/bin/lib.sh"
+      [[ -d $CONFIG/walls ]] && cp -an "$CONFIG/walls/." "$DEST/walls/"
+      for name in PALETTE WALLPAPER WALLPAPER_MODE SCALE FONT FONT_FALLBACK FONT_SIZE TERM_FONT_SIZE ICONS GAPS_INNER GAPS_OUTER SMART_GAPS BORDER RADIUS \
+                  TERM_OPACITY BAR_OPACITY INACTIVE_DIM ANIMATIONS ANIM_SPEED SHADOWS BLUR BAR_POSITION BAR_HEIGHT BAR_BORDER BAR_MODULES \
+                  WS_STYLE CLOCK_FORMAT CLOCK_FORMAT_ALT MOD TERMINAL TOUCHPAD_SPEED MOUSE_SPEED NIGHT_START NIGHT_END; do
+          value=$(set +u; source "$CONFIG/theme/theme.conf"; printf %s "${!name}")
+          [[ -z $value ]] || conf_set "$name" "$value"
+      done )
+    echo "theme.conf starts with your i3 settings"
+fi
+cp "$SRC/hypr/hyprland.lua" "$CONFIG/hypr/hyprland.lua"
+mkdir -p "$UNITS/dunst.service.d" "$UNITS/hyprland-session.target.d"
+(cd "$SRC/units" && cp *.service "$UNITS/" && cp dunst.service.d/hyprdots.conf "$UNITS/dunst.service.d/" \
+    && cp hyprland-session.target.d/hyprdots.conf "$UNITS/hyprland-session.target.d/")
+# these two belong to i3, which starts them without systemd
+for a in picom nm-applet; do ln -sfn /dev/null "$UNITS/app-$(systemd-escape "$a")@autostart.service"; done
+
+"$DEST/theme/apply.sh" --no-reload
+systemctl --user daemon-reload
+systemctl --user -q enable hyprdots-{session,shell,wallpaper,idle,lid,guard}.service
+
+# checking runs the config, so keep it away from the session you are in
+empty=$(mktemp -d); trap 'rm -rf "$empty"' EXIT
+result=$(env -u DISPLAY -u WAYLAND_DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$empty" Hyprland --verify-config 2>&1) || true
+if [[ $result == *"config ok"* ]]; then echo "Hyprland accepts the config"
+else echo "install: Hyprland does not like the config:" >&2; sed -n '/Config parsing result/,$p' <<< "$result" >&2; exit 1; fi
+
+if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+    "$DEST/theme/apply.sh" >/dev/null
+    systemctl --user restart hyprdots-{shell,idle,lid}.service
+    echo "Installed and running."
+else
+    echo "Installed. Log out, choose \"Hyprland\" at the bottom of the login screen and log in."
+fi

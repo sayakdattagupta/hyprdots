@@ -1,0 +1,4 @@
+#!/bin/sh
+# only in PATH under Hyprland: puts this theme's colours before the ones in ~/.config/nvim, which belong to i3
+here="$(dirname "$(dirname "$(readlink -f "$0")")")"
+exec /usr/bin/nvim --cmd "set runtimepath^=$here/generated/nvim" "$@"

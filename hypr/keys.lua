@@ -1,0 +1,190 @@
+-- every key. The descriptions are what the key list shows
+local mod = T.mod or "ALT"
+local terminal = T.terminal or "alacritty"
+local bin = ROOT .. "/bin/"
+
+local function bind(keys, about, action, options)
+    options = options or {}
+    options.description = about
+    hl.bind(keys:gsub("MOD", mod), action, options)
+end
+local function run(command) return hl.dsp.exec_cmd(command) end
+local function go(action) return hl.dispatch(action) end
+
+-- shell(name, plan_b): opens a part of the shell. When the shell is not there, plan_b runs instead,
+-- so the important things never depend on it
+local function shell(name, plan_b)
+    return function()
+        if #hl.get_layers({ namespace = "hyprdots-bar" }) > 0 then go(hl.dsp.global("hyprdots:" .. name))
+        elseif plan_b then go(run(plan_b))
+        else hl.notification.create({ text = "The shell is not running, it should be back in a moment", timeout = 3000 }) end
+    end
+end
+
+-- programs
+bind("MOD + Return", "Terminal", run(terminal))
+bind("MOD + D", "Launcher", shell("launcher", bin .. "fuzzel"))
+bind("MOD + SHIFT + D", "Plain launcher, works without the shell", run(bin .. "fuzzel"))
+bind("MOD + Tab", "Window switcher", shell("windows"))
+bind("MOD + Escape", "Power menu", shell("power", bin .. "power-menu"))
+bind("MOD + SHIFT + E", "Power menu", shell("power", bin .. "power-menu"))
+bind("MOD + SHIFT + X", "Lock", run(bin .. "lock"))
+bind("MOD + SHIFT + T", "Theme", shell("theme"))
+bind("MOD + SHIFT + W", "Next wallpaper", run(bin .. "wallpaper next"))
+bind("MOD + SHIFT + P", "Laptop settings", shell("settings"))
+bind("XF86Launch1", "Laptop settings", shell("settings"))
+bind("MOD + SHIFT + N", "Night light", shell("night"))
+bind("MOD + SHIFT + M", "Close all notifications", shell("notifications-close"))
+bind("MOD + grave", "Show the last notification again", shell("notifications-last"))
+
+-- volume and brightness, also on the lock screen
+local media = { locked = true, repeating = true }
+bind("XF86AudioRaiseVolume", "Louder", run("pactl set-sink-volume @DEFAULT_SINK@ +5%"), media)
+bind("XF86AudioLowerVolume", "Quieter", run("pactl set-sink-volume @DEFAULT_SINK@ -5%"), { locked = true, repeating = true })
+bind("XF86AudioMute", "Mute", run("pactl set-sink-mute @DEFAULT_SINK@ toggle"), { locked = true })
+bind("XF86AudioMicMute", "Mute the microphone", run("pactl set-source-mute @DEFAULT_SOURCE@ toggle"), { locked = true })
+bind("XF86MonBrightnessUp", "Brighter", run(bin .. "brightness up"), { locked = true, repeating = true })
+bind("XF86MonBrightnessDown", "Darker", run(bin .. "brightness down"), { locked = true, repeating = true })
+
+-- focus and move
+local function move(direction, dx, dy)
+    return function()
+        local w = hl.get_active_window()
+        if not w then return end
+        if w.floating then return go(hl.dsp.window.move({ x = dx, y = dy, relative = true })) end
+        local g = w.group
+        if g and g.size > 1 then   -- first along the tabs, then out of the group
+            local at = g.current_index
+            if direction == "left" and at > 1 then return go(hl.dsp.group.move_window({ forward = false })) end
+            if direction == "right" and at < g.size then return go(hl.dsp.group.move_window({ forward = true })) end
+            return go(hl.dsp.window.move({ out_of_group = direction }))
+        end
+        if not g then              -- into a neighbouring group, like moving into a tabbed container
+            go(hl.dsp.window.move({ into_group = direction }))
+            local now = hl.get_active_window()
+            if now and now.group then return end
+        end
+        go(hl.dsp.window.move({ direction = direction }))
+    end
+end
+for _, d in ipairs({ { "left", "J", -10, 0 }, { "down", "K", 0, 10 }, { "up", "L", 0, -10 }, { "right", "semicolon", 10, 0 } }) do
+    for _, key in ipairs({ d[1], d[2] }) do
+        bind("MOD + " .. key, "Focus " .. d[1], hl.dsp.focus({ direction = d[1] }), { repeating = true })
+        bind("MOD + SHIFT + " .. key, "Move window " .. d[1], move(d[1], d[3], d[4]), { repeating = true })
+    end
+end
+bind("MOD + mouse:272", "Move with the mouse", hl.dsp.window.drag(), { mouse = true })
+bind("MOD + mouse:273", "Resize with the mouse", hl.dsp.window.resize(), { mouse = true })
+
+-- layout
+bind("MOD + SHIFT + Q", "Close window", hl.dsp.window.close())
+bind("MOD + H", "Next window opens to the right", hl.dsp.layout("preselect r"))
+bind("MOD + V", "Next window opens below", hl.dsp.layout("preselect d"))
+bind("MOD + F", "Fullscreen", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
+local function grouped(stacked)   -- the first press makes a group of the window, more windows join it. Again: other look
+    return function()
+        local w = hl.get_active_window()
+        if not w then return end
+        hl.config({ group = { groupbar = { stacked = stacked } } })
+        if not w.group then go(hl.dsp.group.toggle()) end
+    end
+end
+bind("MOD + S", "Stacked group", grouped(true))
+bind("MOD + W", "Tabbed group", grouped(false))
+bind("MOD + E", "Dissolve the group, or turn the split", function()
+    local w = hl.get_active_window()
+    if w and w.group then go(hl.dsp.group.toggle()) else go(hl.dsp.layout("togglesplit")) end
+end)
+bind("MOD + SHIFT + space", "Float or tile", hl.dsp.window.float({ action = "toggle" }))
+bind("MOD + space", "Focus between floating and tiled", function()
+    local ws, now = hl.get_active_workspace(), hl.get_active_window()
+    if not ws then return end
+    local want, best = not (now and now.floating), nil
+    for _, w in ipairs(hl.get_workspace_windows(ws)) do
+        if w.floating == want and w.mapped and (not best or w.focus_history_id < best.focus_history_id) then best = w end
+    end
+    if best then
+        go(hl.dsp.focus({ window = "address:" .. best.address }))
+        if want then go(hl.dsp.window.alter_zorder({ mode = "top" })) end
+    end
+end)
+
+-- scratchpad: one window at a time, like i3
+local function has_tag(w, tag)
+    local tags = w.tags
+    if type(tags) == "string" then return tags:find(tag, 1, true) ~= nil end
+    for _, t in ipairs(tags or {}) do if t:gsub("%*$", "") == tag then return true end end
+    return false
+end
+local function stash(w) go(hl.dsp.window.move({ workspace = "special:scratch", follow = false, window = "address:" .. w.address })) end
+bind("MOD + SHIFT + minus", "Send to the scratchpad", function()
+    local w, screen = hl.get_active_window(), hl.get_active_monitor()
+    if not w then return end
+    local id = "address:" .. w.address
+    if not w.floating then
+        go(hl.dsp.window.float({ action = "set", window = id }))
+        go(hl.dsp.window.resize({ x = screen.width / screen.scale * 0.5 // 1, y = screen.height / screen.scale * 0.75 // 1, window = id }))
+    end
+    if not has_tag(w, "scratch") then go(hl.dsp.window.tag({ tag = "+scratch", window = id })) end
+    stash(w)
+end)
+bind("MOD + minus", "Show or hide the scratchpad", function()
+    local now, ws = hl.get_active_window(), hl.get_active_workspace()
+    if now and has_tag(now, "scratch") then return stash(now) end
+    local best
+    for _, w in ipairs(hl.get_windows()) do
+        if has_tag(w, "scratch") then
+            -- already on screen: go there. Otherwise the one that has waited longest
+            if w.workspace and ws and w.workspace.id == ws.id then best = w; break end
+            if not best or w.focus_history_id > best.focus_history_id then best = w end
+        end
+    end
+    if not best then return end
+    local id = "address:" .. best.address
+    go(hl.dsp.window.move({ workspace = ws.id, follow = false, window = id }))
+    go(hl.dsp.focus({ window = id }))
+    go(hl.dsp.window.center({ window = id }))
+    go(hl.dsp.window.alter_zorder({ mode = "top", window = id }))
+end)
+
+-- gaps on this workspace
+local closed = {}
+bind("MOD + SHIFT + G", "Gaps on or off", function()
+    local ws = hl.get_active_workspace()
+    if not ws then return end
+    closed[ws.id] = not closed[ws.id]
+    local inner, outer = T.gaps_inner or 6, T.gaps_outer or 0
+    if closed[ws.id] then hl.workspace_rule({ workspace = tostring(ws.id), gaps_in = 0, gaps_out = 0 })
+    else hl.workspace_rule({ workspace = tostring(ws.id), gaps_in = inner / 2 // 1, gaps_out = inner + outer }) end
+end)
+
+-- workspaces
+for i = 1, 10 do
+    local key = i % 10
+    bind("MOD + " .. key, "Workspace " .. i, hl.dsp.focus({ workspace = i }))
+    bind("MOD + SHIFT + " .. key, "Move window to workspace " .. i, hl.dsp.window.move({ workspace = i, follow = false }))
+end
+
+-- resize mode
+local function resize(x, y)   -- a twentieth of the screen, floating windows in small steps
+    return function()
+        local w, screen = hl.get_active_window(), hl.get_active_monitor()
+        if not w or not screen then return end
+        local sx = w.floating and 10 or screen.width / screen.scale * 0.05 // 1
+        local sy = w.floating and 10 or screen.height / screen.scale * 0.05 // 1
+        go(hl.dsp.window.resize({ x = x * sx, y = y * sy, relative = true }))
+    end
+end
+bind("MOD + R", "Resize mode", hl.dsp.submap("resize"))
+hl.define_submap("resize", function()
+    for _, r in ipairs({ { "left", "J", -1, 0, "Narrower" }, { "down", "K", 0, 1, "Taller" }, { "up", "L", 0, -1, "Shorter" }, { "right", "semicolon", 1, 0, "Wider" } }) do
+        bind(r[1], r[5], resize(r[3], r[4]), { repeating = true })
+        bind(r[2], r[5], resize(r[3], r[4]), { repeating = true })
+    end
+    for _, key in ipairs({ "Return", "Escape", "MOD + R" }) do bind(key, "Leave resize mode", hl.dsp.submap("reset")) end
+end)
+
+-- session
+bind("MOD + SHIFT + C", "Reload the settings", run("hyprctl reload"))
+bind("MOD + SHIFT + R", "Reload the settings and restart the shell", run("hyprctl reload; systemctl --user restart hyprdots-shell.service"))
+bind("MOD + CTRL + SHIFT + E", "Log out at once, works without the shell", hl.dsp.exit())

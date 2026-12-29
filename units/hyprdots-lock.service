@@ -1,0 +1,10 @@
+[Unit]
+Description=hyprdots: lock screen
+PartOf=hyprland-session.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=%E/hyprdots/bin/lock-screen
+Restart=on-failure
+RestartSec=0.2
+Slice=session.slice

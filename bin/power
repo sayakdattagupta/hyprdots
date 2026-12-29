@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# usage: power <lock | logout | suspend | reboot | shutdown>   does it at once, the menus ask first
+HERE="$(dirname "$(readlink -f "$0")")"
+SYSTEMCTL=${HYPRDOTS_SYSTEMCTL:-systemctl}   # the tests put a stand-in here
+
+# Asks every program to close, so nothing unsaved is lost silently. A window that stays means it was cancelled.
+# This happens while the session still runs, afterwards logind would refuse to reboot.
+close_all() {
+    command -v hyprshutdown >/dev/null || return 0
+    hyprshutdown --no-fork --no-exit --top-label "$1" >/dev/null 2>&1
+    [[ $(hyprctl clients -j | jq 'length') == 0 ]]
+}
+case ${1,,} in
+    lock)                 exec "$HERE/lock" ;;
+    logout|"log out")     close_all "Logging out" && hyprctl -q dispatch 'hl.dsp.exit()' ;;
+    suspend)              $SYSTEMCTL suspend ;;
+    reboot)               close_all "Restarting" && $SYSTEMCTL reboot ;;
+    shutdown|"shut down") close_all "Shutting down" && $SYSTEMCTL poweroff ;;
+    *) sed -n '2s/^# //p' "$0" >&2; exit 1 ;;
+esac

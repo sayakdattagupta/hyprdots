@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# power menu for when the shell is not running
+HERE="$(dirname "$(readlink -f "$0")")"
+menu() { "$HERE/fuzzel" --dmenu --lines "$2" --prompt "$1  "; }
+choice=$(printf '%s\n' "Lock" "Log out" "Suspend" "Reboot" "Shut down" | menu "power" 5)
+[[ -n $choice ]] || exit 0
+[[ $choice == Lock || $(printf 'No\nYes\n' | menu "$choice?" 2) == Yes ]] || exit 0
+exec "$HERE/power" "$choice"

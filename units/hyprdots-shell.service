@@ -1,0 +1,18 @@
+[Unit]
+Description=hyprdots shell: bar, launcher, notifications
+PartOf=hyprland-session.target
+After=graphical-session-pre.target hyprdots-session.service
+Before=xdg-desktop-autostart.target
+
+[Service]
+ExecStart=/usr/bin/qs --path %E/hyprdots/shell
+Restart=always
+RestartSec=0.5
+RestartSteps=5
+RestartMaxDelaySec=30
+# programs started from the shell must survive it
+KillMode=process
+Slice=session.slice
+
+[Install]
+WantedBy=hyprland-session.target

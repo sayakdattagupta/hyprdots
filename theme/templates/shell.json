@@ -1,0 +1,14 @@
+{
+    "bg": "{{bg}}", "bg_alt": "{{bg_alt}}", "surface": "{{surface}}", "overlay": "{{overlay}}",
+    "fg": "{{fg}}", "fg_dim": "{{fg_dim}}", "muted": "{{muted}}",
+    "accent": "{{accent}}", "accent2": "{{accent2}}", "on_accent": "{{on_accent}}",
+    "urgent": "{{urgent}}", "warn": "{{warn}}", "ok": "{{ok}}",
+    "palette": "{{PALETTE}}", "wallpaper": "{{WALLPAPER}}", "terminal": "{{terminal}}",
+    "font": "{{font}}", "font_px": {{font_px}}, "icons": "{{ICONS}}",
+    "border": {{border}}, "radius": {{radius}}, "gap": {{gap}},
+    "animations": "{{animations}}", "anim_speed": {{anim_speed}},
+    "bar_position": "{{bar_position}}", "bar_height": {{bar_height}}, "bar_border": {{bar_border}}, "bar_opacity": {{bar_opacity}},
+    "bar_modules": "{{bar_modules}}", "ws_style": "{{ws_style}}",
+    "clock_format": "{{clock_format}}", "clock_format_alt": "{{clock_format_alt}}",
+    "ic": { {{icons_json}} }
+}

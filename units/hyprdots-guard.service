@@ -1,0 +1,14 @@
+[Unit]
+Description=hyprdots: end all of this when Hyprland is gone, so nothing reaches into an i3 session
+PartOf=hyprland-session.target
+After=graphical-session-pre.target
+
+[Service]
+ExecStart=/usr/bin/pidwait --exact --uid %U Hyprland
+# what hypr/session.lua put into the environment
+ExecStopPost=-/usr/bin/systemctl --user unset-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP PATH QT_QPA_PLATFORM ELECTRON_OZONE_PLATFORM_HINT
+ExecStopPost=-/usr/bin/systemctl --user --no-block stop hyprland-session.target
+Slice=session.slice
+
+[Install]
+WantedBy=hyprland-session.target

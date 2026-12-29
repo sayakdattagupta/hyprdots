@@ -1,0 +1,14 @@
+[Unit]
+Description=hyprdots: GTK and X11 settings, put back at logout
+PartOf=hyprland-session.target
+Before=xdg-desktop-autostart.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# "-": a problem here must not stop the logout part from running
+ExecStart=-%E/hyprdots/bin/session start
+ExecStop=%E/hyprdots/bin/session stop
+
+[Install]
+WantedBy=hyprland-session.target

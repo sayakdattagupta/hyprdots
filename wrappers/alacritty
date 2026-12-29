@@ -1,0 +1,4 @@
+#!/bin/sh
+# only in PATH under Hyprland: the file in ~/.config/alacritty belongs to i3
+for a in "$@"; do case $a in --config-file|--config-file=*|msg|migrate) exec /usr/bin/alacritty "$@" ;; -e|--command) break ;; esac; done
+exec /usr/bin/alacritty --config-file "$(dirname "$(dirname "$(readlink -f "$0")")")/generated/alacritty.toml" "$@"

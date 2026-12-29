@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# usage: lid run
+# Reacts to the lid, locks before the laptop sleeps, and gives hypridle new times when the charger comes or goes.
+# Waits for messages from logind and UPower, nothing here looks around on a timer.
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+source "$ROOT/bin/sleep-conf.sh"
+SYSTEMCTL=${HYPRDOTS_SYSTEMCTL:-systemctl}
+DRM=${HYPRDOTS_DRM:-/sys/class/drm}
+[[ ${1:-} == run ]] || { sed -n '2s/^# //p' "$0" >&2; exit 1; }
+
+note() { echo "$1"; }   # goes to the journal: journalctl --user -u hyprdots-lid
+# /proc/acpi/button/lid can stay on "open" on this laptop, logind follows the switch itself
+lid_closed() { [[ $(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager LidClosed 2>/dev/null) == "b true" ]]; }
+external_screen() {
+    local f s
+    for f in "$DRM"/card*-*/status; do
+        [[ $f == *-eDP-* || $f == *-Writeback-* ]] && continue
+        read -r s < "$f" 2>/dev/null; [[ $s == connected ]] && return 0
+    done
+    return 1
+}
+read_settings() { load_sleep; on_ac && lid_action=$ac_lid || lid_action=$bat_lid; }
+
+# logind waits for this before it sleeps, which gives us the time to lock
+hold_sleep()    { [[ $delay ]] || { systemd-inhibit --what=sleep --mode=delay --who=hyprdots --why="Lock the screen first" sleep infinity & delay=$!; }; }
+release_sleep() { [[ $delay ]] && { pkill -P "$delay" 2>/dev/null; kill "$delay" 2>/dev/null; wait "$delay" 2>/dev/null; }; delay=""; }
+
+# in the background: it may only return after the sleep, and we have to lock before that
+suspend() { note "sleep: $1"; $SYSTEMCTL suspend & }
+lid_shut() {
+    read_settings
+    if external_screen; then note "lid shut, external screen in use"; return; fi
+    note "lid shut: $lid_action, opening: $lid_open"
+    case $lid_action in
+        sleep)
+            password=$([[ $lid_open == lock ]] && echo yes || echo no)
+            suspend "lid shut" ;;
+        screen|nothing)
+            [[ $lid_open == lock ]] && "$ROOT/bin/lock" wait
+            [[ $lid_action == screen ]] && "$ROOT/bin/idle" screen-off-only ;;
+    esac
+}
+going_to_sleep() {
+    load_sleep
+    # shutting the lid has its own rule, everything else follows "lock on"
+    if [[ $password == yes || ( -z $password && $lock != never ) ]]; then
+        "$ROOT/bin/lock" wait && note "locked before sleep" || note "the lock screen did not answer in time"
+    fi
+    password=""
+    release_sleep
+}
+woke_up() {
+    note "awake"
+    hold_sleep
+    rm -f "$RUN/idle-sleep.pid"
+    "$ROOT/bin/idle" screen-on
+    $SYSTEMCTL --user restart hyprdots-idle.service   # the idle time counts from now
+    still_shut=1
+}
+
+delay="" password="" still_shut="" lid_was=open source_was=bat
+on_ac && source_was=ac
+lid_closed && lid_was=closed
+trap 'release_sleep; kill $(jobs -p) 2>/dev/null' EXIT; trap exit TERM INT
+hold_sleep
+exec {events}< <(
+    trap 'kill 0' EXIT
+    gdbus monitor --system --dest org.freedesktop.login1 --object-path /org/freedesktop/login1 &
+    gdbus monitor --system --dest org.freedesktop.UPower --object-path /org/freedesktop/UPower &
+    wait -n   # one of them ended: end the other too, then systemd starts everything again
+)
+note "started, lid $lid_was, power $source_was"
+while :; do
+    # after waking up with the lid still shut, go back to sleep if it stays shut
+    if [[ $still_shut ]]; then read -r -t 30 -u "$events" line; else read -r -u "$events" line; fi
+    code=$?
+    if (( code > 128 )); then
+        still_shut=""
+        read_settings
+        lid_closed && [[ $lid_action == sleep ]] && ! external_screen && lid_shut
+        continue
+    fi
+    (( code == 0 )) || { note "lost the connection to logind or UPower"; exit 1; }
+    case $line in
+        *"PrepareForSleep (true,)"*)  going_to_sleep ;;
+        *"PrepareForSleep (false,)"*) woke_up ;;
+        *"'LidClosed'"*|*"'LidIsClosed'"*)
+            if lid_closed; then [[ $lid_was == open ]] && { lid_was=closed; lid_shut; }
+            elif [[ $lid_was == closed ]]; then lid_was=open; still_shut=""; note "lid opened"; "$ROOT/bin/idle" screen-on; fi ;;
+        *"'OnBattery'"*)
+            on_ac && now=ac || now=bat
+            [[ $now == "$source_was" ]] || { source_was=$now; note "power: $now"; $SYSTEMCTL --user restart hyprdots-idle.service; } ;;
+    esac
+done

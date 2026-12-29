@@ -1,0 +1,16 @@
+[Unit]
+Description=hyprdots: screen off and sleep when nobody is there
+PartOf=hyprland-session.target
+After=graphical-session-pre.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=%E/hyprdots/bin/idle run
+Restart=always
+RestartSec=2
+# what it starts (the lock screen, the wait before sleeping) goes on when it is restarted with new times
+KillMode=process
+Slice=session.slice
+
+[Install]
+WantedBy=hyprland-session.target

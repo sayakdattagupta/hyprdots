@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# run by hyprdots-lock.service, which starts it again after a crash
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+crashes="$RUN/lock-crashes"   # "<time> <how many in a row>"
+time=0 count=0
+[[ -r $crashes ]] && read -r time count < "$crashes"
+(( EPOCHSECONDS - time < 15 )) || count=0
+config="$GEN/hyprlock.conf"
+# twice in a row, or no usable file: maybe the theme breaks it, so go without
+(( count < 2 )) && [[ -s $config ]] || config="$ROOT/theme/hyprlock-plain.conf"
+/usr/bin/hyprlock --quiet --config "$config" && { rm -f "$crashes"; exit 0; }
+code=$?
+echo "$EPOCHSECONDS $(( count + 1 ))" > "$crashes"
+exit $code
