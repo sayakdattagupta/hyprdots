@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""usage: stats [seconds]     one JSON line of readings every second, for the monitor in the settings.
+Only runs while somebody reads them, and ends by itself when nobody does."""
+import glob, json, os, sys, time
+
+every = max(0.5, float(sys.argv[1])) if len(sys.argv) > 1 else 1.0
+page, ticks = os.sysconf("SC_PAGE_SIZE"), os.sysconf("SC_CLK_TCK")
+
+
+def read(path, default=None):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def number(path, scale=1.0):
+    try:
+        return int(read(path)) / scale
+    except (TypeError, ValueError):
+        return None
+
+
+sensors = {read(h + "/name"): h for h in glob.glob("/sys/class/hwmon/hwmon*")}
+sensor = lambda name, file, scale=1.0: number(f"{sensors[name]}/{file}", scale) if name in sensors else None
+gpu = next((os.path.dirname(p) for p in glob.glob("/sys/class/drm/card*/device/gpu_busy_percent")), None)
+battery = next(iter(sorted(glob.glob("/sys/class/power_supply/BAT*"))), None)
+clocks = glob.glob("/sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_cur_freq")
+# the drive that holds the system, below any encryption
+root = os.stat("/").st_dev
+drive = os.path.basename(os.path.realpath(f"/sys/dev/block/{os.major(root)}:{os.minor(root)}"))
+while glob.glob(f"/sys/class/block/{drive}/slaves/*"):
+    drive = os.path.basename(glob.glob(f"/sys/class/block/{drive}/slaves/*")[0])
+if os.path.exists(f"/sys/class/block/{drive}/partition"):
+    drive = os.path.basename(os.path.dirname(os.path.realpath(f"/sys/class/block/{drive}")))
+
+
+def cpu_times():
+    out = []
+    for line in read("/proc/stat", "").splitlines():
+        if not line.startswith("cpu"):
+            break
+        v = [int(x) for x in line.split()[1:9]]
+        out.append((sum(v), v[3] + v[4]))
+    return out
+
+
+def traffic():
+    """Real network cards only: what goes through a VPN goes through them as well."""
+    down = up = 0
+    for card in glob.glob("/sys/class/net/*/device"):
+        base = os.path.dirname(card) + "/statistics/"
+        down += number(base + "rx_bytes") or 0
+        up += number(base + "tx_bytes") or 0
+    return down, up
+
+
+def disk():
+    v = (read(f"/sys/class/block/{drive}/stat") or "0 " * 11).split()
+    return int(v[2]) * 512, int(v[6]) * 512
+
+
+def programs():
+    """Processor time and memory by program, all its processes together."""
+    out = {}
+    for d in os.scandir("/proc"):
+        if not d.name.isdigit():
+            continue
+        try:
+            with open(f"/proc/{d.name}/stat", encoding="utf-8", errors="replace") as f:
+                text = f.read()
+            with open(f"/proc/{d.name}/statm") as f:
+                m = f.read().split()
+        except OSError:
+            continue
+        name, rest = text[text.index("(") + 1:text.rindex(")")], text[text.rindex(")") + 2:].split()
+        own = (int(m[1]) - int(m[2])) * page
+        if own <= 0:   # the kernel's own threads
+            continue
+        if len(name) == 15:   # the kernel cuts names there
+            full = os.path.basename((read(f"/proc/{d.name}/cmdline") or "").split("\0")[0])
+            name = full if full.startswith(name) else name
+        # helpers of browsers have names like "Isolated Web Co": count them for the program that started them
+        out[int(d.name)] = (name, int(rest[1]), int(rest[11]) + int(rest[12]), own)
+    return out
+
+
+def by_name(new, old, seconds, cores):
+    def owner(pid):
+        name, parent = new[pid][0], new[pid][1]
+        for _ in range(4):
+            if parent not in new or new[parent][0] in ("systemd", "Hyprland", "bash", "zsh", "fish", "sh", "alacritty", "start-hyprland"):
+                break
+            exe = os.path.dirname(os.path.realpath(f"/proc/{parent}/exe"))
+            if not exe.startswith("/") or exe in ("/usr/bin", "/") or not os.path.realpath(f"/proc/{pid}/exe").startswith(exe):
+                break
+            name, parent = new[parent][0], new[parent][1]
+        return name
+    total = {}
+    for pid, (_, _, used, memory) in new.items():
+        t = total.setdefault(owner(pid), [0.0, 0])
+        if pid in old and seconds:
+            t[0] += max(0, used - old[pid][2]) / ticks / seconds / cores * 100
+        t[1] += memory
+    rows = [{"name": n, "cpu": round(c, 1), "mem": m} for n, (c, m) in total.items()]
+    keep = {r["name"] for key in ("cpu", "mem") for r in sorted(rows, key=lambda r: -r[key])[:7]}
+    return [r for r in rows if r["name"] in keep]
+
+
+was_cpu, was_net, was_disk, was_time = cpu_times(), traffic(), disk(), time.monotonic()
+was_programs, programs_time, listed, turn = programs(), was_time, [], 0
+time.sleep(0.4)   # the first line comes soon
+while True:
+    now, cpu, net, io = time.monotonic(), cpu_times(), traffic(), disk()
+    past = max(0.01, now - was_time)
+    load = [round(100 * (1 - (b[1] - a[1]) / max(1, b[0] - a[0]))) if b[0] > a[0] else 0 for a, b in zip(was_cpu, cpu)]
+    mem = {k: int(v.split()[0]) * 1024 for k, v in (l.split(":") for l in read("/proc/meminfo", "").splitlines()) if v.strip()}
+    space = os.statvfs("/")
+    if turn % 2 == 0:   # going through all processes costs the most, every other time is enough
+        current = programs()
+        listed = by_name(current, was_programs, now - programs_time, max(1, len(cpu) - 1))
+        was_programs, programs_time = current, now
+    turn += 1
+    status = read(battery + "/status") if battery else None
+    watts = number(battery + "/power_now", 1e6) if battery else None
+    line = {
+        "cpu": load[0], "cores": load[1:], "mhz": max((number(c, 1000) or 0 for c in clocks), default=0), "temp": sensor("k10temp", "temp1_input", 1000) or sensor("coretemp", "temp1_input", 1000),
+        "mem": mem["MemTotal"] - mem["MemAvailable"], "memAll": mem["MemTotal"], "cache": mem["Cached"] + mem.get("SReclaimable", 0), "swap": mem["SwapTotal"] - mem["SwapFree"], "swapAll": mem["SwapTotal"],
+        "gpu": number(gpu + "/gpu_busy_percent") if gpu else None, "gpuMhz": sensor("amdgpu", "freq1_input", 1e6), "gpuTemp": sensor("amdgpu", "temp1_input", 1000),
+        "vram": number(gpu + "/mem_info_vram_used") if gpu else None, "vramAll": number(gpu + "/mem_info_vram_total") if gpu else None,
+        "chip": sensor("amdgpu", "power1_average", 1e6), "fans": [f for f in (sensor("asus", "fan1_input"), sensor("asus", "fan2_input")) if f is not None],
+        "battery": watts, "status": status,
+        "down": max(0, net[0] - was_net[0]) / past, "up": max(0, net[1] - was_net[1]) / past,
+        "reads": max(0, io[0] - was_disk[0]) / past, "writes": max(0, io[1] - was_disk[1]) / past, "diskTemp": sensor("nvme", "temp1_input", 1000),
+        "disk": (space.f_blocks - space.f_bfree) * space.f_frsize, "diskAll": space.f_blocks * space.f_frsize,
+        "programs": listed, "uptime": float(read("/proc/uptime", "0").split()[0]),
+    }
+    was_cpu, was_net, was_disk, was_time = cpu, net, io, now
+    try:
+        print(json.dumps(line), flush=True)
+    except BrokenPipeError:
+        os._exit(0)
+    time.sleep(every)

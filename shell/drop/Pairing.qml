@@ -12,7 +12,8 @@ Singleton {
     property string goal: ""       // connect, disconnect or pair
     property string status: ""
     property bool bad: false
-    readonly property bool watched: Drops.name === "bluetooth"
+    property int viewers: 0
+    readonly property bool watched: viewers > 0
     readonly property string busy: target?.address ?? ""
 
     function say(text: string, wrong: bool): void { status = text; bad = wrong; if (!watched) Notices.local("Bluetooth", text) }

@@ -1,0 +1,205 @@
+#!/usr/bin/env bash
+# usage: network json                          what the settings show
+#        network dns <auto|cloudflare|quad9|google|adguard|own> [addresses] [all]     for this network, or for all saved ones
+#        network encrypt <on|off|setup>        encrypted DNS. setup switches on systemd-resolved once, it asks for the password
+#        network place <public|home>           what the firewall lets in on this network
+#        network firewall <on|off>             asks for the password, like the next two
+#        network allow|refuse <service or port/tcp>
+#        network vpn <up|down|auto|manual|delete> <uuid>
+#        network vpn import <file>             WireGuard (.conf) or OpenVPN (.ovpn)
+#        network vpn login <uuid> <user>       reads the password from stdin
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+export LC_ALL=C.UTF-8
+FW=org.fedoraproject.FirewallD1
+
+servers() { # servers <provider>: IPv4, IPv6 and the name their certificate has
+    case $1 in
+        cloudflare) echo "1.1.1.1 1.0.0.1|2606:4700:4700::1111 2606:4700:4700::1001|cloudflare-dns.com" ;;
+        quad9)      echo "9.9.9.9 149.112.112.112|2620:fe::fe 2620:fe::9|dns.quad9.net" ;;
+        google)     echo "8.8.8.8 8.8.4.4|2001:4860:4860::8888 2001:4860:4860::8844|dns.google" ;;
+        adguard)    echo "94.140.14.14 94.140.15.15|2a10:50c0::ad1:ff 2a10:50c0::ad2:ff|dns.adguard-dns.com" ;;
+        *) return 1 ;;
+    esac
+}
+get()     { nmcli -g "$2" connection show uuid "$1" 2>/dev/null | sed 's/\\:/:/g'; }
+current() { nmcli -t -f UUID,TYPE,DEVICE connection show --active | awk -F: '($2 == "802-11-wireless" || $2 == "802-3-ethernet") && $3 { print $1; exit }'; }   # the network itself, not a VPN on top of it
+need()    { uuid=$(current); [[ $uuid ]] || fail "You are not connected to a network"; device=$(nmcli -g GENERAL.DEVICES connection show uuid "$uuid"); }
+resolved() { systemctl is-active -q systemd-resolved && [[ $(readlink -f /etc/resolv.conf) == /run/systemd/resolve/* ]]; }
+resolves() { timeout "${1:-4}" getent ahosts archlinux.org >/dev/null 2>&1; }
+known()   { nmcli -t -f UUID,TYPE connection show | grep -qxE "$1:(vpn|wireguard)" || fail "There is no such VPN"; }
+
+# --- DNS
+write_dns() { # write_dns <uuid> <v4> <v6> <name in the certificate>. Empty addresses: what the network says
+    local args=() v v4=$2 v6=$3 tls=0
+    if [[ -e $STATE/hyprdots/dns-encrypted ]] && resolved && [[ $4 ]]; then
+        tls=2 v4=""; for v in $2; do v4+="$v#$4 "; done
+        v6=""; for v in $3; do v6+="$v#$4 "; done
+    fi
+    [[ $(get "$1" ipv4.method) == disabled ]] || args+=(ipv4.dns "${v4% }" ipv4.ignore-auto-dns "$([[ $2$3 ]] && echo yes || echo no)")
+    case $(get "$1" ipv6.method) in disabled|ignore) ;; *) args+=(ipv6.dns "${v6% }" ipv6.ignore-auto-dns "$([[ $2$3 ]] && echo yes || echo no)") ;; esac
+    nmcli connection modify uuid "$1" "${args[@]}" connection.dns-over-tls $tls
+}
+provider_of() { # provider_of <uuid>
+    local have=" $(get "$1" ipv4.dns | tr ',|' '  ') $(get "$1" ipv6.dns | tr ',|' '  ') " p first; have=${have//#/ }
+    [[ $have == *[0-9]* ]] || { echo auto; return; }
+    for p in cloudflare quad9 google adguard; do first=$(servers $p); [[ $have == *" ${first%% *} "* ]] && { echo $p; return; }; done
+    echo own
+}
+plain_dns() { get "$1" "$2" | tr ',|' '\n\n' | sed 's/#.*//; s/ //g' | grep . | paste -sd' '; }
+set_dns() { # set_dns <provider> <addresses> <all?>
+    local v4="" v6="" name="" a old uuid device worked=1 u
+    need
+    case $1 in
+        auto) ;;
+        own) for a in ${2//,/ }; do
+                 if [[ $a =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then v4+="$a "; elif [[ $a =~ ^[0-9a-fA-F:]*:[0-9a-fA-F:.]*$ ]]; then v6+="$a "; else fail "$a is not an address. It looks like 9.9.9.9"; fi
+             done; [[ $v4$v6 ]] || fail "It needs at least one address, like 9.9.9.9" ;;
+        *) IFS='|' read -r v4 v6 name < <(servers "$1") || fail "Unknown DNS: $1" ;;
+    esac
+    old=$(provider_of "$uuid") old4=$(plain_dns "$uuid" ipv4.dns) old6=$(plain_dns "$uuid" ipv6.dns)
+    resolves || worked=""   # it did not work before either, then a test says nothing
+    write_dns "$uuid" "$v4" "$v6" "$name" >/dev/null 2>&1 || fail "NetworkManager did not take that"
+    nmcli device reapply "$device" >/dev/null 2>&1 || nmcli connection up uuid "$uuid" >/dev/null 2>&1
+    sleep 0.7
+    if [[ $worked ]] && ! resolves 5 && ! resolves 5; then   # some networks only allow their own
+        name=""; [[ $old == auto || $old == own ]] || IFS='|' read -r _ _ name < <(servers "$old")
+        write_dns "$uuid" "$old4" "$old6" "$name" >/dev/null 2>&1; nmcli device reapply "$device" >/dev/null 2>&1
+        fail "No names were found with that, so it is back to how it was. This network may only allow its own DNS"
+    fi
+    if [[ $3 == all ]]; then
+        while IFS= read -r u; do [[ $u == "$uuid" ]] || write_dns "$u" "$v4" "$v6" "$name" >/dev/null 2>&1; done \
+            < <(nmcli -t -f UUID,TYPE connection show | sed -nE 's/:(802-11-wireless|802-3-ethernet)$//p')
+    fi
+    return 0
+}
+encrypt() {
+    local uuid device now
+    case $1 in
+        setup)
+            pkexec /bin/sh -c 'systemctl enable --now systemd-resolved && ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf && systemctl reload NetworkManager' >/dev/null 2>&1 \
+                || fail "Nothing was changed"
+            sleep 1.5
+            resolves || resolves || { pkexec /bin/sh -c 'rm -f /etc/resolv.conf; systemctl disable --now systemd-resolved; systemctl restart NetworkManager' >/dev/null 2>&1; fail "Names were not found any more, so it is back to how it was"; }
+            encrypt on ;;
+        on|off)
+            need; now=$(provider_of "$uuid")
+            mkdir -p "$STATE/hyprdots"
+            if [[ $1 == on ]]; then
+                resolved || fail "This needs systemd-resolved first"
+                [[ $now != auto && $now != own ]] || fail "Choose one of the DNS services first, your network's own DNS has no encryption"
+                : > "$STATE/hyprdots/dns-encrypted"
+                ( set_dns "$now" "" "" ) || { rm -f "$STATE/hyprdots/dns-encrypted"; exit 1; }
+            else
+                rm -f "$STATE/hyprdots/dns-encrypted"
+                [[ $now == auto || $now == own ]] || set_dns "$now" "" ""
+            fi ;;
+        *) exit 1 ;;
+    esac
+}
+
+# --- firewall
+fw()      { busctl --system --json=short call $FW /org/fedoraproject/FirewallD1 "$@" 2>/dev/null; }
+zone_of() { local z; z=$(get "$1" connection.zone); echo "${z:-$(fw $FW getDefaultZone | jq -r '.data[0]')}"; }
+as_root() { pkexec /bin/sh -c "$1" sh "${@:2}" >/dev/null 2>&1 || fail "Nothing was changed"; }
+firewall() {
+    case $1 in
+        on)  command -v firewall-cmd >/dev/null || fail "It is not installed"
+             # an unused ssh server is let in by default. Only taken out when nobody has changed the rules yet
+             local close=""; systemctl is-enabled -q sshd 2>/dev/null || close=1
+             as_root 'if [ "$1" ] && ! ls /etc/firewalld/zones/*.xml >/dev/null 2>&1; then for z in public home; do firewall-offline-cmd --zone=$z --remove-service-from-zone=ssh; done; fi; systemctl enable --now firewalld' "$close" ;;
+        off) as_root 'systemctl disable --now firewalld' ;;
+        *) exit 1 ;;
+    esac
+}
+rule() { # rule <add|remove> <service or port>
+    local uuid device zone kind
+    need; zone=$(zone_of "$uuid")
+    if [[ $2 =~ ^[0-9]{1,5}(-[0-9]{1,5})?/(tcp|udp)$ ]]; then kind=port; elif [[ $2 =~ ^[a-zA-Z0-9_-]+$ ]]; then kind=service; else fail "Write a port like 8080/tcp, or the name of a service"; fi
+    [[ $kind == port ]] || fw $FW listServices | jq -e --arg s "$2" '.data[0] | index($s)' >/dev/null || fail "There is no service called $2. A port looks like 8080/tcp"
+    as_root 'firewall-cmd --permanent --zone="$1" "$2" && firewall-cmd --zone="$1" "$2"' "$zone" "--$1-$kind=$2"
+}
+
+# --- VPN
+import() {
+    local file=$1 kind name copy out uuid
+    [[ $file == "~/"* ]] && file=$HOME/${file#"~/"}
+    [[ -r $file ]] || fail "That file cannot be read"
+    if grep -q '^\[Interface\]' "$file" && grep -q '^PrivateKey' "$file"; then kind=wireguard
+    elif [[ $file == *.ovpn ]] || grep -qE '^(client|remote) ?' "$file"; then
+        kind=openvpn; [[ -e /usr/lib/NetworkManager/VPN/nm-openvpn-service.name ]] || fail "OpenVPN needs a package:  sudo pacman -S networkmanager-openvpn"
+    else fail "This is neither a WireGuard nor an OpenVPN file"; fi
+    name=$(basename "$file"); name=${name%.*}
+    # WireGuard takes the name for its network device: 15 plain characters
+    copy=$(mktemp -d "$RUN/vpn.XXXX"); chmod 700 "$copy"
+    local short=${name//[^A-Za-z0-9_-]/}; short=${short:0:15}; short=${short:-vpn}
+    if [[ $kind == wireguard ]]; then ( umask 077; cat "$file" > "$copy/$short.conf" ); file="$copy/$short.conf"; fi
+    out=$(nmcli connection import type $kind file "$file" 2>&1); local ok=$?; rm -rf "$copy"
+    (( ok == 0 )) || fail "It could not be read: ${out##*: }"
+    uuid=$(grep -oE '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}' <<< "$out" | head -1)
+    # it would connect at once, and at every login
+    nmcli connection modify uuid "$uuid" connection.autoconnect no connection.id "$name" >/dev/null 2>&1
+    nmcli connection down uuid "$uuid" >/dev/null 2>&1
+    [[ $kind == wireguard ]] || nmcli connection modify uuid "$uuid" +vpn.data password-flags=0 >/dev/null 2>&1   # NetworkManager keeps the password
+    echo "Added $name"
+}
+vpn() {
+    local out
+    [[ $1 == import ]] && { import "${2:-}"; return; }
+    known "${2:-}"
+    case $1 in
+        up)     out=$(nmcli --wait 30 connection up uuid "$2" 2>&1) || case $out in
+                    *ecrets*|*assword*) fail "It needs its user name and password" ;;
+                    *) fail "Could not connect. ${out##*: }" ;; esac ;;
+        down)   nmcli --wait 15 connection down uuid "$2" >/dev/null 2>&1 || fail "It did not disconnect" ;;
+        auto)   nmcli connection modify uuid "$2" connection.autoconnect yes >/dev/null 2>&1 || fail "That did not work" ;;
+        manual) nmcli connection modify uuid "$2" connection.autoconnect no >/dev/null 2>&1 || fail "That did not work" ;;
+        delete) nmcli connection delete uuid "$2" >/dev/null 2>&1 || fail "That did not work" ;;
+        login)  local pass; IFS= read -r pass
+                [[ -z ${3:-} ]] || nmcli connection modify uuid "$2" vpn.user-name "$3" +vpn.data "username=$3" >/dev/null 2>&1
+                # through stdin, so the password is never in the list of processes
+                out=$(nmcli --wait 30 --ask connection up uuid "$2" <<< "$pass" 2>&1) || fail "Could not connect. Check the user name and password" ;;
+        *) exit 1 ;;
+    esac
+}
+
+json() {
+    local uuid device info="null" vpns wall='{"installed":false,"on":false}' zone zones files
+    uuid=$(current)
+    if [[ $uuid ]]; then
+        device=$(nmcli -g GENERAL.DEVICES connection show uuid "$uuid")
+        info=$(jq -nc --arg name "$(get "$uuid" connection.id)" --arg device "$device" --arg provider "$(provider_of "$uuid")" --arg wifi "$(get "$uuid" connection.type)" \
+            --arg address "$(nmcli -g IP4.ADDRESS device show "$device" 2>/dev/null | head -1 | cut -d'|' -f1)" --arg router "$(nmcli -g IP4.GATEWAY device show "$device" 2>/dev/null)" \
+            --arg own "$(plain_dns "$uuid" ipv4.dns) $(plain_dns "$uuid" ipv6.dns)" \
+            --arg used "$(nmcli -g IP4.DNS,IP6.DNS device show "$device" 2>/dev/null | sed 's/\\:/:/g; s/ *| */\n/g; s/#.*//' | grep . | paste -sd' ')" \
+            '{ $name, $device, $provider, wifi: ($wifi == "802-11-wireless"), $address, $router, own: ($own | gsub("^ +| +$"; "")), $used }')
+    fi
+    vpns=$(nmcli -t -f UUID,TYPE,ACTIVE,AUTOCONNECT,STATE connection show | grep -E '^[^:]+:(vpn|wireguard):' | while IFS=: read -r u type active auto state; do
+        jq -nc --arg uuid "$u" --arg type "$type" --arg name "$(get "$u" connection.id)" --arg user "$(get "$u" vpn.user-name)" --argjson on "$([[ $active == yes ]] && echo true || echo false)" \
+            --argjson auto "$([[ $auto == yes ]] && echo true || echo false)" '{ $uuid, $type, $name, $user, $on, $auto }'; done | jq -sc 'sort_by(.name)')
+    # files that look like a VPN, to offer them
+    files=$(find "$HOME/Downloads" "$HOME" -maxdepth 1 -type f \( -name '*.conf' -o -name '*.ovpn' \) -size -64k 2>/dev/null | while IFS= read -r f; do
+        [[ $f == *.ovpn ]] || grep -qs '^PrivateKey' "$f" && printf '%s\n' "$f"; done | jq -Rnc '[inputs]')
+    if command -v firewall-cmd >/dev/null; then
+        wall='{"installed":true,"on":false}'
+        if systemctl is-active -q firewalld; then
+            zone=$(zone_of "$uuid")
+            wall=$(jq -nc --arg zone "$zone" --argjson services "$(fw $FW.zone getServices s "$zone" | jq -c '.data[0] // []')" --argjson ports "$(fw $FW.zone getPorts s "$zone" | jq -c '[.data[0][]? | join("/")]')" \
+                '{ installed: true, on: true, $zone, allowed: ($services + $ports) }')
+        fi
+    fi
+    jq -nc --argjson net "$info" --argjson vpns "${vpns:-[]}" --argjson files "${files:-[]}" --argjson firewall "$wall" --argjson resolved "$(resolved && echo true || echo false)" \
+        --argjson encrypted "$([[ -e $STATE/hyprdots/dns-encrypted ]] && resolved && echo true || echo false)" '{ $net, $vpns, $files, $firewall, $resolved, $encrypted }'
+}
+
+case ${1:-} in
+    json)     json ;;
+    dns)      if [[ ${2:-} == own ]]; then set_dns own "${3:-}" "${4:-}"; else set_dns "${2:-}" "" "${3:-}"; fi ;;
+    encrypt)  encrypt "${2:-}" ;;
+    place)    [[ ${2:-} == public || ${2:-} == home ]] || fail "It is public or home"; need
+              nmcli connection modify uuid "$uuid" connection.zone "$2" >/dev/null 2>&1 || fail "That did not work" ;;
+    firewall) firewall "${2:-}" ;;
+    allow)    rule add "${2:-}" ;;
+    refuse)   rule remove "${2:-}" ;;
+    vpn)      vpn "${@:2}" ;;
+    *) sed -n '2,11s/^# //p' "$0" >&2; exit 1 ;;
+esac

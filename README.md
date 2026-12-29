@@ -13,7 +13,7 @@ files, pictures, videos and documents:
 ```
 sudo pacman -S --needed thunar thunar-volman thunar-archive-plugin xarchiver tumbler ffmpegthumbnailer gvfs swayimg mpv mpv-mpris zathura zathura-pdf-mupdf
 ```
-optional: pavucontrol (mixer), nm-connection-editor, neovim, fastfetch, firefox
+optional: firewalld (firewall), networkmanager-openvpn (openvpn files, wireguard works without), pavucontrol (mixer), nm-connection-editor, neovim, fastfetch, firefox
 
 ### instructions
 - install the dependencies and clone this repository
@@ -61,12 +61,22 @@ optional: pavucontrol (mixer), nm-connection-editor, neovim, fastfetch, firefox
 - documents (zathura): `i` makes the pages dark, `/` searches
 - which program opens what is in `~/.config/hyprland-mimeapps.list`, it only counts in this session. the copy in the repository is `theme/apps/mimeapps.list`
 
+### network
+in the settings under `network`, together with wi-fi and bluetooth:
+- **firewall** (firewalld): `public` lets nothing in, `home` lets devices nearby find the laptop. it is remembered for each network. ports and services can be let in one by one. switching it on and changing the rules asks for your password, moving a network between public and home does not
+- **dns**: automatic, cloudflare, quad9, adguard, google or your own, for one network or all saved ones. if no names are found with it, it goes back by itself
+- **encrypted dns** uses systemd-resolved, the switch sets that up once and asks for your password
+- **vpn**: add a wireguard `.conf` or an openvpn `.ovpn`, files in `~/Downloads` are found by themselves. they never connect on their own unless you say so
+- in a terminal: `~/.config/hyprdots/bin/network`
+
 ### laptop settings
 - `alt+shift+p` or the armoury crate key. the first page shows battery, processor, memory, storage, fans and power use
 - **screen**: brightness, refresh rate, scale, night light with its warmth and hours. an external screen can go left, right, above or below or show the same picture, and is remembered by its name. a new scale or refresh rate goes back after 15 seconds if you don't confirm it
 - **power**: presets with asus mode, cpu limits and fan curves, and the battery charge limit. a preset can also switch blur, shadows and animations off, battery saver does
 - **sleep and lid**: screen off, sleep and what shutting the lid does, separately for plugged in and on battery
 - **graphics memory**: how much ram an amd apu reserves for graphics. it asks for your password and works after a reboot. shut windows down fully before changing it, not hibernated
+- the left side has the main topics, some have tabs: power (sleep and lid), performance (monitor, graphics memory), theme (look, animations) and controls (pointer, keybinds)
+- **monitor**: graphs of processor, memory, graphics, power, network and disk for the last minute, and the programs that use the most. it only measures while it is open
 - these are shared with i3dots: `~/.config/laptop-sleep.conf`, `~/.config/laptop-presets` and `~/.local/state/laptop-*`
 - `power-profiles-daemon` would overwrite the presets, `laptop-power-install` replaces it
 

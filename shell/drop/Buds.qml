@@ -5,13 +5,16 @@ import qs.common
 Column {
     id: root
     width: 360
+    property bool heading: true
+    property bool look: true       // searching can disturb the sound of what is connected
+    Component.onCompleted: Pairing.viewers++
     readonly property var adapter: Bluetooth.defaultAdapter
     readonly property bool on: adapter?.enabled ?? false
     property string open: ""
     // look for new devices while this is open, but not while something is being paired
-    readonly property bool search: on && !Pairing.target
+    readonly property bool search: on && look && !Pairing.target
     onSearchChanged: if (adapter && adapter.discovering !== search) adapter.discovering = search
-    Component.onDestruction: { if (adapter?.discovering && Pairing.goal !== "pair") adapter.discovering = false; Pairing.leave() }
+    Component.onDestruction: { Pairing.viewers--; if (adapter?.discovering && Pairing.goal !== "pair") adapter.discovering = false; Pairing.leave() }
 
     function named(d) { return d.name && d.name.replace(/-/g, ":").toUpperCase() !== d.address.toUpperCase() }
     function rank(d) { return d.connected ? 0 : d.paired ? 1 : 2 }
@@ -26,7 +29,7 @@ Column {
         else adapter.enabled = on
     }
 
-    Head { text: "Bluetooth"; hasSwitch: true; on: root.on; onToggled: on => root.power(on) }
+    Head { visible: root.heading; text: "Bluetooth"; hasSwitch: true; on: root.on; onToggled: on => root.power(on) }
     Repeater {
         model: root.on ? root.list.slice(0, 12) : []
         Entry {
@@ -47,5 +50,5 @@ Column {
             }
         }
     }
-    Status { text: Pairing.status || (root.on ? "Looking for devices…" : ""); bad: Pairing.bad }
+    Status { text: Pairing.status || (root.search ? "Looking for devices…" : ""); bad: Pairing.bad }
 }

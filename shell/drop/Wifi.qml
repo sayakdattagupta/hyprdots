@@ -5,6 +5,8 @@ import qs.common
 Column {
     id: root
     width: 460
+    property bool heading: true
+    property int few: 9            // so many are shown at first
     readonly property var card: Nets.card
     readonly property bool on: Networking.wifiEnabled
     property string open: ""       // the network whose options are open, "+hidden" for a new hidden one
@@ -13,8 +15,8 @@ Column {
     property bool scanning: true
     Timer { interval: 6000; running: true; onTriggered: root.scanning = false }
 
-    Component.onCompleted: { if (card) card.scannerEnabled = true; sort() }
-    Component.onDestruction: { if (card) card.scannerEnabled = false; Nets.leave() }
+    Component.onCompleted: { Nets.viewers++; if (card) card.scannerEnabled = true; sort() }
+    Component.onDestruction: { Nets.viewers--; if (card) card.scannerEnabled = false; Nets.leave() }
     onCardChanged: if (card) card.scannerEnabled = true
     Connections { target: Nets; function onRetryChanged() { if (Nets.retry) root.open = Nets.retry } }
     Connections { target: root.card?.networks ?? null; ignoreUnknownSignals: true; function onValuesChanged() { root.sort() } }
@@ -65,12 +67,12 @@ Column {
         }
     }
 
-    Head { text: "Wi-Fi"; hasSwitch: true; on: root.on; onToggled: on => Networking.wifiEnabled = on }
+    Head { visible: root.heading; text: "Wi-Fi"; hasSwitch: true; on: root.on; onToggled: on => Networking.wifiEnabled = on }
     Column {
         width: parent.width
         visible: root.on
         Repeater {
-            model: (root.all ? root.list : root.list.slice(0, 9))
+            model: (root.all ? root.list : root.list.slice(0, root.few))
             Entry {
                 id: entry
                 required property var modelData
@@ -99,7 +101,7 @@ Column {
                 }
             }
         }
-        Button { visible: root.list.length > 9; width: parent.width; stretch: true; ink: Theme.muted; text: root.all ? "Fewer" : (root.list.length - 9) + " more"; onClicked: root.all = !root.all }
+        Button { visible: root.list.length > root.few; width: parent.width; stretch: true; ink: Theme.muted; text: root.all ? "Fewer" : (root.list.length - root.few) + " more"; onClicked: root.all = !root.all }
         Column {
             width: parent.width; visible: root.open === "+hidden"; spacing: 6; topPadding: 8
             onVisibleChanged: if (visible) ssid.grab()
@@ -111,6 +113,6 @@ Column {
     Column {
         width: parent.width; topPadding: 8; visible: root.on
         Button { width: parent.width; stretch: true; ink: Theme.fgDim; text: "Hidden network…"; onClicked: root.toggle("+hidden") }
-        Button { width: parent.width; stretch: true; ink: Theme.fgDim; text: "Edit connections"; onClicked: { Drops.close(); Run.command(["nm-connection-editor"], "") } }
+        Button { visible: root.heading; width: parent.width; stretch: true; ink: Theme.fgDim; text: "Edit connections"; onClicked: { Drops.close(); Run.command(["nm-connection-editor"], "") } }
     }
 }

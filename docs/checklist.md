@@ -56,5 +56,12 @@ Done and tested in a sandbox unless noted. "real" means it still has to be tried
 - [x] sound on several devices at once with a volume for each, tried on the laptop
 - [x] video call in the browser with camera, microphone and screen sharing, tried on the laptop
 - [x] capture panel: picture or video, what, and which sound, in any combination
-- [ ] webcam without bands, set to the mains frequency of the time zone (real)
-- [x] recording the webcam, alone or in the corner of another recording. Tested with a pretend camera (own camera: real)
+- [x] webcam set to the mains frequency of the time zone, tried on the laptop
+- [x] recording the webcam, alone or in the corner of another recording, tried on the laptop
+
+## Network page
+- [x] Wi-Fi and Bluetooth in the settings, the same lists as in the bar
+- [x] firewall, DNS and WireGuard, tested with a real firewalld and NetworkManager in a network of their own (this laptop: real)
+- [ ] encrypted DNS: the addresses are tested, setting up systemd-resolved is not (real)
+- [ ] OpenVPN with user name and password (real)
+- [x] settings with 7 topics and tabs, monitor with graphs that only runs while it is seen

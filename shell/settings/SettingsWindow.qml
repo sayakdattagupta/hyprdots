@@ -16,8 +16,7 @@ FloatingWindow {
     color: Theme.popup
     readonly property var s: Laptop.s
     readonly property string query: search.text.trim()
-    readonly property var pages: [["Overview", "overview"], ["Screen", "screen"], ["Power", "power"], ["Sleep and lid", "sleep"], ["Theme", "theme"],
-                                  ["Look", "look"], ["Animations", "motion"], ["Pointer", "pointer"], ["Keybinds", "keys"], ["Graphics memory", "memory"]]
+    function go(name: string): void { Settings.page = name; view.contentY = 0 }
 
     Item {
         id: keys
@@ -34,24 +33,42 @@ FloatingWindow {
             Field { id: search; width: parent.width; hint: "Search…" }
             Item { width: 1; height: 8 }
             Repeater {
-                model: root.pages
+                model: Settings.groups
                 Item {
                     id: entry
                     required property var modelData
-                    readonly property bool on: !root.query && Settings.page === modelData[0]
+                    readonly property bool on: !root.query && Settings.group.name === modelData.name
                     width: side.width; height: 36
                     Rectangle { anchors.fill: parent; radius: Theme.radiusSmall; color: entry.on ? Theme.accent : over.containsMouse ? Theme.hover : "transparent"; Behavior on color { ColorAnimation { duration: Theme.fade } } }
-                    Label { id: symbol; x: 10; width: text ? 28 : 0; height: parent.height; text: Theme.ic["set_" + entry.modelData[1]] ?? ""; color: entry.on ? Theme.onAccent : Theme.accent }
-                    Label { x: 10 + symbol.width; height: parent.height; text: entry.modelData[0]; color: entry.on ? Theme.onAccent : Theme.fg }
-                    MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { search.text = ""; Settings.page = entry.modelData[0]; view.contentY = 0 } }
+                    Label { id: symbol; x: 10; width: text ? 28 : 0; height: parent.height; text: Theme.ic["set_" + entry.modelData.icon] ?? ""; color: entry.on ? Theme.onAccent : Theme.accent }
+                    Label { x: 10 + symbol.width; height: parent.height; text: entry.modelData.name; color: entry.on ? Theme.onAccent : Theme.fg }
+                    MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { search.text = ""; if (!entry.on) root.go(entry.modelData.pages[0]) } }
                 }
             }
         }
         Rectangle { x: 232; width: 1; height: parent.height; color: Theme.alpha(Theme.overlay, 0.6) }
 
+        // --- tabs, for the topics that have more than one page
+        Row {
+            id: tabs
+            x: 256; y: 19; height: 38; spacing: 26
+            visible: Settings.tabs && !root.query
+            Repeater {
+                model: Settings.group.pages
+                Item {
+                    id: tab
+                    required property string modelData
+                    readonly property bool on: Settings.page === modelData
+                    width: name.implicitWidth; height: 32
+                    Label { id: name; text: tab.modelData; color: tab.on ? Theme.accent : hit.containsMouse ? Theme.fg : Theme.fgDim; font { bold: tab.on; pixelSize: Theme.fontPx + 4 } }
+                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 2; color: Theme.accent; opacity: tab.on ? 1 : 0; Behavior on opacity { NumberAnimation { duration: Theme.fade } } }
+                    MouseArea { id: hit; anchors { fill: parent; margins: -6 } hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go(tab.modelData) }
+                }
+            }
+        }
         Flickable {
             id: view
-            anchors { fill: parent; leftMargin: 256; rightMargin: 24; topMargin: 16; bottomMargin: 12 }
+            anchors { fill: parent; leftMargin: 256; rightMargin: 24; topMargin: tabs.visible ? 66 : 16; bottomMargin: 12 }
             contentHeight: body.height
             boundsBehavior: Flickable.StopAtBounds
             clip: true
@@ -76,6 +93,8 @@ FloatingWindow {
                     Setting { title: "Fans"; words: "rpm speed"; available: (Laptop.r.fans?.[0] ?? null) !== null; Label { text: (Laptop.r.fans ?? []).some(f => f) ? Laptop.r.fans.join(" / ") + " rpm" : "Off"; color: Theme.fgDim } }
                     Setting { title: "Chip power"; words: "watts processor graphics"; available: (Laptop.r.chip ?? null) !== null; Label { text: (Laptop.r.chip ?? 0).toFixed(1) + " W"; color: Theme.fgDim } }
                 }
+
+                NetworkPage { query: root.query }
 
                 // ---------------------------------------------------------------- screen
                 Page {
@@ -269,6 +288,7 @@ FloatingWindow {
                     Speed { title: "Mouse speed"; words: "sensitivity acceleration"; kind: "mouse"; now: Theme.t.mouse_speed ?? 0 }
                 }
 
+                MonitorPage { query: root.query }
                 MemoryPage { query: root.query }
                 Label { visible: !!root.query && ![overviewHit()].some(x => x); text: "Nothing found"; color: Theme.muted
                         function overviewHit() { return body.children.some(c => c.isPage && c.visible) } }

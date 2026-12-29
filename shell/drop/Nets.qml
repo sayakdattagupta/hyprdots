@@ -13,7 +13,8 @@ Singleton {
     property string status: ""
     property bool bad: false
     property string retry: ""      // asked for its password again
-    readonly property bool watched: Drops.name === "wifi"
+    property int viewers: 0        // places that show the status, without any it becomes a notification
+    readonly property bool watched: viewers > 0
 
     function say(text: string, wrong: bool): void {
         status = text; bad = wrong
