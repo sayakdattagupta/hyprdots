@@ -72,3 +72,5 @@ Done and tested in a sandbox unless noted. "real" means it still has to be tried
 - [x] calendar import: .ics and .zip files, addresses that stay up to date (tested with a local server, Google and Outlook: real), dropping a file on the window (real)
 - [x] `setup` for a fresh system and `backup` for personal settings, tested with stand-ins for sudo, pacman and systemctl (a real fresh Arch: real)
 - [x] one search for programs, files, windows, scratchpad and clipboard, with a calculator
+- [x] printers: find, add, defaults, waiting documents (tested with a pretend printer, on paper: real)
+- [x] scanning: several pages, turn, move, remove, pdf and pictures (tested with a pretend scanner: real)

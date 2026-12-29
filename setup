@@ -45,6 +45,7 @@ services() {
     for unit in NetworkManager bluetooth; do
         systemctl -q is-enabled "$unit.service" 2>/dev/null && echo "  $unit is on" || root systemctl enable "$unit.service"
     done
+    systemctl -q is-enabled cups.socket 2>/dev/null && echo "  printing is on" || root systemctl enable cups.socket   # starts when something is printed
     if systemctl -q is-enabled display-manager.service 2>/dev/null; then echo "  A login screen is on"; else root systemctl enable sddm.service; fi
     for other in systemd-networkd iwd dhcpcd; do   # not switched off here, or the network is gone in the middle of this
         ! systemctl -q is-enabled "$other.service" 2>/dev/null || echo "  $other is on too and gets in the way of NetworkManager. After the restart:  sudo systemctl disable --now $other"

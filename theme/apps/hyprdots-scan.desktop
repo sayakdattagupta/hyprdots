@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Scan a document
+Comment=Paper to PDF or pictures
+Icon=scanner
+Exec=sh -c "exec qs ipc --path \\"\\$HOME/.config/hyprdots/shell\\" call settings open Scanning"
+Terminal=false
+OnlyShowIn=Hyprland;
+Categories=Settings;
+Keywords=scanner;scan;pdf;copy;

@@ -1,0 +1,317 @@
+#!/usr/bin/env python3
+# usage: scan devices                                       scanners nearby, as JSON
+#        scan options <scanner>                             what it can do, as JSON
+#        scan page <scanner> <dpi> <Color|Gray|Lineart> <A4|A5|A6|Letter|photo|all> [<source>]    one page, or all from the feeder
+#        scan pages | turn <page> | drop <page> | move <page> <up|down> | clear
+#        scan save <pdf|png|jpg> [<name>]                   the pages so far, to ~/Documents/Scans
+# Uses SANE. Pages wait in the runtime folder until they are saved, and are gone after a restart.
+import fcntl, json, os, re, shutil, signal, struct, subprocess, sys, time
+
+sys.dont_write_bytecode = True
+from paper import Problem, browse, installed, pdf, usb_ports
+
+RUN = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "hyprdots", "scan")
+CONFIG = os.path.join(RUN, "sane")
+SIZES = {"A4": (210, 297), "A5": (148, 210), "A6": (105, 148), "Letter": (215.9, 279.4), "photo": (100, 150), "all": None}
+# asked one after the other these can take long, or switch the webcam on
+NOT = {"v4l", "gphoto2", "net", "test", "airscan", "escl", "stv680", "qcam", "dc210", "dc240", "dc25"}
+
+
+def folder():
+    try:
+        out = subprocess.run(["xdg-user-dir", "DOCUMENTS"], capture_output=True, text=True).stdout.strip()
+    except FileNotFoundError:
+        out = ""
+    return os.path.join(out if out and out != os.path.expanduser("~") else os.path.expanduser("~/Documents"), "Scans")
+
+
+def environment(device):
+    """only the driver that is needed, so nothing else is woken up"""
+    os.makedirs(CONFIG, mode=0o700, exist_ok=True)
+    env = dict(os.environ, LC_ALL="C.UTF-8")
+    if device.startswith("escl:"):
+        names = ["airscan"]
+        env["SANE_CONFIG_DIR"], env["SANE_AIRSCAN_DEVICE"] = CONFIG, device
+    else:
+        try:
+            with open("/etc/sane.d/dll.conf") as f:
+                names = [line.strip() for line in f if line.strip() and not line.startswith("#") and line.strip() not in NOT]
+        except OSError:
+            names = []
+        env["SANE_CONFIG_DIR"] = CONFIG + ":/etc/sane.d"
+    with open(os.path.join(CONFIG, "dll.conf"), "w") as f:
+        f.write("\n".join(names) + "\n")
+    return env
+
+
+def devices():
+    if not installed("scanimage"):
+        raise Problem("Scanning is not installed yet")
+    out, seen = [], set()
+    near = browse("_uscan._tcp", "_uscans._tcp")
+    for kind, scheme in (("_uscan._tcp", "http"), ("_uscans._tcp", "https")):
+        for s in near[kind]:
+            if s["host"].lower() not in seen:
+                seen.add(s["host"].lower())
+                title = (s["txt"].get("ty") or s["name"]).replace(":", " ")
+                out.append({"id": f"escl:{title}:{scheme}://{s['host']}:{s['port']}/{s['txt'].get('rs', 'eSCL').strip('/')}", "title": title, "where": "network"})
+    for port, title in usb_ports():
+        out.append({"id": f"escl:{title.replace(':', ' ')}:http://127.0.0.1:{port}/eSCL", "title": title, "where": "USB"})
+    if any(os.path.exists(f"/sys/bus/usb/devices/{d}/idVendor") for d in os.listdir("/sys/bus/usb/devices")):
+        try:
+            text = subprocess.run(["scanimage", "-f", "%d|%v %m%n"], env=environment(""), capture_output=True, text=True, timeout=20).stdout
+        except subprocess.TimeoutExpired:
+            text = ""
+        for line in text.splitlines():
+            name, bar, title = line.partition("|")
+            if bar and not any(title.lower() in o["title"].lower() for o in out):
+                out.append({"id": name, "title": title, "where": "USB"})
+    return out
+
+
+def arguments(device):
+    """with an address there is only one device, SANE gives it its own name"""
+    return [] if device.startswith("escl:") else ["-d", device]
+
+
+def options(device):
+    try:
+        done = subprocess.run(["scanimage", *arguments(device), "-A"], env=environment(device), capture_output=True, text=True, timeout=30)
+    except subprocess.TimeoutExpired:
+        raise Problem("The scanner does not answer")
+    if "--resolution" not in done.stdout and "--mode" not in done.stdout:
+        raise Problem(why(done.stderr))
+    found = {}
+    for m in re.finditer(r"^\s+(?:-(\w)|--([\w-]+))(?:\[=\([^)]*\)\])? ([^\n]*?)(?: \[([^\]\n]*)\])?(?: \[[^\]\n]*\])?$", done.stdout, re.M):
+        found[m[1] or m[2]] = (m[3], m[4])
+
+    def choices(key):
+        text = found.get(key, ("", ""))[0]
+        return [v for v in re.sub(r"(dpi|mm)$", "", text).split("|") if v]
+    dpi = [d for d in choices("resolution") if d.isdigit()]
+    if not dpi and ".." in found.get("resolution", ("",))[0]:
+        low, high = (float(x) for x in re.findall(r"[\d.]+", found["resolution"][0].replace("..", " "))[:2])
+        dpi = [str(d) for d in (75, 100, 150, 200, 300, 600, 1200) if low <= d <= high]
+    size = [float((re.findall(r"\.\.([\d.]+)", found.get(k, ("",))[0]) or [0])[0]) for k in "xy"]
+    return {"dpi": [int(d) for d in dpi if int(d) <= 1200], "modes": choices("mode"), "sources": choices("source"), "width": size[0], "height": size[1],
+            "sizes": [k for k, v in SIZES.items() if v is None or not size[0] or (v[0] <= size[0] + 6 and v[1] <= size[1] + 6)]}
+
+
+def why(text):
+    text = text.lower()
+    for key, said in (("no documents", "There is no paper in the feeder"), ("jammed", "Paper jam"), ("cover open", "The cover is open"), ("busy", "The scanner is busy"), ("access", "This scanner may not be used by you"),
+                      ("no sane devices", "The scanner was not found"), ("i/o", "The scanner does not answer. Is it switched on?"), ("invalid argument", "The scanner does not know this setting")):
+        if key in text:
+            return said
+    return "The scan did not work. Is the scanner switched on?"
+
+
+# ---------------------------------------------------------------- the pages so far
+def pages():
+    try:
+        with open(os.path.join(RUN, "pages.json")) as f:
+            return [p for p in json.load(f) if os.path.exists(p["file"])]
+    except (OSError, ValueError):
+        return []
+
+
+def keep(list_):
+    new = os.path.join(RUN, "pages.json.new")
+    with open(new, "w") as f:
+        json.dump(list_, f)
+    os.replace(new, os.path.join(RUN, "pages.json"))
+
+
+def picture_size(path):
+    with open(path, "rb") as f:
+        head = f.read(26)
+    if head[:8] != b"\x89PNG\r\n\x1a\n":
+        raise Problem("The scan did not work, the picture is not complete")
+    return struct.unpack(">II", head[16:24]) + (head[25],)
+
+
+def real_dpi(path, asked):
+    """scanners take the nearest one they have, the picture says which"""
+    with open(path, "rb") as f:
+        head = f.read(4096)
+    at = head.find(b"pHYs")
+    dots = struct.unpack(">I", head[at + 4:at + 8])[0] if at > 0 else 0
+    return round(dots * 0.0254) or asked
+
+
+def small(page):
+    """a preview, with a new name each time so the shell does not show the old one"""
+    if page.get("small") and os.path.exists(page["small"]):
+        os.unlink(page["small"])
+    page["small"] = f"{page['file'][:-4]}-{time.time_ns()}.jpg"
+    ffmpeg(page["file"], page["small"], "-vf", "scale=500:700:force_original_aspect_ratio=decrease", "-q:v", "4")
+
+
+def ffmpeg(source, target, *how):
+    if subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", source, *how, target], capture_output=True, stdin=subprocess.DEVNULL).returncode:
+        raise Problem("The picture could not be written")
+
+
+def page(device, dpi, mode, size, source=""):
+    if size not in SIZES or not dpi.isdigit():
+        raise Problem("The scanner does not know this setting")
+    feeder = bool(re.search(r"adf|feeder|duplex", source, re.I))
+    words = ["scanimage", *arguments(device), "--resolution", dpi, "--mode", mode, "--format=png"] + (["--source", source] if source else [])
+    if SIZES[size]:
+        words += ["-l", "0", "-t", "0", "-x", str(SIZES[size][0]), "-y", str(SIZES[size][1])]
+    name = os.path.join(RUN, str(time.time_ns()))
+    words += [f"--batch={name}-%d.png"] if feeder else ["-p", "-o", f"{name}-1.png"]
+    before = pages()
+    child = subprocess.Popen(words, env=environment(device), stderr=subprocess.PIPE, stdout=subprocess.DEVNULL)
+
+    def stop(*_):
+        child.send_signal(signal.SIGINT)   # lets the scanner move its lamp back
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    said, text, shown = b"", "", -1
+    while chunk := child.stderr.read1(4096):
+        said = (said + chunk)[-6000:]
+        text = said.decode(errors="replace")
+        m = re.findall(r"Progress: ([\d.]+)%", text)
+        if m and int(float(m[-1])) != shown:
+            shown = int(float(m[-1]))
+            print(f"progress {shown}", flush=True)
+        done = len(re.findall(r"Scanned page", text))
+        if feeder and done != shown:
+            shown = done
+            print(f"sheets {done}", flush=True)
+    code = child.wait()
+    files = sorted((f for f in os.listdir(RUN) if f.startswith(os.path.basename(name)) and f.endswith(".png")), key=lambda f: int(f[:-4].rsplit("-", 1)[1]))
+    good = []
+    for f in files:
+        path = os.path.join(RUN, f)
+        try:
+            picture_size(path)
+            if code and not feeder:
+                raise Problem("")
+            one = {"file": path, "dpi": real_dpi(path, int(dpi))}
+            small(one)
+            good.append(one)
+        except (Problem, struct.error):
+            os.unlink(path)
+    if not good:
+        raise Problem("Stopped" if code in (-2, 130) or "interrupt" in text.lower() or "caught" in text.lower() else why(text))
+    keep(before + good)
+    print(f"{len(good)} page{'s' if len(good) > 1 else ''}")
+
+
+def pick(number):
+    list_ = pages()
+    if not number.isdigit() or not 1 <= int(number) <= len(list_):
+        raise Problem("There is no such page")
+    return list_, int(number) - 1
+
+
+def remove(one):
+    for key in ("file", "small"):
+        if one.get(key) and os.path.exists(one[key]):
+            os.unlink(one[key])
+
+
+def save(kind, name):
+    list_ = pages()
+    if not list_:
+        raise Problem("There is nothing to save yet")
+    name = re.sub(r"[/\x00-\x1f]", "-", name).strip().lstrip(".") or time.strftime("Scan %Y-%m-%d %H.%M")
+    name = re.sub(r"\.(pdf|png|jpe?g)$", "", name, flags=re.I)[:150]
+    home = folder()
+    os.makedirs(home, exist_ok=True)
+
+    def free(ending, count=1):
+        extra = 1
+        while True:
+            base = name if extra == 1 else f"{name} ({extra})"
+            names = [os.path.join(home, f"{base}{f' {i}' if count > 1 else ''}.{ending}") for i in range(1, count + 1)]
+            if not any(os.path.exists(n) for n in names):
+                return names
+            extra += 1
+    if kind == "pdf":
+        sheets = []
+        for i, one in enumerate(list_):
+            width, height, colour = picture_size(one["file"])
+            jpg = os.path.join(RUN, f"sheet-{i}.jpg")
+            grey = colour in (0, 4)
+            ffmpeg(one["file"], jpg, "-pix_fmt", "gray" if grey else "yuvj444p", "-q:v", "3")
+            with open(jpg, "rb") as f:
+                data = f.read()
+            os.unlink(jpg)
+            w, h = width * 72 / one["dpi"], height * 72 / one["dpi"]
+            head = f"/Type /XObject /Subtype /Image /Width {width} /Height {height} /ColorSpace /{'DeviceGray' if grey else 'DeviceRGB'} /BitsPerComponent 8 /Filter /DCTDecode"
+            sheets.append((w, h, f"q {w:.2f} 0 0 {h:.2f} 0 0 cm /P Do Q", {"P": (head, data)}))
+        files = free("pdf")
+        pdf(sheets, files[0] + ".part")
+        os.replace(files[0] + ".part", files[0])
+    elif kind in ("png", "jpg"):
+        files = free(kind, len(list_))
+        for one, target in zip(list_, files):
+            if kind == "png":
+                shutil.copyfile(one["file"], target)
+            else:
+                ffmpeg(one["file"], target, "-q:v", "2")
+    else:
+        raise Problem("pdf, png or jpg")
+    clear()
+    print(files[0])
+
+
+def clear():
+    for one in pages():
+        remove(one)
+    keep([])
+
+
+def main(args):
+    os.makedirs(RUN, mode=0o700, exist_ok=True)
+    what, rest = args[0] if args else "", args[1:]
+    if what == "devices":
+        print(json.dumps(devices(), ensure_ascii=False))
+    elif what == "options" and len(rest) == 1:
+        print(json.dumps(options(rest[0]), ensure_ascii=False))
+    elif what == "pages":
+        print(json.dumps(pages()))
+    elif what in ("page", "turn", "drop", "move", "clear", "save"):
+        with open(os.path.join(RUN, "lock"), "w") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | (fcntl.LOCK_NB if what == "page" else 0))
+            except OSError:
+                raise Problem("It is still scanning")
+            if what == "page" and len(rest) in (4, 5):
+                page(*rest)
+            elif what == "turn" and len(rest) == 1:
+                list_, i = pick(rest[0])
+                new = list_[i]["file"][:-4] + "t.png"
+                ffmpeg(list_[i]["file"], new, "-vf", "transpose=1")
+                os.unlink(list_[i]["file"])
+                list_[i]["file"] = new
+                small(list_[i])
+                keep(list_)
+            elif what == "drop" and len(rest) == 1:
+                list_, i = pick(rest[0])
+                remove(list_.pop(i))
+                keep(list_)
+            elif what == "move" and len(rest) == 2:
+                list_, i = pick(rest[0])
+                to = max(0, min(len(list_) - 1, i + (1 if rest[1] == "down" else -1)))
+                list_.insert(to, list_.pop(i))
+                keep(list_)
+            elif what == "clear":
+                clear()
+            elif what == "save" and len(rest) in (1, 2):
+                save(rest[0], rest[1] if len(rest) == 2 else "")
+            else:
+                raise Problem("See scan without anything for how to use it")
+    else:
+        with open(__file__) as f:
+            sys.exit("".join(line[2:] for line in f.readlines()[1:7]))
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except Problem as e:
+        sys.exit(str(e))

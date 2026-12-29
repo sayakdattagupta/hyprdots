@@ -96,6 +96,8 @@ FloatingWindow {
 
                 NetworkPage { query: root.query }
                 SharingPage { query: root.query }
+                PrintingPage { query: root.query }
+                ScanningPage { query: root.query }
 
                 // ---------------------------------------------------------------- screen
                 Page {

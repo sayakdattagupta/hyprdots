@@ -101,6 +101,14 @@ the tab `sharing`:
 - **cable**: gives internet to another computer or takes it from there
 - in a terminal: `~/.config/hyprdots/bin/sharing`
 
+### printing and scanning
+in the settings under `printing`, or "printers" and "scan a document" in the launcher:
+- printers from about the last ten years need no driver, on the network and on usb (airprint, ipp everywhere). they are found by themselves, one click adds them. paper, colour and quality can be set as defaults, waiting documents can be cancelled
+- **scanning**: choose paper, colour and sharpness and scan page after page. pages can be turned, moved and removed, then saved together as one pdf or as pictures in `~/Documents/Scans`
+- the firewall hides printers on networks marked as public
+- an older usb printer needs a driver: hplip for hp, gutenprint for many others, brother, canon and epson often have one in the aur
+- in a terminal: `~/.config/hyprdots/bin/printing` and `~/.config/hyprdots/bin/scan`
+
 ### laptop settings
 - `alt+shift+p` or the armoury crate key. the first page shows battery, processor, memory, storage, fans and power use
 - **screen**: brightness, refresh rate, scale, night light with its warmth and hours. an external screen can go left, right, above or below or show the same picture, and is remembered by its name. a new scale or refresh rate goes back after 15 seconds if you don't confirm it

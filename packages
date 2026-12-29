@@ -14,3 +14,5 @@ ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji
 thunar thunar-volman thunar-archive-plugin xarchiver tumbler ffmpegthumbnailer gvfs swayimg mpv mpv-mpris zathura zathura-pdf-mupdf
 # documents, sheets, slides. The fonts are as wide as Arial, Times New Roman, Calibri and Cambria
 libreoffice-fresh ttf-liberation ttf-carlito ttf-caladea hunspell-en_us hunspell-en_gb
+# printers and scanners without drivers: airprint, ipp everywhere, escl
+cups sane sane-airscan ipp-usb
