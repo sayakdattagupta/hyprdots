@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Tells the shell who uses the camera, and when the keyboard light was changed with its own key.
+"""Tells the shell who uses the camera, sets it to the mains frequency here, and when the keyboard light was changed with its own key.
 Prints one JSON object per change. Sleeps until the kernel reports something, nothing is polled."""
-import ctypes, glob, json, os, re, select, struct, sys
+import ctypes, fcntl, glob, json, os, re, select, struct, sys
 
 VIDEO = os.environ.get("HYPRDOTS_VIDEO", "/dev/video*")
 LIGHT = os.environ.get("HYPRDOTS_KBD", "/sys/class/leds/*kbd_backlight")
@@ -37,7 +37,37 @@ def users():
     return sorted(found)
 
 
+# Lamps flicker with the mains. A camera set to the wrong frequency shows that as bands, and most come set to 60 Hz
+SIXTY = set("US CA MX GT BZ HN SV NI CR PA CU DO HT PR VI BS BM KY AG KN VG AI AW TT CO VE EC PE BR SR GY KR TW PH SA GU AS MP PW FM MH LR".split())
+
+
+def mains():
+    """1 for 50 Hz, 2 for 60 Hz, None when the time zone does not tell (Japan has both)."""
+    zone = os.path.realpath("/etc/localtime").partition("zoneinfo/")[2]
+    try:
+        with open("/usr/share/zoneinfo/zone.tab", encoding="utf-8") as f:
+            country = next((l.split("\t")[0] for l in f if l[0] != "#" and l.split("\t")[2].strip() == zone), None)
+    except OSError:
+        country = None
+    return None if country in (None, "JP") else 2 if country in SIXTY else 1
+
+
+def set_mains(path):
+    if frequency is None:
+        return
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
+        try:
+            fcntl.ioctl(fd, 0xC008561C, struct.pack("Ii", 0x00980918, frequency))   # VIDIOC_S_CTRL, power line frequency
+        finally:
+            os.close(fd)
+    except OSError:
+        pass   # not a real camera, it does not have the setting, or no permission yet
+
+
+frequency = mains()
 for camera in glob.glob(VIDEO):
+    set_mains(camera)
     watch(camera, OPEN | CLOSE | CLOSE_WRITE)
 watch(folder, CREATE | DELETE)
 light = next(iter(glob.glob(LIGHT)), None)
@@ -56,11 +86,13 @@ if changed is not None:
 shown = users()
 if shown:
     say(camera=shown)
-settle = None
+settle, new = None, set()
 while True:
     events = poll.poll(settle)
     if not events:   # quiet for a moment: programs that only look at the camera are gone again
         settle = None
+        while new:   # the permissions are there by now
+            set_mains(new.pop())
         now = users()
         if now != shown:
             shown = now
@@ -76,6 +108,7 @@ while True:
                 at += 16 + size
                 if mask & CREATE and re.fullmatch(os.path.basename(VIDEO).replace("*", r"\d+"), name):
                     watch(os.path.join(folder, name), OPEN | CLOSE | CLOSE_WRITE)
+                    new.add(os.path.join(folder, name))
             settle = 700
         elif fd == changed:
             os.lseek(changed, 0, os.SEEK_SET)

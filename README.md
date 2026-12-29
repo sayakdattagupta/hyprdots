@@ -50,7 +50,7 @@ optional: pavucontrol (mixer), nm-connection-editor, neovim, fastfetch, firefox
 ### screenshots and recording
 - `print` or `alt+shift+s`: drag an area or click a window. the picture is copied and saved in `~/Pictures/Screenshots`, the notification offers to view it, draw on it or delete it
 - `alt+shift+v` starts and stops recording the screen with sound, saved in `~/Videos/Recordings`
-- `alt+shift+a` has the rest: draw on a screenshot, record an area, a window or your voice, pick a colour
+- `alt+shift+a` opens the capture panel: picture or video, of the screen, a window, an area or the webcam, with the laptop sound, the microphone, both or neither. the webcam can also go in the corner of any other recording. it remembers the last choice. arrows and `enter` are enough, or the letters `p` `v` (picture, video), `s` `w` `a` `b` (screen, window, area, webcam), `l` `m` (laptop sound, microphone), `f` (webcam in the corner), `d` (draw) and `c` (pick a colour)
 - a recorded window is recorded wherever it is, also when it is covered or on another workspace. closing it ends the recording
 - `alt+c` is the clipboard history, with pictures. it skips what password managers mark as secret
 
@@ -100,6 +100,7 @@ mod is alt. `mod+/` or `mod+f1` shows all of them, the most important ones:<br>
 `wrappers/` make alacritty, neovim, fastfetch, mpv, swayimg and zathura use this theme, only in this session
 
 ### if something is wrong
+- bands in the webcam picture come from lamps when the camera expects another mains frequency. it is set to 50 or 60 hz by your time zone, `v4l2-ctl -d /dev/video0 --get-ctrl power_line_frequency` shows it (1 is 50 hz)
 - logs: `journalctl --user -u 'hyprdots-*'`
 - the bar and menus start again by themselves if they crash. without them `mod+shift+d` opens a plain launcher and `mod+ctrl+shift+e` logs out
 - `mod+shift+c` reloads the settings, `mod+shift+r` also restarts the bar and menus

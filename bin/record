@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# usage: record <screen | area | window> [sound | voice] | record stop | record toggle [sound | voice]
+# usage: record <screen | area | window | camera> [sound] [voice] [nopointer] [face] | record stop | record toggle [the same]
 #   a window is recorded wherever it is, also covered or on another workspace
-#   sound records what is playing, voice also the microphone. The bar shows a running recording, a click there stops it
+#   sound is what the laptop plays, voice is the microphone, both can be used together. face puts the webcam in a corner. The bar shows a running recording, a click there stops it
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
 source "$ROOT/bin/pictures.sh"
 UNIT=hyprdots-record.service
@@ -12,9 +12,27 @@ running() { systemctl --user is-active -q $UNIT; }
 # programs stop drawing when nobody sees them, a window that is recorded has to go on
 keep_drawing() { hyprctl -q dispatch "hl.dsp.window.set_prop({ window = \"address:$1\", prop = \"render_unfocused\", value = \"$2\" })"; }
 
+# the first camera that gives a normal picture, not the infrared one: its device and its name
+RECORDER=${HYPRDOTS_RECORDER:-gpu-screen-recorder}
+camera() {
+    local dev; dev=$("$RECORDER" --list-v4l2-devices 2>/dev/null | head -1 | cut -d'|' -f1)
+    [[ $dev ]] && printf '%s\t%s\n' "$dev" "$(sed 's/:.*//' "/sys/class/video4linux/${dev##*/}/name" 2>/dev/null)"
+}
+user_of() { # user_of <device>: the program that has it open, a camera only works for one at a time
+    local fd
+    for fd in /proc/[0-9]*/fd/*; do [[ $(readlink "$fd" 2>/dev/null) == "$1" ]] && { fd=${fd#/proc/}; cat "/proc/${fd%%/*}/comm"; return; }; done 2>/dev/null
+}
+sorry() { say "Nothing was recorded" record "$1"; fail "$1"; }
+
 start() {
     running && fail "A recording is running already"
-    local what=$1 file folder source=() sound=() area window=""
+    local what=$1 file folder source=() sound=() area window="" pointer=yes face="" fps=60 cam="" busy word tracks=()
+    for word in "${@:2}"; do case $word in sound) tracks+=(default_output) ;; voice) tracks+=(default_input) ;; nopointer) pointer=no ;; face) face=1 ;; *) fail "What is $word?" ;; esac; done
+    (( ${#tracks[@]} == 0 )) || sound=(-a "$(IFS="|"; echo "${tracks[*]}")")   # mixed into one track, or players only play the first
+    if [[ $what == camera || $face ]]; then
+        cam=$(camera | cut -f1); [[ $cam ]] || sorry "There is no webcam"
+        busy=$(user_of "$cam"); [[ -z $busy ]] || sorry "The webcam is in use by $busy"
+    fi
     folder=$(folder_of VIDEOS Videos)/Recordings; mkdir -p "$folder"
     file="$folder/$(date +%Y-%m-%d_%H-%M-%S).mp4"
     if [[ $what == area ]]; then
@@ -25,12 +43,13 @@ start() {
         printf %s "$window" > "$RUN/share-window"   # answers the question of the portal, see share-picker
         keep_drawing "$window" 1; printf %s "$window" > "$RUN/recorded-window"
         source=(-w portal -restore-portal-session no)
+    elif [[ $what == camera ]]; then source=(-w "$cam"); fps=30 face=""
     else source=(-w "$(hyprctl activeworkspace -j | jq -r .monitor)"); fi
-    case ${2:-} in sound) sound=(-a default_output) ;; voice) sound=(-a "default_output|default_input") ;; esac
+    [[ -z $face ]] || source[1]+="|$cam;halign=end;valign=end;width=25%;height=25%"
     systemctl --user reset-failed $UNIT 2>/dev/null
     # as a service: it goes on when the shell restarts, and SIGINT lets it finish the file properly
     systemd-run --user --quiet --collect --unit=$UNIT -p KillSignal=SIGINT -p TimeoutStopSec=15 -p "ExecStopPost=$ROOT/bin/record done $file" \
-        "${HYPRDOTS_RECORDER:-gpu-screen-recorder}" "${source[@]}" -f 60 "${sound[@]}" -cursor yes -o "$file" || fail "The recorder did not start"
+        "$RECORDER" "${source[@]}" -f $fps "${sound[@]}" -cursor "$pointer" -o "$file" || fail "The recorder did not start"
     if [[ $window ]]; then   # the portal takes the note when it answers. It does not while another question of it is open
         for (( i = 0; i < 40; i++ )); do [[ -e $RUN/share-window ]] || break; sleep 0.1; done
         if [[ -e $RUN/share-window ]]; then
@@ -53,9 +72,10 @@ finished() { # finished <file>: tells about it, and offers what to do
     esac
 }
 case ${1:-} in
-    screen|area|window) start "$@" ;;
+    screen|area|window|camera) start "$@" ;;
+    which-camera) camera ;;   # for the capture panel
     stop)   running && systemctl --user stop $UNIT ;;
-    toggle) if running; then systemctl --user stop $UNIT; else start screen "${2:-}"; fi ;;
+    toggle) if running; then systemctl --user stop $UNIT; else start screen "${@:2}"; fi ;;
     done)   : > "$STATE_FILE"   # called by the service when it ends, whatever the reason
             [[ -s $RUN/recorded-window ]] && { keep_drawing "$(<"$RUN/recorded-window")" unset; rm -f "$RUN/recorded-window" "$RUN/share-window"; }
             systemd-run --user --quiet --collect "$ROOT/bin/record" finished "$2" ;;

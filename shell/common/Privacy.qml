@@ -12,7 +12,7 @@ Singleton {
     readonly property var links: Pipewire.linkGroups.values.filter(l => l.source && l.target)
     PwObjectTracker { objects: [...root.links, ...root.links.map(l => l.source), ...root.links.map(l => l.target)] }
 
-    function program(node: var): string { return node.properties["application.name"] || node.properties["application.process.binary"] || node.description || node.name }
+    function program(node: var): string { if (/gpu-screen-rec/.test((node.properties["application.name"] ?? "") + node.name)) return "Your recording"; return node.properties["application.name"] || node.properties["application.process.binary"] || node.description || node.name }
     // also the virtual ones that noise filters make
     function isMic(node: var): bool { return node.type === PwNodeType.AudioSource || /^Audio\/Source/.test(node.properties["media.class"] ?? "") }
     function live(l: var): bool { return l.state === PwLinkState.Active }
@@ -27,10 +27,10 @@ Singleton {
     property var holders: []
     readonly property var viaPipewire: links.filter(l => live(l) && /^(v4l2|libcamera)_input/.test(l.source.name ?? "")).map(l => program(l.target))
     readonly property var cameras: [...new Set([...holders.filter(n => !/^(pipewire|wireplumber)$/.test(n)).map(nice), ...viaPipewire])]
-    function nice(name: string): string { return DesktopEntries.heuristicLookup(name)?.name ?? name }
+    function nice(name: string): string { return /^gpu-screen-rec/.test(name) ? "Your recording" : DesktopEntries.heuristicLookup(name)?.name ?? name }
 
     // --- screen: shared through the portal, or copied by a program all the time
-    readonly property var viaPortal: links.filter(l => live(l) && /xdph|xdg-desktop-portal/.test((l.source.name ?? "") + (l.source.description ?? ""))).map(l => program(l.target)).filter(n => !/gpu-screen-recorder|gsr/i.test(n))   // our own recording has its own sign
+    readonly property var viaPortal: links.filter(l => live(l) && /xdph|xdg-desktop-portal/.test((l.source.name ?? "") + (l.source.description ?? ""))).map(l => program(l.target)).filter(n => !/Your recording|gsr/i.test(n))   // our own recording has its own sign
     property int casts: 0
     property bool copied: false
     Connections {

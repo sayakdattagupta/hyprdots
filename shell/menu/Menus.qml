@@ -81,22 +81,7 @@ Singleton {
     }
 
     // --- capture
-    function capture(): void {
-        const recording = Privacy.recording !== null
-        window.present({ name: "capture", prompt: Theme.ic.crop ?? "Capture", width: 500, rows: () => [
-            ...(recording ? [{ text: "Stop the recording", glyph: Theme.ic.stop, side: Privacy.clock(), run: () => Run.script("record", "stop") }] : []),
-            { text: "Screenshot", glyph: Theme.ic.crop, side: "area or window", run: () => Run.script("shot", "pick") },
-            { text: "Screenshot, then draw", glyph: Theme.ic.pencil, side: "area or window", run: () => Run.script("shot", "edit") },
-            { text: "Whole screen", glyph: Theme.ic.monitor, run: () => Run.script("shot", "screen") },
-            ...(recording ? [] : [
-                { text: "Record the screen", glyph: Theme.ic.record, side: "with sound", run: () => Run.script("record", "screen", "sound") },
-                { text: "Record a window", glyph: Theme.ic.record, side: "also out of sight", run: () => Run.script("record", "window", "sound") },
-                { text: "Record an area", glyph: Theme.ic.record, side: "with sound", run: () => Run.script("record", "area", "sound") },
-                { text: "Record screen and voice", glyph: Theme.ic.mic, side: "with microphone", run: () => Run.script("record", "screen", "voice") },
-                { text: "Record without sound", glyph: Theme.ic.mute, run: () => Run.script("record", "screen") }]),
-            { text: "Pick a colour", glyph: Theme.ic.pipette, run: () => Run.script("pick-color") }
-        ] })
-    }
+    CapturePanel { id: capturing }
     // --- clipboard
     property var clips: []
     function clipboard(): void {
@@ -116,7 +101,7 @@ Singleton {
     Key { name: "launcher"; description: "Launcher"; onPressed: root.toggle("launcher", root.launcher) }
     Key { name: "windows"; description: "Window switcher"; onPressed: window.open && window.name === "windows" ? window.step(1) : root.windows() }
     Key { name: "power"; description: "Power menu"; onPressed: root.toggle("power", root.power) }
-    Key { name: "capture"; description: "Capture"; onPressed: root.toggle("capture", root.capture) }
+    Key { name: "capture"; description: "Capture"; onPressed: { if (capturing.open) return capturing.hide(); window.hide(); capturing.present() } }
     Key { name: "clipboard"; description: "Clipboard history"; onPressed: root.toggle("clipboard", root.clipboard) }
     Key { name: "keys"; description: "List of keys"; onPressed: Settings.toggle("Keybinds") }
     Key { name: "theme"; description: "Theme"; onPressed: Settings.toggle("Theme") }

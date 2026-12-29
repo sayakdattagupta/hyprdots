@@ -30,7 +30,9 @@ thaw()   { [[ -z ${frozen:-} ]] || kill "$frozen" 2>/dev/null; frozen=""; }
 choose_area() { # drag an area, or click one of the windows that can be seen
     choose '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"' "$@"
 }
-choose_window() { choose '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1]) \(.address)"' -r -f %l; }   # click a window, says its address
+choose_window() { # click a window, says its address
+    choose '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1]) \(.address)"' -r -f "${1:-%l}"
+}
 choose() { # choose <what jq prints for a window> <slurp options>
     local accent print=$1; shift
     accent=$(sed -n 's/.*"accent": "#\([0-9a-fA-F]*\)".*/\1/p' "$GEN/shell.json" | head -1)

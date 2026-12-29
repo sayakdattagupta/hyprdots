@@ -55,3 +55,6 @@ Done and tested in a sandbox unless noted. "real" means it still has to be tried
 - [x] recording one window, also out of sight, tried on the laptop. Stops when the window closes
 - [x] sound on several devices at once with a volume for each, tried on the laptop
 - [x] video call in the browser with camera, microphone and screen sharing, tried on the laptop
+- [x] capture panel: picture or video, what, and which sound, in any combination
+- [ ] webcam without bands, set to the mains frequency of the time zone (real)
+- [x] recording the webcam, alone or in the corner of another recording. Tested with a pretend camera (own camera: real)
