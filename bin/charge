@@ -14,7 +14,7 @@ case ${1:-} in
     is-once) (( ${#files[@]} )) && [[ $(<"${files[0]}") == 100 && $(saved) != 100 ]] ;;
     once|off|[2-9][0-9]|100)
         (( ${#files[@]} )) || fail "This battery has no charge limit"
-        [[ -w $SAVED && -w ${files[0]} ]] || fail "Run ~/.config/theme/bin/charge-limit-install once to set this up"
+        [[ -w $SAVED && -w ${files[0]} ]] || fail "Run \"./setup laptop\" in the hyprdots folder once to switch this on"
         [[ $1 == once ]] && { write 100 || fail "Could not change the limit"; exit; }
         want=${1/off/100}
         if [[ -x $I3 ]]; then   # without DISPLAY, or it would start polybar here

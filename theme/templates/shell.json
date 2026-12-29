@@ -3,6 +3,7 @@
     "fg": "{{fg}}", "fg_dim": "{{fg_dim}}", "muted": "{{muted}}",
     "accent": "{{accent}}", "accent2": "{{accent2}}", "on_accent": "{{on_accent}}",
     "urgent": "{{urgent}}", "warn": "{{warn}}", "ok": "{{ok}}", "dark": {{is_dark}},
+    "colours": ["{{color1}}", "{{color2}}", "{{color3}}", "{{color4}}", "{{color5}}", "{{color6}}"],
     "palette": "{{PALETTE}}", "wallpaper": "{{WALLPAPER}}", "wallpaper_mode": "{{wallpaper_mode}}", "terminal": "{{terminal}}",
     "font": "{{font}}", "font_px": {{font_px}}, "icons": "{{ICONS}}", "effects": {{effects}},
     "border": {{border}}, "border_color": "{{border_color}}", "popup_border": "{{popup_border}}", "radius": {{radius}},

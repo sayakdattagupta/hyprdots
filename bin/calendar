@@ -1,0 +1,1231 @@
+#!/usr/bin/env python3
+# usage: calendar <events <from> <to> | reminders | look <file> | import <file> [auto|new|<calendar>] | subscribe | refresh [all]>
+#        calendar <save | delete> (a description in JSON on stdin) | quick <day> (text on stdin)
+#        calendar open [<file or address>]      shows the window, with this ready to import
+#        calendar <show|hide|remove> <calendar> | new <name> | name <calendar> <name> | colour <calendar> <1-6> | week <monday|sunday>
+# Every calendar is a plain .ics file in ~/.local/share/hyprdots/calendars. Addresses of subscribed ones are only read from stdin.
+import bisect, calendar as months, fcntl, json, os, re, subprocess, sys, tempfile, time, urllib.parse, uuid, zipfile
+from datetime import date, datetime, timedelta, timezone, tzinfo
+from zoneinfo import ZoneInfo
+
+HOME = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "hyprdots", "calendars")
+BOOK = os.path.join(HOME, "calendars.json")
+BIG = 40 * 1024 * 1024
+DAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
+UTC = timezone.utc
+
+
+class Problem(Exception):
+    """something to tell the user"""
+
+
+# ---------------------------------------------------------------- the file format, RFC 5545
+class Part:
+    """BEGIN:X to END:X. Lines are kept as they are, so nothing gets lost that is not understood here"""
+    __slots__ = ("name", "lines", "parts")
+
+    def __init__(self, name):
+        self.name, self.lines, self.parts = name, [], []   # lines: [name, ";parameters", value]
+
+    def get(self, name):
+        for line in self.lines:
+            if line[0] == name:
+                return line
+        return None
+
+    def all(self, name):
+        return [line for line in self.lines if line[0] == name]
+
+    def value(self, name, other=""):
+        line = self.get(name)
+        return line[2] if line else other
+
+    def text(self, name):
+        return re.sub(r"\\(.)", lambda m: "\n" if m[1] in "nN" else m[1], self.value(name), flags=re.S)
+
+    def drop(self, *names):
+        self.lines = [line for line in self.lines if line[0] not in names]
+
+    def put(self, name, value, params=""):
+        new = [name, params, value]
+        for i, line in enumerate(self.lines):
+            if line[0] == name:
+                self.lines[i:] = [new] + [other for other in self.lines[i + 1:] if other[0] != name]
+                return
+        self.lines.append(new)
+
+    def put_text(self, name, text):
+        text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", text.replace("\r\n", "\n")).strip()
+        if text:
+            self.put(name, text.replace("\\", "\\\\").replace("\n", "\\n").replace(",", "\\,").replace(";", "\\;"))
+        else:
+            self.drop(name)
+
+    def copy(self):
+        new = Part(self.name)
+        new.lines, new.parts = [line[:] for line in self.lines], [part.copy() for part in self.parts]
+        return new
+
+    def write(self, out):
+        out.append("BEGIN:" + self.name)
+        for name, params, value in self.lines:
+            line = f"{name}{params}:{value}"
+            while len(line.encode()) > 75:   # longer lines are folded, never inside a character
+                cut = 74
+                while len(line[:cut].encode()) > 74:
+                    cut -= 1
+                out.append(line[:cut])
+                line = " " + line[cut:]
+            out.append(line)
+        for part in self.parts:
+            part.write(out)
+        out.append("END:" + self.name)
+
+
+def split_line(line):
+    if '"' in line:   # a colon inside quotes does not count
+        quoted = False
+        for at, c in enumerate(line):
+            if c == '"':
+                quoted = not quoted
+            elif c == ":" and not quoted:
+                break
+        else:
+            return None
+        head, value = line[:at], line[at + 1:]
+    else:
+        head, colon, value = line.partition(":")
+        if not colon:
+            return None
+    name, semicolon, params = head.partition(";")
+    return [name.upper(), semicolon + params, value]
+
+
+def params_of(line):
+    found = {}
+    for m in re.finditer(r';([^=;]+)=((?:"[^"]*"|[^;"])*)', line[1]):
+        found[m[1].upper()] = m[2].replace('"', "")
+    return found
+
+
+def parse(text):
+    """all the VCALENDARs in a text"""
+    found, stack = [], []
+    for raw in re.sub(r"\r?\n[ \t]", "", text).splitlines():
+        line = split_line(raw)
+        if not line:
+            continue
+        if line[0] == "BEGIN":
+            stack.append(Part(line[2].strip().upper()))
+        elif line[0] == "END":
+            if stack and stack[-1].name == line[2].strip().upper():
+                part = stack.pop()
+                if stack:
+                    stack[-1].parts.append(part)
+                elif part.name == "VCALENDAR":
+                    found.append(part)
+        elif stack:
+            stack[-1].lines.append(line)
+    return found
+
+
+# ---------------------------------------------------------------- time zones
+def number(text, other=0):
+    try:
+        return int(text)
+    except ValueError:
+        return other
+
+
+def bare(value):
+    """20261229T150000Z or 20261229, without its zone"""
+    m = re.match(r"\s*(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)?)?", value)
+    if not m:
+        raise ValueError(value)
+    y, mo, d, h, mi, s = (int(x) if x else 0 for x in m.groups())
+    return datetime(y, mo, d, h, mi, min(s, 59))
+
+
+def offset(text):
+    m = re.match(r"([+-]?)(\d\d)(\d\d)(\d\d)?", text.strip())
+    if not m:
+        return timedelta(0)
+    size = timedelta(hours=int(m[2]), minutes=int(m[3]), seconds=int(m[4] or 0))
+    return -size if m[1] == "-" else size
+
+
+class OwnZone(tzinfo):
+    """a time zone the file describes itself, for names the system does not know (Outlook)"""
+    def __init__(self, part):
+        changes = []
+        for p in part.parts:
+            try:
+                start = bare(p.value("DTSTART"))
+                after, before = offset(p.value("TZOFFSETTO")), offset(p.value("TZOFFSETFROM"))
+                rule = read_rule(p.value("RRULE")) if p.get("RRULE") else None
+                when = list(repeat(start, rule, start, datetime(2100, 1, 1))) if rule else [start]
+                when += [bare(v) for line in p.all("RDATE") for v in line[2].split(",")]
+                changes += [(w, after, before) for w in when]
+            except ValueError:
+                pass
+        changes.sort(key=lambda c: c[0])
+        self.when, self.changes = [c[0] for c in changes], changes
+        self.when_utc = [when - before for when, after, before in changes]
+
+    def utcoffset(self, dt):
+        if not self.changes:
+            return timedelta(0)
+        at = bisect.bisect_right(self.when, dt.replace(tzinfo=None))
+        return self.changes[at - 1][1] if at else self.changes[0][2]
+
+    def fromutc(self, dt):
+        if not self.changes:
+            return dt
+        at = bisect.bisect_right(self.when_utc, dt.replace(tzinfo=None))
+        return dt + (self.changes[at - 1][1] if at else self.changes[0][2])
+
+    def dst(self, dt):
+        return None
+
+    def tzname(self, dt):
+        return None
+
+
+def here():
+    """the time zone of this laptop"""
+    path = os.path.realpath("/etc/localtime")
+    name = os.environ.get("TZ", "").lstrip(":") or (path.split("/zoneinfo/", 1)[1] if "/zoneinfo/" in path else "")
+    try:
+        return ZoneInfo(name), name
+    except Exception:
+        return datetime.now().astimezone().tzinfo, ""
+
+
+HERE, HERE_NAME = here()
+
+
+class Zones:
+    def __init__(self, cal):
+        self.parts = {p.value("TZID"): p for p in cal.parts if p.name == "VTIMEZONE"}
+        self.known = {}
+
+    def find(self, name):
+        if name not in self.known:
+            self.known[name] = self.search(name)
+        return self.known[name]
+
+    def search(self, name):
+        # some programs write /example.org/20260101/Europe/Berlin
+        for n in (name, "/".join(name.split("/")[-2:]), "/".join(name.split("/")[-3:])):
+            try:
+                if n and not n.startswith("/") and ".." not in n:
+                    return ZoneInfo(n)
+            except Exception:
+                pass
+        return OwnZone(self.parts[name]) if name in self.parts else HERE
+
+
+# ---------------------------------------------------------------- repetitions
+def read_rule(text):
+    rule = {}
+    for bit in text.upper().split(";"):
+        key, _, value = bit.partition("=")
+        if value:
+            rule[key.strip()] = value.strip()
+    return rule
+
+
+def numbers(rule, key):
+    return [int(n) for n in rule.get(key, "").split(",") if n.strip().lstrip("+-").isdigit()]
+
+
+def weekdays(rule):
+    """[(which one or 0, weekday)]"""
+    found = []
+    for bit in rule.get("BYDAY", "").split(","):
+        m = re.fullmatch(r"\s*([+-]?\d+)?(MO|TU|WE|TH|FR|SA|SU)\s*", bit)
+        if m:
+            found.append((int(m[1] or 0), DAYS.index(m[2])))
+    return found
+
+
+def choose(first, last, days):
+    """the days from first to last that fit [(which, weekday)]"""
+    out = set()
+    for which, weekday in days:
+        if which >= 0:
+            at = first + timedelta((weekday - first.weekday()) % 7 + 7 * max(0, which - 1))
+        else:
+            at = last - timedelta((last.weekday() - weekday) % 7 + 7 * (-which - 1))
+        while first <= at <= last:
+            out.add(at)
+            if which:
+                break
+            at += timedelta(7)
+    return out
+
+
+def in_month(year, month, start, rule, days):
+    size = months.monthrange(year, month)[1]
+    wanted = numbers(rule, "BYMONTHDAY")
+    out = None
+    if wanted:
+        out = {date(year, month, n if n > 0 else size + 1 + n) for n in wanted if 1 <= (n if n > 0 else size + 1 + n) <= size}
+    if days:
+        fits = choose(date(year, month, 1), date(year, month, size), days)
+        out = fits if out is None else out & fits
+    if out is None:
+        out = {date(year, month, start.day)} if start.day <= size else set()
+    return out
+
+
+def repeat(start, rule, begin, end):
+    """start and what the rule makes of it, as times without a zone, up to end. Without COUNT it skips what is long before begin"""
+    freq = rule.get("FREQ")
+    every = max(1, number(rule.get("INTERVAL", "1"), 1))
+    if freq not in ("DAILY", "WEEKLY", "MONTHLY", "YEARLY"):
+        yield start
+        return
+    count = number(rule["COUNT"], 1) if "COUNT" in rule else None
+    until = rule.get("until")
+    days, by_month, positions = weekdays(rule), numbers(rule, "BYMONTH"), numbers(rule, "BYSETPOS")
+    plain = {d for _, d in days}
+    hours, minutes = numbers(rule, "BYHOUR") or [start.hour], numbers(rule, "BYMINUTE") or [start.minute]
+    times = sorted((h, m) for h in hours for m in minutes if 0 <= h < 24 and 0 <= m < 60)
+    first_day = DAYS.index(rule["WKST"]) if rule.get("WKST") in DAYS else 0
+    week = start.date() - timedelta((start.weekday() - first_day) % 7)
+    at = 0
+    if count is None and begin > start:
+        gone = (begin - start).days
+        at = max(0, gone // {"DAILY": 1, "WEEKLY": 7, "MONTHLY": 31, "YEARLY": 366}[freq] // every - 1)
+    seen, last = 0, None
+    if at == 0:
+        yield start       # the first one always counts, even if the rule does not fit it
+        seen, last = 1, start
+    while count is None or seen < count:
+        step = at * every
+        at += 1
+        try:
+            if freq == "DAILY":
+                begins = start.date() + timedelta(step)
+                fits = {begins}
+                if (by_month and begins.month not in by_month) or (plain and begins.weekday() not in plain):
+                    fits = set()
+                elif rule.get("BYMONTHDAY"):
+                    fits &= in_month(begins.year, begins.month, begins, {"BYMONTHDAY": rule["BYMONTHDAY"]}, [])
+            elif freq == "WEEKLY":
+                begins = week + timedelta(7 * step)
+                fits = {begins + timedelta((d - first_day) % 7) for d in (plain or {start.weekday()})}
+                if by_month:
+                    fits = {d for d in fits if d.month in by_month}
+            elif freq == "MONTHLY":
+                begins = date(start.year + (start.month - 1 + step) // 12, (start.month - 1 + step) % 12 + 1, 1)
+                fits = set() if by_month and begins.month not in by_month else in_month(begins.year, begins.month, start, rule, days)
+            else:
+                year = start.year + step
+                begins, ends = date(year, 1, 1), date(year, 12, 31)
+                if rule.get("BYYEARDAY"):
+                    size = 366 if months.isleap(year) else 365
+                    fits = {begins + timedelta((n if n > 0 else size + 1 + n) - 1) for n in numbers(rule, "BYYEARDAY") if 1 <= (n if n > 0 else size + 1 + n) <= size}
+                elif rule.get("BYWEEKNO"):
+                    fits = set()
+                    one = date(year, 1, 4) - timedelta((date(year, 1, 4).weekday() - first_day) % 7)
+                    following = date(year + 1, 1, 4) - timedelta((date(year + 1, 1, 4).weekday() - first_day) % 7)
+                    for n in numbers(rule, "BYWEEKNO"):
+                        monday = one + timedelta(7 * (n - 1)) if n > 0 else following + timedelta(7 * n)
+                        if one <= monday < following:
+                            fits |= {monday + timedelta((d - first_day) % 7) for d in (plain or {start.weekday()})}
+                elif by_month or rule.get("BYMONTHDAY"):
+                    fits = set()
+                    for month in by_month or range(1, 13):
+                        if 1 <= month <= 12:
+                            fits |= in_month(year, month, start, rule, days)
+                elif days:
+                    fits = choose(begins, ends, days)
+                else:
+                    fits = in_month(year, start.month, start, {}, [])
+        except (OverflowError, ValueError):
+            return
+        if datetime(begins.year, begins.month, begins.day) > end:
+            return
+        found = [datetime(d.year, d.month, d.day, h, m, start.second) for d in sorted(fits) for h, m in times]
+        if positions:
+            found = sorted({found[p - 1 if p > 0 else p] for p in positions if p and abs(p) <= len(found)})
+        for one in found:
+            if one <= (last or start):   # not before the start, and the start itself was there already
+                if last is not None or one < start:
+                    continue
+            if (until and one > until) or one > end:
+                return
+            last = one
+            seen += 1
+            yield one
+            if count is not None and seen >= count:
+                return
+
+
+# ---------------------------------------------------------------- events
+def moment(line, zones):
+    """(time without a zone, the zone or None for a whole day)"""
+    params, at = params_of(line), bare(line[2])
+    if params.get("VALUE") == "DATE" or "T" not in line[2]:
+        return at, None
+    if line[2].rstrip().endswith("Z"):
+        return at, UTC
+    return at, zones.find(params["TZID"]) if params.get("TZID") else HERE
+
+
+def key_of(at, zone):
+    return at.strftime("%Y%m%d") if zone is None else at.replace(tzinfo=zone).astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
+
+
+def span(text):
+    """-P1DT2H30M"""
+    m = re.fullmatch(r"\s*([+-]?)P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?\s*", text)
+    if not m:
+        raise ValueError(text)
+    w, d, h, mi, s = (int(x or 0) for x in m.groups()[1:])
+    size = timedelta(weeks=w, days=d, hours=h, minutes=mi, seconds=s)
+    return -size if m[1] == "-" else size
+
+
+def length(event, at, zone, zones):
+    line = event.get("DTEND")
+    if line:
+        end, end_zone = moment(line, zones)
+        if zone is not None and end_zone is not None and end_zone is not zone:
+            end = end.replace(tzinfo=end_zone).astimezone(zone).replace(tzinfo=None)
+        return max(end - at, timedelta(1) if zone is None else timedelta(0))
+    if event.get("DURATION"):
+        return max(span(event.value("DURATION")), timedelta(0))
+    return timedelta(1) if zone is None else timedelta(0)
+
+
+def rule_of(event, zone):
+    if not event.get("RRULE"):
+        return None
+    rule = read_rule(event.value("RRULE"))
+    if rule.get("UNTIL"):
+        until = bare(rule["UNTIL"])
+        if "T" not in rule["UNTIL"]:
+            until += timedelta(days=1, seconds=-1)
+        elif rule["UNTIL"].endswith("Z") and zone is not None:
+            until = until.replace(tzinfo=UTC).astimezone(zone).replace(tzinfo=None)
+        rule["until"] = until
+    return rule
+
+
+def simple(rule, start):
+    """the name the editor has for a rule, or "other" """
+    if not rule:
+        return "none"
+    left = {k: v for k, v in rule.items() if k not in ("until", "UNTIL", "WKST") and not (k == "INTERVAL" and v == "1")}
+    freq, day = left.pop("FREQ", ""), DAYS[start.weekday()]
+    if freq == "DAILY" and not left:
+        return "daily"
+    if freq == "WEEKLY":
+        if set(left.get("BYDAY", "").split(",")) == set(DAYS[:5]) and len(left) == 1:
+            return "weekdays"
+        if left.get("BYDAY", day) == day:
+            left.pop("BYDAY", None)
+            return "weekly" if not left else "fortnightly" if left == {"INTERVAL": "2"} else "other"
+    if freq in ("MONTHLY", "YEARLY") and left.get("BYMONTHDAY", str(start.day)) == str(start.day):
+        left.pop("BYMONTHDAY", None)
+        if freq == "YEARLY" and left.get("BYMONTH") == str(start.month):
+            left.pop("BYMONTH")
+        return freq.lower() if not left else "other"
+    return "other"
+
+
+def alarms(event):
+    """minutes before the start"""
+    found = []
+    for part in event.parts:
+        if part.name != "VALARM" or part.value("ACTION").upper() == "EMAIL" or not part.get("TRIGGER"):
+            continue
+        try:
+            if "RELATED" not in params_of(part.get("TRIGGER")) or params_of(part.get("TRIGGER"))["RELATED"].upper() == "START":
+                found.append(round(-span(part.value("TRIGGER")).total_seconds() / 60))
+        except ValueError:
+            pass   # at a fixed time, or not readable
+    return sorted(set(found))
+
+
+def link(event):
+    for text in (event.value("X-GOOGLE-CONFERENCE"), event.text("LOCATION"), event.text("URL"), event.text("DESCRIPTION")):
+        m = re.search(r"https?://[^\s<>\"']+", text)
+        if m:
+            return m[0].rstrip(".,;)")
+    return ""
+
+
+def readable(text):
+    """notes from other calendars are often HTML"""
+    if re.search(r"</?(br|p|b|i|a|ul|li|div|span|html)\b[^>]*>", text, re.I):
+        import html
+        text = re.sub(r"(?i)<br\s*/?>|</(p|div|li)>", "\n", text)
+        text = html.unescape(re.sub(r"<[^>]+>", "", text))
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+def groups(cal):
+    """{uid: (the series or single event, {key: changed one})}"""
+    zones, found = Zones(cal), {}
+    for i, event in enumerate(p for p in cal.parts if p.name == "VEVENT"):
+        master, changed = found.setdefault(event.value("UID") or f"no-uid-{i}", [None, {}])
+        line = event.get("RECURRENCE-ID")
+        try:
+            if line:
+                changed[key_of(*moment(line, zones))] = event
+            elif master is None or number(event.value("SEQUENCE", "0")) >= number(master.value("SEQUENCE", "0")):
+                found[event.value("UID") or f"no-uid-{i}"][0] = event
+        except ValueError:
+            pass
+    return zones, found
+
+
+def gone(event, zones):
+    out = set()
+    for line in event.all("EXDATE"):
+        for value in line[2].split(","):
+            try:
+                out.add(key_of(*moment([line[0], line[1], value], zones)))
+            except ValueError:
+                pass
+    return out
+
+
+def starts(event, zones, at, zone, begin, end, size):
+    """every start of a series between begin and end, before looking at changed and removed ones"""
+    rule = rule_of(event, zone)
+    out = set(repeat(at, rule, begin - size, end)) if rule else {at}
+    for line in event.all("RDATE"):
+        for value in line[2].split(","):
+            try:
+                extra, extra_zone = moment([line[0], line[1], value.split("/")[0]], zones)
+                if zone is not None and extra_zone is not None:
+                    extra = extra.replace(tzinfo=extra_zone).astimezone(zone).replace(tzinfo=None)
+                out.add(extra)
+            except ValueError:
+                pass
+    return sorted(out)
+
+
+def describe(uid, event, at, zone, size, key, rule, name):
+    if zone is None:
+        start, end = at, at + size
+        first, last = start.date(), max(start, end - timedelta(1)).date()
+    else:
+        start = at.replace(tzinfo=zone).astimezone(HERE).replace(tzinfo=None)
+        end = (at + size).replace(tzinfo=zone).astimezone(HERE).replace(tzinfo=None)
+        first, last = start.date(), (end - timedelta(seconds=1) if end > start else end).date()
+    return {"uid": uid, "rid": key, "title": event.text("SUMMARY") or "(no title)", "allDay": zone is None,
+            "first": str(first), "last": str(last), "start": start.strftime("%H:%M"), "end": end.strftime("%H:%M"),
+            "from": start.hour * 60 + start.minute, "to": end.hour * 60 + end.minute, "sort": start.strftime("%Y%m%d%H%M"),
+            "place": event.text("LOCATION"), "notes": readable(event.text("DESCRIPTION")), "link": link(event),
+            "repeat": name, "until": str(rule["until"].date()) if rule and rule.get("until") else "", "alarms": alarms(event)}
+
+
+def expand(cal, begin, end):
+    """all events that touch the days from begin to end, both datetimes without a zone"""
+    zones, found = groups(cal)
+    out = []
+    low, high = begin - timedelta(2), end + timedelta(2)   # wide enough for every zone, the exact check comes later
+    for uid, (master, changed) in found.items():
+        jobs = []
+        rule, name = None, "none"
+        try:
+            if master is not None:
+                at, zone = moment(master.get("DTSTART"), zones)
+                repeats = master.get("RRULE") or master.get("RDATE")
+                if at <= high and (repeats or master.get("DURATION") or at >= low or (master.get("DTEND") and bare(master.value("DTEND")) >= low)):
+                    size, rule = length(master, at, zone, zones), rule_of(master, zone)
+                    name = simple(rule, at) if rule or not repeats else "other"
+                    if not repeats:
+                        jobs.append((master, at, zone, size, ""))
+                    else:
+                        skip = gone(master, zones)
+                        for one in starts(master, zones, at, zone, low, high, size):
+                            key = key_of(one, zone)
+                            # some programs only write the day
+                            if one + size >= low and key not in changed and key not in skip and one.strftime("%Y%m%d") not in skip:
+                                jobs.append((master, one, zone, size, key))
+        except (ValueError, TypeError, OverflowError):
+            pass   # one broken event must not hide the others
+        for key, event in changed.items():
+            try:
+                at, zone = moment(event.get("DTSTART"), zones)
+                jobs.append((event, at, zone, length(event, at, zone, zones), key))
+            except (ValueError, TypeError, OverflowError):
+                pass
+        for event, at, zone, size, key in jobs:
+            if event.value("STATUS").upper() == "CANCELLED":
+                continue
+            try:
+                one = describe(uid, event, at, zone, size, key, rule, name)
+                one["changed"] = key in changed
+            except (ValueError, OverflowError):
+                continue
+            if one["last"] >= str(begin.date()) and one["first"] <= str(end.date()):
+                out.append(one)
+    return out
+
+
+# ---------------------------------------------------------------- the calendars on this laptop
+def book():
+    try:
+        with open(BOOK) as f:
+            found = json.load(f)
+    except FileNotFoundError:
+        found = {}
+    except ValueError:
+        raise Problem(f"{BOOK} is not readable")
+    found.setdefault("week", "monday")
+    found.setdefault("list", [])
+    return found
+
+
+def write(path, text):
+    """all or nothing, and only readable for the user"""
+    handle, new = tempfile.mkstemp(dir=HOME)
+    try:
+        with os.fdopen(handle, "w", newline="") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(new, path)
+    except BaseException:
+        os.unlink(new)
+        raise
+
+
+def keep(found):
+    write(BOOK, json.dumps(found, indent=1, ensure_ascii=False) + "\n")
+
+
+def file_of(entry):
+    return os.path.join(HOME, entry["id"] + ".ics")
+
+
+def empty(name):
+    cal = Part("VCALENDAR")
+    cal.put("VERSION", "2.0")
+    cal.put("PRODID", "-//hyprdots//calendar//EN")
+    cal.put_text("X-WR-CALNAME", name)
+    return cal
+
+
+def load(entry):
+    try:
+        with open(file_of(entry), encoding="utf-8", newline="") as f:
+            found = parse(f.read())
+    except FileNotFoundError:
+        found = []
+    if not found:
+        return empty(entry["name"])
+    for other in found[1:]:   # rare, but allowed
+        found[0].parts += other.parts
+    return found[0]
+
+
+def store(entry, cal):
+    out = []
+    cal.write(out)
+    write(file_of(entry), "\r\n".join(out) + "\r\n")
+
+
+def add_entry(found, name, kind):
+    ids = {e["id"] for e in found["list"]}
+    base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "calendar"
+    new, n = base, 2
+    while new in ids or os.path.exists(os.path.join(HOME, new + ".ics")):
+        new, n = f"{base}-{n}", n + 1
+    used = [e["colour"] for e in found["list"]]
+    colour = min(range(1, 7), key=lambda c: (used.count(c), [4, 2, 5, 3, 6, 1].index(c)))
+    entry = {"id": new, "name": name.strip()[:80] or "Calendar", "colour": colour, "shown": True, "kind": kind}
+    found["list"].append(entry)
+    return entry
+
+
+def entry_of(found, wanted):
+    for entry in found["list"]:
+        if entry["id"] == wanted:
+            return entry
+    raise Problem("This calendar is not there any more")
+
+
+def own(found):
+    """the calendar for new events"""
+    for entry in found["list"]:
+        if entry["kind"] == "own":
+            return entry
+    return add_entry(found, "Personal", "own")
+
+
+def writable(found, wanted):
+    entry = entry_of(found, wanted) if wanted else own(found)
+    if entry["kind"] == "web":
+        raise Problem("This calendar comes from an address and can only be changed there")
+    return entry
+
+
+# ---------------------------------------------------------------- import
+def texts(path):
+    """[(name, text)] of an .ics file, or of all of them in a .zip"""
+    if path.startswith("file://"):
+        path = urllib.parse.unquote(path[7:])
+    path = os.path.expanduser(path)
+    name = os.path.basename(path)
+    try:
+        if zipfile.is_zipfile(path):
+            with zipfile.ZipFile(path) as z:
+                inside = [i for i in z.infolist() if i.filename.lower().endswith((".ics", ".ical")) and not i.is_dir()]
+                if sum(i.file_size for i in inside) > BIG:
+                    raise Problem("That is too large for a calendar")
+                found = [(os.path.basename(i.filename), z.read(i)) for i in inside]
+        else:
+            if os.path.getsize(path) > BIG:
+                raise Problem("That is too large for a calendar")
+            with open(path, "rb") as f:
+                found = [(name, f.read())]
+    except FileNotFoundError:
+        raise Problem(f"{name} is not there")
+    except (OSError, zipfile.BadZipFile, RuntimeError, NotImplementedError) as e:
+        raise Problem(f"{name} cannot be read") from e
+    return [(n, decode(data)) for n, data in found]
+
+
+def decode(data):
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return data.decode("latin-1")
+
+
+def read_file(path):
+    """[(name of the calendar, whether the file gives it, VCALENDAR)]"""
+    out = []
+    for name, text in texts(path):
+        for cal in parse(text):
+            if cal.value("METHOD").upper() == "CANCEL":
+                for event in cal.parts:
+                    event.put("STATUS", "CANCELLED")
+            title = cal.text("X-WR-CALNAME").strip()
+            if any(p.name == "VEVENT" for p in cal.parts):
+                out.append((title or re.sub(r"(\.ical|\.ics)+$", "", name, flags=re.I), bool(title), cal))
+    if not out:
+        raise Problem("There are no events in it. It should be an .ics file, or a .zip with some")
+    return out
+
+
+def where(found, title, named, cal):
+    """an import that was here before goes to the same place, a single invitation to the own calendar"""
+    for entry in found["list"]:
+        if entry["kind"] == "file" and entry["name"] == title:
+            return entry
+    if not named and len({p.value("UID") for p in cal.parts if p.name == "VEVENT"}) <= 3:
+        return own(found)
+    return None
+
+
+def stamp(event):
+    return max(event.value("LAST-MODIFIED")[:15], event.value("DTSTAMP")[:15] if not event.get("LAST-MODIFIED") else "")
+
+
+def merge(cal, new):
+    """adds the events of new. The same event is only replaced when it was not changed here since"""
+    zones = {p.value("TZID") for p in cal.parts if p.name == "VTIMEZONE"}
+    cal.parts += [p for p in new.parts if p.name == "VTIMEZONE" and p.value("TZID") not in zones]
+    have, incoming = {}, {}
+    for part in cal.parts:
+        if part.name == "VEVENT":
+            have.setdefault(part.value("UID"), []).append(part)
+    for part in new.parts:
+        if part.name == "VEVENT":
+            if not part.get("UID"):
+                part.put("UID", str(uuid.uuid5(uuid.NAMESPACE_URL, part.value("DTSTART") + part.value("SUMMARY"))))
+            incoming.setdefault(part.value("UID"), []).append(part)
+    added = changed = 0
+    for uid, events in incoming.items():
+        old = have.get(uid)
+        if not old:
+            added += 1
+        else:
+            same = lambda parts: sorted(json.dumps([p.lines, [q.lines for q in p.parts]]) for p in parts)
+            if same(old) == same(events) or max(map(stamp, old)) > max(map(stamp, events)):
+                continue
+            changed += 1
+            cal.parts = [p for p in cal.parts if p.name != "VEVENT" or p.value("UID") != uid]
+        cal.parts += events
+    return added, changed
+
+
+def about(cal):
+    first, last, n, once = None, None, 0, set()
+    for part in cal.parts:
+        if part.name != "VEVENT":
+            continue
+        once.add(part.value("UID") or id(part))
+        try:
+            at = bare(part.value("DTSTART")).date()
+            first, last = min(first or at, at), max(last or at, at)
+        except ValueError:
+            pass
+    return {"events": len(once), "first": str(first or ""), "last": str(last or "")}
+
+
+def count(n, word):
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+# ---------------------------------------------------------------- subscriptions
+def fetch(entry):
+    """True when there was something new"""
+    import urllib.error, urllib.request
+    request = urllib.request.Request(entry["url"], headers={"User-Agent": "calendar", "Accept": "text/calendar, */*;q=0.5"})
+    if entry.get("etag") and os.path.exists(file_of(entry)):
+        request.add_header("If-None-Match", entry["etag"])
+    try:
+        with urllib.request.urlopen(request, timeout=25) as answer:
+            data, etag = answer.read(BIG + 1), answer.headers.get("ETag", "")
+    except urllib.error.HTTPError as e:
+        if e.code == 304:
+            entry["updated"], entry["failed"] = int(time.time()), ""
+            return False
+        raise Problem({401: "It asks for a password", 403: "It is not shared", 404: "There is nothing at this address"}.get(e.code, f"The server answered with error {e.code}"))
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        raise Problem("The server could not be reached") from e
+    if len(data) > BIG:
+        raise Problem("That is too large for a calendar")
+    found = parse(decode(data))
+    if not found:
+        raise Problem("This address leads to a web page, not to a calendar. The right one mostly ends in .ics")
+    for other in found[1:]:
+        found[0].parts += other.parts
+    entry["title"] = found[0].text("X-WR-CALNAME").strip()
+    store(entry, found[0])
+    entry["updated"], entry["etag"], entry["failed"] = int(time.time()), etag, ""
+    return True
+
+
+# ---------------------------------------------------------------- changing events
+def stamped(event):
+    now = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    event.put("DTSTAMP", now)
+    event.put("LAST-MODIFIED", now)
+    event.put("SEQUENCE", str(number(event.value("SEQUENCE", "0")) + 1))
+
+
+def put_time(event, name, at, zone, zone_name):
+    if zone is None:
+        event.put(name, at.strftime("%Y%m%d"), ";VALUE=DATE")
+    elif zone is UTC or not zone_name:
+        event.put(name, at.replace(tzinfo=zone).astimezone(UTC).strftime("%Y%m%dT%H%M%SZ"))
+    else:
+        event.put(name, at.strftime("%Y%m%dT%H%M%S"), f';TZID="{zone_name}"' if re.search(r"[:;,]", zone_name) else f";TZID={zone_name}")
+
+
+def wanted_times(want):
+    """start, length and whether it takes whole days"""
+    try:
+        first = datetime.strptime(want["first"], "%Y-%m-%d")
+        last = datetime.strptime(want.get("last") or want["first"], "%Y-%m-%d")
+        if want.get("allDay"):
+            if last < first:
+                raise Problem("It ends before it starts")
+            return first, last - first + timedelta(1), True
+        a, b = (datetime.strptime(want[k], "%H:%M") for k in ("start", "end"))
+    except (KeyError, ValueError):
+        raise Problem("Write days like 2026-12-31 and times like 15:30")
+    start, end = first + timedelta(hours=a.hour, minutes=a.minute), last + timedelta(hours=b.hour, minutes=b.minute)
+    if end < start and first == last:
+        end += timedelta(1)   # past midnight
+    if end < start:
+        raise Problem("It ends before it starts")
+    return start, end - start, False
+
+
+def make_rule(name, until, whole):
+    rule = {"daily": "FREQ=DAILY", "weekdays": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", "weekly": "FREQ=WEEKLY", "fortnightly": "FREQ=WEEKLY;INTERVAL=2",
+            "monthly": "FREQ=MONTHLY", "yearly": "FREQ=YEARLY"}.get(name)
+    if not rule:
+        raise Problem("This repetition is not known")
+    if until:
+        try:
+            day = datetime.strptime(until, "%Y-%m-%d")
+        except ValueError:
+            raise Problem("Write the last day like 2026-12-31")
+        end = (day + timedelta(days=1, seconds=-1)).replace(tzinfo=HERE).astimezone(UTC)
+        rule += ";UNTIL=" + (day.strftime("%Y%m%d") if whole else end.strftime("%Y%m%dT%H%M%SZ"))
+    return rule
+
+
+def put_alarm(event, minutes):
+    kept = [p for p in event.parts if p.name != "VALARM" or p.value("ACTION").upper() == "EMAIL"]
+    if minutes is not None:
+        alarm = Part("VALARM")
+        alarm.put("ACTION", "DISPLAY")
+        alarm.put("DESCRIPTION", event.value("SUMMARY") or "Reminder")
+        alarm.put("TRIGGER", f"{'-' if minutes > 0 else ''}PT{abs(int(minutes))}M")
+        kept.append(alarm)
+    event.parts = kept
+
+
+def fill(event, want):
+    title = want.get("title", "").strip()
+    if not title:
+        raise Problem("It needs a title")
+    event.put_text("SUMMARY", title)
+    if "place" in want:
+        event.put_text("LOCATION", want["place"])
+    if "notes" in want and want["notes"].strip() != readable(event.text("DESCRIPTION")):
+        event.put_text("DESCRIPTION", want["notes"])
+        event.drop("X-ALT-DESC")
+    if "remind" in want and (want["remind"] is None) != (not alarms(event)) or want.get("remind") is not None and want["remind"] not in alarms(event):
+        put_alarm(event, want["remind"])
+
+
+def zone_name(line):
+    return params_of(line).get("TZID", "")
+
+
+def save(found, want):
+    source = writable(found, want.get("cal"))
+    target = writable(found, want["to"]) if want.get("to") else source
+    start, size, whole = wanted_times(want)
+    name = want.get("repeat", "none")
+    if not want.get("uid"):
+        event = Part("VEVENT")
+        event.put("UID", str(uuid.uuid4()))
+        event.put("CREATED", datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ"))
+        if name == "weekdays":
+            while start.weekday() > 4:
+                start += timedelta(1)
+        fill(event, want)
+        set_times(event, start, size, None if whole else HERE, HERE_NAME)
+        if name != "none":
+            event.put("RRULE", make_rule(name, want.get("until"), whole))
+        stamped(event)
+        cal = load(target)
+        cal.parts.append(event)
+        store(target, cal)
+        return "Added"
+
+    cal = load(source)
+    zones, all_events = groups(cal)
+    uid, rid = want["uid"], want.get("rid", "")
+    master, changed = all_events.get(uid, (None, {}))
+    one = changed.get(rid) if rid else None
+    if not (master or one):
+        raise Problem("This event is not there any more")
+    if rid and (want.get("scope") == "one" or one or not master):
+        if source is not target:
+            raise Problem("One event of a series cannot move to another calendar")
+        if not one:
+            one = master.copy()
+            at, zone = moment(master.get("DTSTART"), zones)
+            old = bare(rid) if zone is None else bare(rid).replace(tzinfo=UTC).astimezone(zone).replace(tzinfo=None)
+            one.drop("RRULE", "EXDATE", "RDATE")
+            put_time(one, "RECURRENCE-ID", old, zone, zone_name(master.get("DTSTART")))
+            cal.parts.append(one)
+        fill(one, want)
+        set_times(one, start, size, None if whole else HERE, HERE_NAME)
+        stamped(one)
+        store(source, cal)
+        return "Changed"
+
+    at, zone = moment(master.get("DTSTART"), zones)
+    named = zone_name(master.get("DTSTART"))
+    old_name = simple(rule_of(master, zone), at)
+    if not rid:
+        # a single event, or one that starts to repeat now
+        if (zone is None) != whole or zone is None or start != at.replace(tzinfo=zone).astimezone(HERE).replace(tzinfo=None):
+            zone, named = (None, "") if whole else (HERE, HERE_NAME)
+            new = start
+        else:
+            new = at
+        set_times(master, new, size, zone, named)
+    else:
+        # a series moves as far as this one of it moved
+        was = bare(rid) if zone is None else bare(rid).replace(tzinfo=UTC).astimezone(zone).replace(tzinfo=None)
+        if (zone is None) == whole:
+            now = start if zone is None else start.replace(tzinfo=HERE).astimezone(zone).replace(tzinfo=None)
+            by, new_zone, new_name = now - was, zone, named
+        else:
+            by = start - (was if zone is None else datetime.combine(was.date(), datetime.min.time()))
+            new_zone, new_name = (None, "") if whole else (HERE, HERE_NAME)
+        if name == "other" and (was + by).date() != was.date():
+            raise Problem("The days of this series come from its rule. Change only this one, or choose another repetition")
+        base = at if (zone is None) == whole or zone is None else datetime.combine(at.date(), datetime.min.time())
+        if by or new_zone is not zone:
+            move = lambda t: (t if (zone is None) == whole or zone is None else datetime.combine(t.date(), datetime.min.time())) + by
+            lost = []
+            for line in master.all("EXDATE"):
+                for value in line[2].split(","):
+                    t, z = moment([line[0], line[1], value], zones)
+                    lost.append(move(t if z is None or zone is None else t.replace(tzinfo=z).astimezone(zone).replace(tzinfo=None)))
+            master.drop("EXDATE")
+            for t in lost:
+                put_exdate(master, t, new_zone, new_name)
+            for other in changed.values():
+                t, z = moment(other.get("RECURRENCE-ID"), zones)
+                put_time(other, "RECURRENCE-ID", move(t if z is None or zone is None else t.replace(tzinfo=z).astimezone(zone).replace(tzinfo=None)), new_zone, new_name)
+        new = base + by
+        if name == "weekdays":
+            while new.weekday() > 4:
+                new += timedelta(1)
+        set_times(master, new, size, new_zone, new_name)
+    if name == "none":
+        master.drop("RRULE", "EXDATE", "RDATE")
+        if rid:
+            cal.parts = [p for p in cal.parts if p not in changed.values()]
+            set_times(master, start, size, None if whole else HERE, HERE_NAME)
+    elif name != "other":
+        until = rule_of(master, zone)
+        if name != old_name or (want.get("until") or "") != (str(until["until"].date()) if until and until.get("until") else "") or whole != (zone is None):
+            master.put("RRULE", make_rule(name, want.get("until"), whole))
+        elif re.search(r"BYDAY|BYMONTH", master.value("RRULE")) and name != "weekdays":   # the day may be another one now
+            master.put("RRULE", make_rule(name, want.get("until"), whole))
+    fill(master, want)
+    stamped(master)
+    if target is not source:
+        mine = [p for p in cal.parts if p.name == "VEVENT" and p.value("UID") == uid]
+        moved = Part("VCALENDAR")
+        moved.parts = [p for p in cal.parts if p.name == "VTIMEZONE"] + mine
+        into = load(target)
+        merge(into, moved)
+        store(target, into)
+        cal.parts = [p for p in cal.parts if p not in mine]
+    store(source, cal)
+    return "Changed"
+
+
+def set_times(event, start, size, zone, name):
+    put_time(event, "DTSTART", start, zone, name)
+    event.drop("DURATION")
+    put_time(event, "DTEND", start + size, zone, name)
+
+
+def put_exdate(event, at, zone, name):
+    helper = Part("X")
+    put_time(helper, "EXDATE", at, zone, name)
+    event.lines += helper.lines
+
+
+def delete(found, want):
+    entry = writable(found, want.get("cal"))
+    cal = load(entry)
+    zones, all_events = groups(cal)
+    uid, rid = want.get("uid", ""), want.get("rid", "")
+    master, changed = all_events.get(uid, (None, {}))
+    if rid and master and want.get("scope") == "one":
+        at, zone = moment(master.get("DTSTART"), zones)
+        old = bare(rid) if zone is None else bare(rid).replace(tzinfo=UTC).astimezone(zone).replace(tzinfo=None)
+        put_exdate(master, old, zone, zone_name(master.get("DTSTART")))
+        stamped(master)
+        if rid in changed:
+            cal.parts.remove(changed[rid])
+    else:
+        everything = [p for p in ([master] if master else []) + list(changed.values())]
+        if not everything:
+            raise Problem("This event is not there any more")
+        cal.parts = [p for p in cal.parts if not (p.name == "VEVENT" and (p in everything or p.value("UID") == uid and p.get("UID")))]
+    store(entry, cal)
+    return "Deleted"
+
+
+CLOCK = r"(?:(?:[01]?\d|2[0-3])[:.][0-5]\d(?:\s?[ap]m)?|(?:1[0-2]|0?[1-9])\s?[ap]m)"
+
+
+def clock(text):
+    m = re.fullmatch(r"(\d+)(?:[:.](\d\d))?\s?([ap]m)?", text.lower())
+    hour = int(m[1])
+    if m[3] and hour <= 12:
+        hour = hour % 12 + (12 if m[3] == "pm" else 0)
+    return hour * 60 + int(m[2] or 0)
+
+
+def quick(found, day, text):
+    """15:00 Dentist, 3pm-4pm Dentist or Dentist at 15:00. Without a time it takes the whole day"""
+    text = " ".join(text.split())
+    want = {"first": day, "last": day, "allDay": True, "title": text}
+    one = rf"(?P<a>{CLOCK})(?:\s?(?:-|–|to)\s?(?P<b>{CLOCK}))?"
+    m = re.match(rf"{one}\s+(?P<title>\S.*)$", text, re.I) or re.match(rf"(?P<title>.*\S)\s+(?:at\s+|@\s?)?{one}$", text, re.I)
+    if m:
+        a = clock(m["a"])
+        b = clock(m["b"]) if m["b"] else (a + 60) % 1440
+        want.update(allDay=False, title=re.sub(r"\s+(at|from)$", "", m["title"], flags=re.I), start=f"{a // 60:02}:{a % 60:02}", end=f"{b // 60:02}:{b % 60:02}", remind=10)
+    return save(found, want)
+
+
+# ---------------------------------------------------------------- what the shell asks for
+def day_of(text):
+    try:
+        return datetime.strptime(text, "%Y-%m-%d")
+    except ValueError:
+        raise Problem("Write days like 2026-12-31")
+
+
+def events(found, begin, end):
+    out = []
+    for entry in found["list"]:
+        if entry["shown"]:
+            for one in expand(load(entry), begin, end):
+                one["cal"] = entry["id"]
+                out.append(one)
+    out.sort(key=lambda e: (e["first"], not e["allDay"], e["sort"], e["title"]))
+    return out
+
+
+def public(found):
+    """without the addresses, some of them are secret"""
+    keys = ("id", "name", "colour", "shown", "kind", "updated", "failed")
+    return [{k: e[k] for k in keys if k in e} for e in found["list"]]
+
+
+def main(args):
+    os.makedirs(HOME, mode=0o700, exist_ok=True)
+    what = args[0] if args else ""
+    if what == "open" and len(args) < 3:   # the shell shows it
+        shell = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "shell")
+        os.execvp("qs", ["qs", "ipc", "--path", shell, "call", "calendar", "open", args[1] if len(args) == 2 else ""])
+    lock = open(os.path.join(HOME, ".lock"), "w")
+    if what not in ("refresh", "subscribe"):   # these wait for a server, and lock later
+        fcntl.flock(lock, fcntl.LOCK_EX)
+    found = book()
+    if not found["list"] and what in ("events", "import", "save", "quick"):
+        own(found)
+        keep(found)
+
+    if what == "events" and len(args) == 3:
+        print(json.dumps({"week": found["week"], "calendars": public(found), "events": events(found, day_of(args[1]), day_of(args[2]))}, ensure_ascii=False))
+
+    elif what == "reminders":
+        now = datetime.now()
+        out = []
+        for one in events(found, now - timedelta(1), now + timedelta(29)):
+            at = datetime.strptime(one["sort"], "%Y%m%d%H%M")
+            for before in one["alarms"]:
+                when = at - timedelta(minutes=before)
+                if now - timedelta(1) <= when <= now + timedelta(1):
+                    out.append({"at": int(when.timestamp() * 1000), "start": int(at.timestamp() * 1000), "title": one["title"], "allDay": one["allDay"], "place": one["place"],
+                                "id": f"{one['uid']} {one['sort']} {before}"})
+        print(json.dumps(sorted(out, key=lambda r: r["at"]), ensure_ascii=False))
+
+    elif what == "look" and len(args) == 2:
+        out = []
+        for title, named, cal in read_file(args[1]):
+            place = where(found, title, named, cal)
+            out.append({"name": title, "into": place["id"] if place else "new", **about(cal)})
+        print(json.dumps({"file": os.path.basename(args[1]), "calendars": out}, ensure_ascii=False))
+
+    elif what == "import" and len(args) in (2, 3):
+        into, said = args[2] if len(args) == 3 else "auto", []
+        for title, named, cal in read_file(args[1]):
+            entry = None if into == "new" else where(found, title, named, cal) if into == "auto" else writable(found, into)
+            entry = entry or add_entry(found, title, "file")
+            old = load(entry)
+            added, changed = merge(old, cal)
+            store(entry, old)
+            entry["shown"] = True
+            said.append(f"{entry['name']}: " + (", ".join(t for t in (count(added, "event") + " added" if added else "", f"{changed} updated" if changed else "") if t) or "nothing new"))
+        keep(found)
+        print(".  ".join(said) if len(said) < 4 else f"{len(said)} calendars added")
+
+    elif what == "subscribe":
+        address = re.sub(r"^webcals?://", "https://", sys.stdin.readline().strip(), flags=re.I)
+        if not re.match(r"https?://[^\s/]+\.?[^\s]*$", address, re.I):
+            raise Problem("That is not an address. It starts with https:// or webcal://")
+        if any(e.get("url") == address for e in found["list"]):
+            raise Problem("This calendar is there already")
+        trial = {"id": ".new-" + uuid.uuid4().hex, "url": address, "name": ""}
+        try:
+            fetch(trial)
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            found = book()
+            entry = add_entry(found, trial["title"] or re.match(r"https?://([^/:]+)", address, re.I)[1], "web")
+            entry.update(url=address, updated=trial["updated"], etag=trial["etag"], failed="")
+            os.replace(file_of(trial), file_of(entry))
+            keep(found)
+        finally:
+            if os.path.exists(file_of(trial)):
+                os.unlink(file_of(trial))
+        print(f"{entry['name']}: {count(about(load(entry))['events'], 'event')}")
+
+    elif what == "refresh":   # the ones older than three hours, or all of them
+        news = []
+        for old in found["list"]:
+            if old["kind"] != "web" or (args[1:] != ["all"] and time.time() - max(old.get("updated", 0), old.get("tried", 0)) < 3 * 3600):
+                continue
+            trial = dict(old)
+            try:
+                fetch(trial)
+            except Problem as e:
+                trial["failed"] = str(e)
+            trial["tried"] = int(time.time())
+            news.append(trial)
+        if news:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            found = book()
+            for trial in news:
+                for entry in found["list"]:
+                    if entry["id"] == trial["id"]:
+                        entry.update({k: trial[k] for k in ("updated", "tried", "etag", "failed") if k in trial})
+            keep(found)
+        print(len(news))
+
+    elif what in ("save", "delete"):
+        want = json.loads(sys.stdin.readline())
+        said = (save if what == "save" else delete)(found, want)
+        keep(found)
+        print(said)
+
+    elif what == "quick" and len(args) == 2:
+        day_of(args[1])
+        said = quick(found, args[1], sys.stdin.readline())
+        keep(found)
+        print(said)
+
+    elif what in ("show", "hide") and len(args) == 2:
+        entry_of(found, args[1])["shown"] = what == "show"
+        keep(found)
+
+    elif what == "name" and len(args) == 3:
+        if not args[2].strip():
+            raise Problem("It needs a name")
+        entry_of(found, args[1])["name"] = args[2].strip()[:80]
+        keep(found)
+
+    elif what == "colour" and len(args) == 3 and args[2] in list("123456"):
+        entry_of(found, args[1])["colour"] = int(args[2])
+        keep(found)
+
+    elif what == "new" and len(args) == 2:
+        print(add_entry(found, args[1], "own")["id"])
+        keep(found)
+
+    elif what == "remove" and len(args) == 2:
+        entry = entry_of(found, args[1])
+        if os.path.exists(file_of(entry)):
+            if entry["kind"] == "web":
+                os.unlink(file_of(entry))
+            elif subprocess.run(["gio", "trash", file_of(entry)], stderr=subprocess.DEVNULL).returncode:   # it may be the only copy, so it is never deleted
+                os.makedirs(os.path.join(HOME, "removed"), exist_ok=True)
+                os.replace(file_of(entry), os.path.join(HOME, "removed", f"{entry['id']}-{int(time.time())}.ics"))
+        found["list"].remove(entry)
+        keep(found)
+
+    elif what == "week" and args[1:] in (["monday"], ["sunday"]):
+        found["week"] = args[1]
+        keep(found)
+
+    else:
+        with open(__file__) as f:
+            sys.exit("".join(line[2:] for line in f.readlines()[1:5]))
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except Problem as e:
+        sys.exit(str(e))

@@ -141,6 +141,9 @@ render swayimg.lua       swayimg.lua
 render mpv.conf          mpv/mpv.conf
 render mpv-osc.conf      mpv/script-opts/osc.conf
 render zathurarc         zathura/zathurarc
+render sddm-Main.qml          sddm/Main.qml   # the login screen, "setup login" installs it
+render sddm-theme.conf        sddm/theme.conf
+render sddm-metadata.desktop  sddm/metadata.desktop
 # GTK's own rules are very specific. An id that nothing has makes ours win against all of them
 strong='if (/^([^\s@\/{}][^{}]*?)\s*\{/) { my $all = $1; my $new = join(", ", map { s/^\s+|\s+$//gr . ":not(#x)" } split /,/, $all); s/^\Q$all\E/$new/ }'
 for dark_or_not in gtk gtk-dark; do   # GTK asks for either, both are this palette

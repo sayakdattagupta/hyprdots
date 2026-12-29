@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.common
+import qs.drop
 
 Item {
     id: root
@@ -30,6 +31,7 @@ Item {
         id: item
         glyph: Theme.ic.clock ?? ""
         text: root.strftime(root.format, clock.date)
-        onClicked: root.long = !root.long
+        active: Drops.name === "month"
+        onClicked: button => { if (button === Qt.LeftButton) Drops.toggle("month", item, root.QsWindow.window.screen); else root.long = !root.long }
     }
 }

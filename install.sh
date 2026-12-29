@@ -15,7 +15,9 @@ missing=()
 for p in hyprland quickshell hyprlock hypridle awww fuzzel jq hyprshutdown wl-clipboard brightnessctl; do
     pacman -Q "$p" >/dev/null 2>&1 || missing+=("$p")
 done
-(( ${#missing[@]} == 0 )) || { echo "install: missing packages. Run:  sudo pacman -Syu --needed ${missing[*]}" >&2; exit 1; }
+all=$(grep -v '^#' "$SRC/packages")
+(( ${#missing[@]} == 0 )) || { echo "install: missing packages. Run:  sudo pacman -Syu --needed" $all >&2; exit 1; }
+missing=$(pacman -T $all || true)   # without these it runs, but not everything works
 
 # --- backup: only what is replaced and differs. The last five are kept
 kept=""
@@ -42,7 +44,10 @@ using=""
 conf=""
 [[ -f $DEST/theme/theme.conf && ${1:-} != --fresh ]] && conf=$(<"$DEST/theme/theme.conf")
 mkdir -p "$DEST/walls" "$CONFIG/hypr" "$UNITS"
+own=$(mktemp -d)   # palettes you made yourself
+[[ ! -d $DEST/theme/palettes ]] || cp -a "$DEST/theme/palettes/." "$own/"
 for d in theme hypr shell bin wrappers; do rm -rf "${DEST:?}/$d"; cp -a "$SRC/$d" "$DEST/$d"; done
+cp -an "$own/." "$DEST/theme/palettes/"; rm -r "$own"
 cp -an "$SRC/walls/." "$DEST/walls/"
 if [[ $conf ]]; then
     printf '%s\n' "$conf" > "$DEST/theme/theme.conf"
@@ -111,3 +116,9 @@ if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
 else
     echo "Installed. Log out, choose \"Hyprland\" at the bottom of the login screen and log in."
 fi
+[[ -z ${HYPRDOTS_SETUP:-} ]] || exit 0   # setup looks after the rest itself
+[[ -z $missing ]] || echo "Not everything will work yet. Run:  sudo pacman -Syu --needed" $missing
+off=()
+for unit in NetworkManager bluetooth; do systemctl -q is-enabled "$unit.service" 2>/dev/null || off+=("$unit"); done
+systemctl -q is-enabled display-manager.service 2>/dev/null || off+=(sddm)   # the link of whichever login screen is on
+(( ${#off[@]} == 0 )) || echo "Not switched on yet. Run:  sudo systemctl enable ${off[*]}"

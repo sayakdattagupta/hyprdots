@@ -3,6 +3,7 @@
 //@ pragma Env QSG_RENDER_LOOP=basic
 import Quickshell
 import qs.bar
+import qs.calendar
 import qs.drop
 import qs.settings
 import qs.menu
@@ -20,12 +21,17 @@ ShellRoot {
     }
     readonly property var menus: Menus   // a singleton starts when somebody asks for it
     readonly property var notices: Notices
+    readonly property var dates: Dates
     Popups {}
     Password {}
     DropWindow {}
     LazyLoader {
         active: Settings.open   // takes no memory while closed
         SettingsWindow {}
+    }
+    LazyLoader {
+        active: Dates.open
+        CalendarWindow {}
     }
     KeepIt {}
     Osd {}

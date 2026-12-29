@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# usage: backup save [--network] [<file>] | restore <file>
+#   save packs what is yours and not in the repository: settings, looks, wallpapers, calendars, sleep and lid, power presets, charge limit
+#   and the list of installed programs. --network adds Wi-Fi with its passwords, VPNs and the firewall, and asks for your password
+#   restore puts it back, "setup <file>" does that on a new system
+set -euo pipefail
+start=$PWD; cd "$HOME"
+from() { [[ $1 == /* ]] && echo "$1" || echo "$start/$1"; }   # file names count from where it was started
+EXTRA=.hyprdots-restore   # what does not belong into the home folder waits here for setup
+umask 077
+
+case ${1:-} in
+save)
+    shift; network=""
+    [[ ${1:-} == --network ]] && { network=1; shift; }
+    file=$(from "${1:-$HOME/hyprdots-settings-$(date +%F).tar.gz}")
+    [[ ! -e $file ]] || { echo "$file is there already" >&2; exit 1; }
+    stage=$(mktemp -d); trap 'rm -rf "$stage"' EXIT
+    mkdir "$stage/$EXTRA"
+    pacman -Qqen > "$stage/$EXTRA/packages" || true
+    pacman -Qqem > "$stage/$EXTRA/aur" || true
+    cat /var/lib/battery-charge-limit/limit > "$stage/$EXTRA/charge" 2>/dev/null || rm -f "$stage/$EXTRA/charge"
+    if [[ $network ]]; then
+        sudo tar -C / -cf - $(for d in etc/NetworkManager/system-connections etc/firewalld; do sudo test -d "/$d" && echo "$d"; done) > "$stage/$EXTRA/network.tar"
+    fi
+    mine=()
+    for path in .config/hyprdots/{theme/theme.conf,theme/palettes,looks,walls,screens.json,effects-off} .config/laptop-sleep.conf .config/laptop-presets \
+                .local/share/hyprdots .local/state/laptop-menu .local/state/laptop-preset .local/state/quickshell/by-shell/*/{launches,capture,reminders}.json; do
+        [[ ! -e $path ]] || mine+=("$path")
+    done
+    (( ${#mine[@]} )) || { echo "There is nothing to save, hyprdots is not installed here" >&2; exit 1; }
+    tar -czf "$file.part" -C "$HOME" "${mine[@]}" -C "$stage" "$EXTRA"
+    tar -tzf "$file.part" >/dev/null && mv "$file.part" "$file"
+    echo "Saved: $file ($(du -h "$file" | cut -f1)). Copy it to another drive"
+    [[ -z $network && ! -d .local/share/hyprdots/calendars ]] || echo "Keep it private: it holds your calendars${network:+ and your Wi-Fi passwords}"
+    ;;
+restore)
+    [[ ${2:-} ]] || { echo "Which file?" >&2; exit 1; }
+    file=$(from "$2")
+    list=$(tar -tzf "$file" 2>/dev/null) || { echo "$file cannot be read" >&2; exit 1; }
+    grep -q '^\.config/hyprdots/theme/theme.conf$' <<< "$list" || { echo "That is not a file from \"backup save\"" >&2; exit 1; }
+    # only what save puts in, whatever else may be in the file
+    if grep -vE '^(\.config/(hyprdots|laptop-sleep\.conf|laptop-presets)|\.local/share/hyprdots|\.local/state/(laptop-menu|laptop-preset|quickshell/by-shell)|\.hyprdots-restore)(/|$)' <<< "$list" || grep -E '(^|/)\.\.(/|$)' <<< "$list"; then
+        echo "These do not belong into such a file, so nothing was restored" >&2; exit 1
+    fi
+    tar -xzf "$file" -C "$HOME"
+    echo "Restored your settings"
+    ;;
+*) sed -n '2,5s/^# //p' "$0" >&2; exit 1 ;;
+esac

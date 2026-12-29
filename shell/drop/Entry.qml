@@ -8,6 +8,7 @@ Column {
     property string text
     property string note
     property bool chosen: false
+    property color ink: chosen ? Theme.accent : Theme.fg   // of the symbol
     property bool more: false
     property bool open: false
     default property alias below: extra.data
@@ -20,7 +21,7 @@ Column {
         color: line.containsMouse || dots.containsMouse ? Theme.hover : "transparent"
         readonly property color ink: root.chosen ? Theme.accent : Theme.fg
         MouseArea { id: line; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.clicked() }
-        Label { id: symbol; x: 4; width: 22; height: parent.height; text: root.glyph; color: parent.ink }
+        Label { id: symbol; x: 4; width: 22; height: parent.height; text: root.glyph; color: root.ink }
         Label {
             anchors { left: symbol.right; leftMargin: 6; right: note.left; rightMargin: 8 }
             height: parent.height; text: root.text; color: parent.ink; elide: Text.ElideRight

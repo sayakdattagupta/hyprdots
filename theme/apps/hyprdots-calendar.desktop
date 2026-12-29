@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Calendar
+Comment=Days, events and imports
+Icon=x-office-calendar
+Exec=sh -c "exec \\"\\$HOME/.config/hyprdots/bin/calendar\\" open \\"\\$1\\"" sh %u
+Terminal=false
+OnlyShowIn=Hyprland;
+Categories=Office;Calendar;
+Keywords=date;month;week;event;appointment;ics;
+MimeType=text/calendar;x-scheme-handler/webcal;x-scheme-handler/webcals;

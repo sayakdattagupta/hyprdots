@@ -62,7 +62,7 @@ device() { # device <refresh|keyboard> <keep|low|off>
 apply() {
     local err code
     exists "$1"
-    [[ -x $HELPER ]] || fail "Run ~/.config/theme/bin/laptop-power-install once to set this up"
+    [[ -x $HELPER ]] || fail "Run \"./setup laptop\" in the hyprdots folder once to switch this on"
     mkdir -p "$STATE"
     err=$(grep -vE '^(refresh|keyboard)=' "$(file_of "$1")" | sudo -n "$HELPER" apply 2>&1); code=$?
     (( code == 0 || code == 2 )) || fail "$1: ${err:-could not apply it}"

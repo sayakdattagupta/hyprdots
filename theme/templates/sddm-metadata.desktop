@@ -1,0 +1,10 @@
+[SddmGreeterTheme]
+Name=hyprdots
+Description=Flat login screen rendered from theme/theme.conf
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=hyprdots
+Theme-API=2.0
+QtVersion=6

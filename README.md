@@ -4,24 +4,30 @@ this is the successor of [i3dots](https://github.com/sayakdattagupta/i3dots). bo
 
 font used is [JetBrains Mono Nerd Font](https://github.com/ryanoasis/nerd-fonts) (falls back to [Fantasque Sans Mono](https://github.com/belluzj/fantasque-sans) if it isn't installed)
 
-### prerequisites
-the desktop:
+### instructions
+on a fresh arch with a normal user, sudo and internet:
 ```
-sudo pacman -S --needed hyprland hyprshutdown quickshell hyprlock hypridle hyprsunset awww fuzzel alacritty jq perl python ffmpeg brightnessctl libpulse libnotify wl-clipboard cliphist grim slurp satty hyprpicker gpu-screen-recorder xdg-desktop-portal-hyprland xdg-desktop-portal-gtk networkmanager bluez-utils upower xorg-xrdb ttf-jetbrains-mono-nerd
+git clone https://github.com/sayakdattagupta/hyprdots.git ~/hyprdots
+cd ~/hyprdots && ./setup
 ```
-files, pictures, videos and documents:
-```
-sudo pacman -S --needed thunar thunar-volman thunar-archive-plugin xarchiver tumbler ffmpegthumbnailer gvfs swayimg mpv mpv-mpris zathura zathura-pdf-mupdf
-```
+then restart and choose "Hyprland" on the login screen. `setup` installs the packages, copies the configs, switches on the login screen, network and bluetooth, sets up the power presets and the battery charge limit if the laptop has them, and gives the login screen the same theme. it asks for your password. `./setup --show` only lists what it would do, and `./setup packages`, `services`, `laptop` or `login` does a single part
+
+if arch is running already and you only want the desktop:
+- install what is listed in `packages`: `sudo pacman -Syu --needed $(grep -v '^#' packages)`
+- run `./install.sh` (backs up what it replaces to `~/.config/hyprdots-backup-<date>` first, the last five are kept). it does not need sudo, and says so when something is missing or not switched on
+- log out, choose "Hyprland" on the login screen and log back in
+
+later:
+- running `./install.sh` again updates everything but keeps your installed `theme.conf`. use `./install.sh --fresh` to replace that with the one from the repository too
+- if i3dots is installed, the first run takes over its fonts, scale, wallpaper and bar settings. the power presets and the charge limit are the same in both
+
 optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot), usbmuxd (internet from an iphone), firewalld (firewall), networkmanager-openvpn (openvpn files, wireguard works without), pavucontrol (mixer), nm-connection-editor, neovim, fastfetch, firefox
 
-### instructions
-- install the dependencies and clone this repository
-- run `./install.sh` (backs up what it replaces to `~/.config/hyprdots-backup-<date>` first, the last five are kept). it does not need sudo
-- log out, choose "Hyprland" on the login screen and log back in
-- running `./install.sh` again updates everything but keeps your installed `theme.conf`. use `./install.sh --fresh` to replace that with the one from the repository too
-- if i3dots is installed, the first run takes over its fonts, scale, wallpaper and bar settings
-- power presets, the battery charge limit and the login screen use the helpers from i3dots: `laptop-power-install`, `charge-limit-install` and `sddm-install` in `~/.config/theme/bin`, once each (they ask for your sudo password). everything else works without them
+### moving to a new system
+- `~/.config/hyprdots/bin/backup save` packs what is yours into one file: settings, looks, palettes, wallpapers, calendars, sleep and lid, power presets, the charge limit and the list of installed programs. with `--network` also wi-fi with its passwords, vpns and the firewall
+- copy the file to another drive. it is not encrypted, so keep it private
+- on the new system, `./setup <file>` instead of `./setup` brings everything back, and asks whether to install your other programs too
+- not in it: documents, browser profiles and the settings of other programs
 
 ### theming
 - `alt+shift+t` opens the palettes and wallpapers, `alt+shift+p` all settings. there is a search field, just type
@@ -34,11 +40,21 @@ optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot), usbmuxd (internet 
 
 ### bar
 - `BAR_MODULES` in theme.conf sets what is shown on the right and in which order (`cpu`, `memory` and `filesystem` are also available)
+- click the clock for the calendar, right click shows the date with seconds
 - click the volume for the sound menu, middle click mutes, right click opens the mixer, scrolling changes the volume
 - click the wi-fi name to switch, join or forget networks, and the bluetooth symbol to connect, pair or forget devices
 - click the battery for quick settings: brightness, night light, power preset, refresh rate, keyboard light and keep awake
 - click the bell for the notifications so far and do not disturb. the ones about a screenshot or a recording can still open the file
 - signs appear next to the volume while a program uses the **camera** or the **microphone**, while the **screen is shared**, and while a **recording** runs. click one to see which program it is, or to stop the recording
+
+### calendar
+- click the clock for the month: arrows change the day, the wheel changes the month, and a click on the name of the month lets you jump to any month and year. type `15:00 dentist` or `3pm-4pm call` in the line below to add something to the chosen day, without a time it takes the whole day
+- `mod+t`, `enter` in the small one, or "calendar" in the launcher opens the window with a month and a week view. click an event to change it, double click a day (or click an hour in the week) for a new one. keys: arrows, `page up` and `page down`, `t` today, `n` new, `m` month, `w` week
+- events can repeat, have a place, notes and a reminder. a reminder is a notification, do not disturb holds it back
+- **import**: open an `.ics` file, drop it on the window, or choose it under "import or follow a calendar". the `.zip` from google calendar works as it is. importing the same calendar again only adds what is new or changed
+- **follow** an address (`https://` or `webcal://`, like the secret ical address of google calendar) to have a calendar that stays up to date. it is read every three hours and cannot be changed from here, nothing is sent back
+- everything is stored as normal `.ics` files in `~/.local/share/hyprdots/calendars`, one for each calendar, so any other program can read them. a removed calendar goes to the bin
+- in a terminal: `~/.config/hyprdots/bin/calendar`
 
 ### sound
 - every program that plays something is listed with the title of the video or song, player buttons, its own volume and a mute button
@@ -92,6 +108,7 @@ mod is alt. `mod+/` or `mod+f1` shows all of them, the most important ones:<br>
 `mod+shift+enter` files<br>
 `mod+d` app launcher<br>
 `mod+tab` window switcher<br>
+`mod+t` calendar<br>
 `mod+o` or three fingers up: overview of all workspaces, drag windows between them<br>
 `mod+1` to `mod+0` workspaces, with `shift` to move the window there<br>
 `mod+shift+q` close, `mod+f` fullscreen, `mod+shift+space` float<br>
@@ -113,6 +130,7 @@ mod is alt. `mod+/` or `mod+f1` shows all of them, the most important ones:<br>
 `shell/` the quickshell part: bar, menus, notifications, overview, settings<br>
 `bin/` scripts that do the work, most are also useful in a terminal<br>
 `units/` systemd user services, they only run with hyprland<br>
+`system/` the two helpers that run as root: power presets and charge limit, only `setup` installs them<br>
 `wrappers/` make alacritty, neovim, fastfetch, mpv, swayimg and zathura use this theme, only in this session
 
 ### if something is wrong

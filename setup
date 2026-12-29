@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# usage: ./setup [--show] [<file from "bin/backup save">]      a whole system, from a fresh Arch to the login screen
+#        ./setup [--show] <packages | services | laptop | login>    only one part
+# --show only prints what it would do. Asks for your password where it needs root. Can be run again at any time.
+set -euo pipefail
+SRC="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+DEST="${XDG_CONFIG_HOME:-$HOME/.config}/hyprdots"
+EXTRA="$HOME/.hyprdots-restore"
+SHOW=""
+[[ ${1:-} == --show ]] && { SHOW=1; shift; }
+
+die()   { echo "setup: $1" >&2; exit 1; }
+title() { printf '\n== %s\n' "$1"; }
+root()  { if [[ $SHOW ]]; then echo "  would run: sudo $*"; else sudo "$@"; fi; }
+put()   { # put <mode> <file> <target>, with the text from stdin when the file is "-"
+    if [[ $SHOW ]]; then [[ $2 != - ]] || cat >/dev/null; echo "  would write: $3"
+    elif [[ $2 == - ]]; then sudo install -Dm"$1" /dev/stdin "$3"
+    else sudo install -Dm"$1" "$2" "$3"; fi
+}
+[[ $EUID -ne 0 ]] || die "run it as your own user, it calls sudo itself"
+[[ $SHOW ]] || command -v sudo >/dev/null || die "sudo is missing. As root: pacman -S sudo, and allow it for your user"
+
+packages() {
+    title "Packages"
+    local want missing vendor
+    want=$(grep -v '^#' "$SRC/packages")
+    for vendor in /sys/class/drm/card*/device/vendor; do   # the driver for games and video
+        case $(cat "$vendor" 2>/dev/null) in 0x1002) want+=" vulkan-radeon" ;; 0x8086) want+=" vulkan-intel intel-media-driver" ;; 0x10de) echo "  An Nvidia card: see the Arch wiki for its driver" ;; esac
+    done
+    missing=$(pacman -T $want || true)
+    if [[ $missing ]]; then root pacman -Syu --needed $missing; else echo "  All there"; fi
+    if [[ -f $EXTRA/packages ]]; then
+        missing=$(comm -12 <(pacman -Slq | sort -u) <(sort -u "$EXTRA/packages") | xargs -r pacman -T || true)
+        if [[ $missing ]]; then
+            echo; echo "You also had these:"; tr '\n' ' ' <<< "$missing" | fold -s -w 100; echo
+            if [[ $SHOW ]]; then echo "  would ask whether to install them"
+            else read -rp "Install them too? [y/N] " answer; [[ ${answer,,} != y* ]] || sudo pacman -S --needed $missing; fi
+        fi
+        [[ ! -s $EXTRA/aur ]] || echo "From the AUR you had: $(tr '\n' ' ' < "$EXTRA/aur")"
+    fi
+}
+services() {
+    title "Services"
+    local unit other
+    for unit in NetworkManager bluetooth; do
+        systemctl -q is-enabled "$unit.service" 2>/dev/null && echo "  $unit is on" || root systemctl enable "$unit.service"
+    done
+    if systemctl -q is-enabled display-manager.service 2>/dev/null; then echo "  A login screen is on"; else root systemctl enable sddm.service; fi
+    for other in systemd-networkd iwd dhcpcd; do   # not switched off here, or the network is gone in the middle of this
+        ! systemctl -q is-enabled "$other.service" 2>/dev/null || echo "  $other is on too and gets in the way of NetworkManager. After the restart:  sudo systemctl disable --now $other"
+    done
+    if [[ -f $EXTRA/network.tar ]]; then
+        if [[ $SHOW ]]; then echo "  would restore: Wi-Fi networks, VPNs and firewall"
+        else
+            sudo tar -C / --no-overwrite-dir -xpf "$EXTRA/network.tar" etc/NetworkManager/system-connections
+            [[ $(tar -tf "$EXTRA/network.tar" | grep -c '^etc/firewalld/') == 0 ]] || ! pacman -Qq firewalld >/dev/null 2>&1 || sudo tar -C / --no-overwrite-dir -xpf "$EXTRA/network.tar" etc/firewalld
+            sudo nmcli connection reload 2>/dev/null || true
+            echo "  Restored: Wi-Fi networks, VPNs and firewall"
+        fi
+    fi
+}
+laptop() {
+    title "Laptop: power presets and charge limit"
+    local user limit rule
+    user=$(id -un)
+    [[ $user =~ ^[a-z_][a-z0-9_-]*$ ]] || die "this user name does not work in a sudo rule"
+    if [[ -e /sys/firmware/acpi/platform_profile ]]; then
+        # one command without a password. sudo follows the last rule that fits, the Defaults line covers a general rule that is read later
+        rule=$(mktemp)
+        printf '%s\n' "Cmnd_Alias LAPTOP_POWER = /usr/local/lib/laptop-power apply" "Defaults!LAPTOP_POWER !authenticate" "$user ALL=(root) NOPASSWD: LAPTOP_POWER" > "$rule"
+        [[ $SHOW ]] || sudo visudo -cqf "$rule" || { rm -f "$rule"; die "the sudo rule is not valid, nothing was changed"; }
+        put 755 "$SRC/system/laptop-power" /usr/local/lib/laptop-power
+        put 644 "$SRC/system/laptop-power.service" /etc/systemd/system/laptop-power.service
+        put 644 "$SRC/system/99-laptop-power.rules" /etc/udev/rules.d/99-laptop-power.rules
+        root install -d /var/lib/laptop-power
+        put 440 "$rule" /etc/sudoers.d/laptop-power
+        rm -f "$rule"
+        # it would overwrite the presets
+        [[ $(systemctl is-enabled power-profiles-daemon.service 2>/dev/null) =~ ^(masked|not-found|)$ ]] || root systemctl disable --now power-profiles-daemon.service
+        root systemctl daemon-reload
+        root udevadm control --reload
+        root systemctl enable laptop-power.service
+        if [[ $SHOW ]]; then echo "  would apply: the power preset"
+        else "$DEST/bin/presets" apply "$("$DEST/bin/presets" current)" && echo "  Power preset: $("$DEST/bin/presets" current)" || echo "  The preset could not be applied, choose one in the settings"; fi
+    else echo "  No power modes on this machine"; fi
+
+    if compgen -G '/sys/class/power_supply/BAT*/charge_control_end_threshold' >/dev/null; then
+        limit=$(cat "$EXTRA/charge" 2>/dev/null || cat /var/lib/battery-charge-limit/limit 2>/dev/null || echo 100)
+        [[ $limit =~ ^([2-9][0-9]|100)$ ]] || limit=100
+        put 755 "$SRC/system/battery-charge-limit" /usr/local/lib/battery-charge-limit
+        sed "s/@USER@/$user/" "$SRC/system/battery-charge-limit.service" | put 644 - /etc/systemd/system/battery-charge-limit.service
+        root install -d /var/lib/battery-charge-limit
+        if [[ $SHOW ]]; then echo "  would write: /var/lib/battery-charge-limit/limit ($limit)"
+        else echo "$limit" | sudo install -m644 -o "$user" /dev/stdin /var/lib/battery-charge-limit/limit; fi
+        root systemctl daemon-reload
+        root systemctl enable battery-charge-limit.service
+        root systemctl restart battery-charge-limit.service
+        echo "  Charge limit: $limit%"
+    else echo "  This battery has no charge limit"; fi
+}
+login() {
+    title "Login screen"
+    local f
+    [[ $SHOW || -f $DEST/generated/sddm/Main.qml ]] || die "run ./install.sh first"
+    for f in Main.qml metadata.desktop theme.conf; do put 644 "$DEST/generated/sddm/$f" "/usr/share/sddm/themes/hyprdots/$f"; done
+    printf '[Theme]\nCurrent=hyprdots\n' | put 644 - /etc/sddm.conf.d/10-theme.conf
+}
+files() {
+    title "Desktop"
+    if [[ $SHOW ]]; then echo "  would run: ./install.sh"; else HYPRDOTS_SETUP=1 "$SRC/install.sh"; fi
+}
+
+case ${1:-} in
+    packages|services|laptop|login) "$1" ;;
+    ""|*.tar.gz)
+        if [[ ${1:-} ]]; then
+            [[ -f $1 ]] || die "$1 is not there"
+            title "Your settings"
+            if [[ $SHOW ]]; then echo "  would restore: $1"; else "$SRC/bin/backup" restore "$1"; fi
+        fi
+        packages; files; services; laptop; login
+        [[ $SHOW || ! -d $EXTRA ]] || rm -r "$EXTRA"   # only what "backup restore" put there
+        title "Done"; echo "Restart, and choose \"Hyprland\" on the login screen." ;;
+    *) sed -n '2,4s/^# //p' "$0" >&2; exit 1 ;;
+esac
