@@ -1,8 +1,11 @@
 import QtQuick
+import Quickshell
 import Quickshell.Networking
 import qs.common
+import qs.drop
 
 BarItem {
+    id: root
     readonly property var card: Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
     readonly property var network: card?.networks.values.find(n => n.connected) ?? null
     readonly property string name: network?.name ?? ""
@@ -12,5 +15,5 @@ BarItem {
     glyphColor: network ? Theme.accent : Theme.muted
     text: network ? (name.length > 10 ? name.slice(0, 10) + ".." : name) : "offline"
     textColor: network ? Theme.fg : Theme.muted
-    onClicked: Run.terminal(["nmtui"], "")
+    onClicked: Drops.toggle("wifi", root, root.QsWindow.window.screen)
 }

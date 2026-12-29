@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# usage: laptop <state | readings | refresh [low|<Hz>] | keyboard [off|<level>] | graphics-memory <number>>
+#   state and readings print JSON for the shell
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+source "$ROOT/bin/sleep-conf.sh"
+kbd() { brightnessctl -d '*::kbd_backlight' "$@" 2>/dev/null; }
+
+# --- refresh rate of the built-in screen
+panel() { hyprctl monitors all -j | jq -c 'map(select(.name | startswith("eDP"))) | .[0] // empty'; }
+rates() { jq -r '"\(.width)x\(.height)" as $s | .availableModes[] | select(startswith($s + "@")) | sub(".*@"; "") | sub("Hz$"; "")' <<< "$1" | sort -gu; }
+refresh_now() { jq -r '.refreshRate as $r | [.availableModes[] | sub(".*@"; "") | sub("Hz$"; "")] | min_by((tonumber - $r) | fabs)' <<< "$1"; }
+refresh_set() { # refresh_set <low|Hz>
+    local p want all; p=$(panel); [[ $p ]] || fail "No built-in screen"
+    all=$(rates "$p"); want=$1
+    [[ $want == low ]] && want=$(head -1 <<< "$all")
+    want=$(awk -v w="$want" '{ d = $1 - w; if (d < 0) d = -d; if (d < 1 && (best == "" || d < bd)) { best = $1; bd = d } } END { print best }' <<< "$all")
+    [[ $want ]] || fail "This screen has no such refresh rate"
+    hyprctl -q eval "$(jq -r --arg r "$want" '"hl.monitor({ output = \"\(.name)\", mode = \"\(.width)x\(.height)@\($r)\", position = \"\(.x)x\(.y)\", scale = \(.scale) })"' <<< "$p")" \
+        || fail "Hyprland refused the refresh rate"
+    remember refresh "$want"
+}
+
+# --- memory reserved for graphics (amd apus). Kept in the firmware, shared with Windows, needs a reboot
+UMA=${HYPRDOTS_UMA:-$(compgen -G '/sys/class/drm/card*/device/uma/carveout' | head -1)}
+uma_options() { # "<number> <MB>" per line
+    sed -n 's/^\([0-9]*\):.*(\([0-9]*\) \([MG]\)B)$/\1 \2 \3/p' "${UMA}_options" 2>/dev/null | awk '{ print $1, $2 * ($3 == "G" ? 1024 : 1) }'
+}
+uma_json() {
+    [[ $UMA && -r $UMA ]] || { echo null; return; }
+    local live total
+    live=$(awk '{ printf "%d", $1 / 1048576 }' "${UMA%/uma/carveout}/mem_info_vram_total" 2>/dev/null)
+    total=$(( $(awk '/^MemTotal/ { print int($2 / 1024) }' /proc/meminfo) + ${live:-0} ))
+    uma_options | jq -Rnc --argjson live "${live:-0}" --argjson total "$total" --argjson chosen "$(<"$UMA")" \
+        '{ live: $live, total: $total, chosen: $chosen, options: [inputs | split(" ") | { id: (.[0] | tonumber), mb: (.[1] | tonumber) }] }'
+}
+uma_set() {
+    [[ $UMA && $1 =~ ^[0-9]+$ ]] && uma_options | grep -q "^$1 " || fail "No such option"
+    pkexec /usr/bin/tee "$UMA" <<< "$1" >/dev/null 2>&1   # asks for the password in a window
+    case $? in 0) ;; 126) fail "Not changed" ;; *) fail "Not changed, the password was not accepted" ;; esac
+    [[ $(<"$UMA") == "$1" ]] || fail "The firmware did not take it"
+}
+
+state() {
+    local p rate="" all="" limit kmax know
+    p=$(panel)
+    [[ $p ]] && { rate=$(refresh_now "$p"); all=$(rates "$p"); }
+    limit=$(cat /sys/class/power_supply/BAT*/charge_control_end_threshold 2>/dev/null | head -1)
+    kmax=$(kbd max); know=$(kbd get)
+    load_sleep
+    jq -nc --arg rate "$rate" --arg rates "$all" --arg light "$("$ROOT/bin/brightness" 2>/dev/null)" \
+        --arg night "$(recall night)" --arg warmth "$(recall warmth)" --arg from "$(conf_get NIGHT_START)" --arg to "$(conf_get NIGHT_END)" \
+        --arg kbd "$know" --arg kmax "$kmax" --arg limit "$limit" --argjson once "$("$ROOT/bin/charge" is-once && echo true || echo false)" \
+        --argjson awake "$([[ -e $AWAKE ]] && echo true || echo false)" --argjson ac "$(on_ac && echo true || echo false)" \
+        --argjson presets "$("$ROOT/bin/presets" json)" --argjson uma "$(uma_json)" --argjson scale "$(jq '.scale // 1' <<< "${p:-null}")" \
+        --argjson sleep "$(jq -nc --arg a "$ac_screen" --arg b "$ac_sleep" --arg c "$ac_lid" --arg d "$bat_screen" --arg e "$bat_sleep" --arg f "$bat_lid" --arg g "$lid_open" --arg h "$lock" \
+            '{ ac_screen: ($a | tonumber), ac_sleep: ($b | tonumber), ac_lid: $c, bat_screen: ($d | tonumber), bat_sleep: ($e | tonumber), bat_lid: $f, lid_open: $g, lock: $h }')" '
+        def number: if . == "" then null else tonumber end;
+        { rate: $rate, rates: ($rates | split("\n") | map(select(. != ""))), light: ($light | number),
+          night: (if $night == "" then "off" else $night end), warmth: (($night | tonumber? // null) as $fixed | $fixed // (if $warmth == "" then 3700 else ($warmth | tonumber) end)), nightFrom: $from, nightTo: $to,
+          keyboard: ($kbd | number), keyboardMax: ($kmax | number), limit: ($limit | number), once: $once, awake: $awake, ac: $ac,
+          presets: $presets, uma: $uma, scale: $scale, sleep: $sleep }'
+}
+
+sensor() { local n; n=$(grep -lx "$1" /sys/class/hwmon/*/name 2>/dev/null | head -1); [[ $n ]] && cat "${n%/*}/$2" 2>/dev/null; }
+readings() {
+    local a b
+    read -r _ a < /proc/stat; sleep 0.25; read -r _ b < /proc/stat
+    jq -nc --argjson cpu "$(awk -v a="$a" -v b="$b" 'BEGIN { split(a, x); split(b, y); for (i = 1; i <= 8; i++) all += y[i] - x[i]
+            idle = y[4] + y[5] - x[4] - x[5]; printf "%d", (all > 0 ? (all - idle) * 100 / all + 0.5 : 0) }')" \
+        --arg temp "$(sensor k10temp temp1_input)" --arg f1 "$(sensor asus fan1_input)" --arg f2 "$(sensor asus fan2_input)" --arg chip "$(sensor amdgpu power1_average)" \
+        --argjson mem "$(awk '/^MemTotal/ { t = $2 } /^MemAvailable/ { a = $2 } END { printf "[%d,%d]", t - a, t }' /proc/meminfo)" \
+        --argjson disk "$(df -B1024 --output=used,size / | awk 'NR == 2 { printf "[%s,%s]", $1, $2 }')" \
+        'def number: if . == "" then null else tonumber end;
+         { cpu: $cpu, temp: (($temp | number) as $t | if $t then ($t / 1000 | floor) else null end), fans: ([$f1, $f2] | map(number)),
+           chip: (($chip | number) as $c | if $c then $c / 1000000 else null end), mem: ($mem | map(. / 1048576)), disk: ($disk | map(. / 1048576)) }'
+}
+
+case ${1:-} in
+    state)    state ;;
+    readings) readings ;;
+    refresh)  [[ ${2:-} ]] && refresh_set "$2" || refresh_now "$(panel)" ;;
+    keyboard)
+        [[ ${2:-} ]] || { kbd get; exit; }
+        [[ $2 == off || $2 =~ ^[0-9]$ ]] || fail "No such level"
+        kbd -q set "${2/off/0}" || fail "No keyboard light" ;;
+    graphics-memory) uma_set "${2:-}" ;;
+    *) sed -n '2,3s/^# //p' "$0" >&2; exit 1 ;;
+esac

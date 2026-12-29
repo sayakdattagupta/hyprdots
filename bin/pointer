@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# usage: pointer <touchpad|mouse> <-1 to 1> [keep]   changes the speed at once, "keep" also saves it
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+[[ ${1:-} =~ ^(touchpad|mouse)$ && ${2:-} =~ ^-?([0-9]+(\.[0-9]*)?|\.[0-9]+)$ ]] || fail "Use a number from -1 to 1, like 0.4"
+speed=$(awk -v v="$2" 'BEGIN { if (v > 1) v = 1; if (v < -1) v = -1; v = sprintf("%.2f", v) + 0; print v == 0 ? 0 : v }')
+if [[ $1 == mouse ]]; then
+    hyprctl -q eval "hl.config({ input = { sensitivity = $speed } })"
+else
+    while IFS= read -r name; do hyprctl -q eval "hl.device({ name = \"$name\", sensitivity = $speed })"; done \
+        < <(hyprctl devices -j | jq -r '.mice[].name | select(test("touchpad|trackpad"))')
+fi
+[[ ${3:-} != keep ]] || { conf_set "${1^^}_SPEED" "$speed"; "$ROOT/theme/apply.sh" --no-reload >/dev/null; }

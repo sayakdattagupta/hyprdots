@@ -15,3 +15,13 @@ conf_set() { # conf_set <NAME> <value>: changes one line of theme.conf, the valu
         index($0, n "=") == 1 { print n "=" v; done = 1; next } { print } END { if (!done) print n "=" v }' "$CONF")
     printf '%s\n' "$new" > "$CONF.new" && mv "$CONF.new" "$CONF"
 }
+
+# what both sessions remember: refresh rate, night light and its warmth. i3's laptop-menu reads and writes the same file
+SHARED="$STATE/laptop-menu"
+recall()   { sed -n "s/^$1=//p" "$SHARED" 2>/dev/null | tail -1; }
+remember() { # remember <name> <value>
+    mkdir -p "$STATE"
+    ( flock 8; { grep -v "^$1=" "$SHARED" 2>/dev/null; echo "$1=$2"; } > "$SHARED.new"; cat "$SHARED.new" > "$SHARED"; rm -f "$SHARED.new" ) 8> "$RUN/shared.lock"
+}
+conf_get() { ( source "$CONF"; printf '%s' "${!1:-}" ); }
+fail() { echo "$1" >&2; exit 1; }   # the last line on stderr is what the shell shows

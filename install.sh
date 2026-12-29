@@ -68,7 +68,7 @@ for a in picom nm-applet; do ln -sfn /dev/null "$UNITS/app-$(systemd-escape "$a"
 
 "$DEST/theme/apply.sh" --no-reload
 systemctl --user daemon-reload
-systemctl --user -q enable hyprdots-{session,shell,wallpaper,idle,lid,guard}.service
+systemctl --user -q enable hyprdots-{session,shell,wallpaper,idle,lid,night,guard}.service
 
 # checking runs the config, so keep it away from the session you are in
 empty=$(mktemp -d); trap 'rm -rf "$empty"' EXIT
@@ -79,6 +79,7 @@ else echo "install: Hyprland does not like the config:" >&2; sed -n '/Config par
 if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
     "$DEST/theme/apply.sh" >/dev/null
     systemctl --user restart hyprdots-{shell,idle,lid}.service
+    systemctl --user start hyprland-session.target   # services that are new since the last time
     echo "Installed and running."
 else
     echo "Installed. Log out, choose \"Hyprland\" at the bottom of the login screen and log in."

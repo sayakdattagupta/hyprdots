@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# usage: charge [<20-100> | off | once | is-once]   without anything: print the saved limit
+# i3 sets the limit from its own theme.conf again, so the change goes through its script when that is installed
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+I3="${XDG_CONFIG_HOME:-$HOME/.config}/theme/bin/charge-limit"
+SAVED=${HYPRDOTS_CHARGE_SAVED:-/var/lib/battery-charge-limit/limit}
+shopt -s nullglob
+files=(${HYPRDOTS_CHARGE_FILES:-/sys/class/power_supply/BAT*/charge_control_end_threshold})
+write() { local f; for f in "${files[@]}"; do echo "$1" > "$f" || return 1; done; }
+saved() { local v; v=$(cat "$SAVED" 2>/dev/null); echo "${v:-100}"; }
+
+case ${1:-} in
+    "")      saved ;;
+    is-once) (( ${#files[@]} )) && [[ $(<"${files[0]}") == 100 && $(saved) != 100 ]] ;;
+    once|off|[2-9][0-9]|100)
+        (( ${#files[@]} )) || fail "This battery has no charge limit"
+        [[ -w $SAVED && -w ${files[0]} ]] || fail "Run ~/.config/theme/bin/charge-limit-install once to set this up"
+        [[ $1 == once ]] && { write 100 || fail "Could not change the limit"; exit; }
+        want=${1/off/100}
+        if [[ -x $I3 ]]; then   # without DISPLAY, or it would start polybar here
+            env -u DISPLAY "$I3" set "$want" >/dev/null 2>&1
+        else
+            write "$want" && echo "$want" > "$SAVED"
+        fi
+        [[ $(saved) == "$want" && $(<"${files[0]}") == "$want" ]] || fail "Could not change the limit" ;;
+    *) fail "Use 20 to 100, off or once" ;;
+esac

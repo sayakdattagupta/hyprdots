@@ -54,6 +54,7 @@ woke_up() {
     hold_sleep
     rm -f "$RUN/idle-sleep.pid"
     "$ROOT/bin/idle" screen-on
+    hyprctl -q hyprsunset reset 2>/dev/null   # auto may have missed its time while asleep
     $SYSTEMCTL --user restart hyprdots-idle.service   # the idle time counts from now
     still_shut=1
 }

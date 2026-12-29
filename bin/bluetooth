@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# usage: bluetooth <on | pair <address> <name>>   everything else is done by the shell itself
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+export LC_ALL=C.UTF-8
+bt() { timeout "${wait:-3}" bluetoothctl "$@" 2>/dev/null; }
+paired()    { bt info "$1" | grep -q 'Paired: yes'; }
+connected() { bt info "$1" | grep -q 'Connected: yes'; }
+
+# until_seen <seconds> <pattern>: reads the bluetoothctl session until the pattern shows up in $out
+until_seen() {
+    local end=$(( SECONDS + $1 )) part
+    while (( SECONDS < end )); do
+        [[ $out =~ $2 ]] && return 0
+        part=""; IFS= read -r -t 0.5 -u "${BT[0]}" part && part+=$'\n'
+        out+=$part
+        # some devices ask to confirm a code even though we said we cannot show one
+        [[ $part == *"(yes/no)"* ]] && echo yes >&"${BT[1]}"
+    done
+    [[ $out =~ $2 ]]
+}
+pair_session() { # sets $reason when it fails. All of it in one session: devices are forgotten soon after scanning stops
+    local out="" result='Pairing successful|Failed to pair: [A-Za-z.]+|not available'
+    coproc BT { exec bluetoothctl --agent NoInputNoOutput 2>&1; }
+    until_seen 3 'Agent registered'
+    printf 'pairable on\nscan on\n' >&"${BT[1]}"
+    if until_seen 15 "Device $1"; then
+        printf 'scan off\npair %s\n' "$1" >&"${BT[1]}"
+        until_seen 25 "$result"
+        case ${BASH_REMATCH[0]:-} in
+            "Pairing successful") reason="" ;;
+            "Failed to pair: "*)  reason=${BASH_REMATCH[0]##*[. ]} ;;
+            *)                    reason=NoAnswer ;;
+        esac
+    else reason=NotFound; fi
+    kill "$BT_PID" 2>/dev/null; wait "$BT_PID" 2>/dev/null
+}
+pair() { # pair <address> <name>
+    local reason="" hint
+    if bt info "$1" | grep -q 'Icon: input-keyboard'; then
+        # keyboards may show a code that has to be typed on them
+        "$(conf_get TERMINAL)" -e bluetoothctl --agent KeyboardDisplay --timeout 60 pair "$1"
+    else pair_session "$1"; fi
+    if ! paired "$1"; then
+        case $reason in
+            NotFound) hint="It is not visible any more. Put it in pairing mode and try again" ;;
+            NoAnswer|ConnectionAttemptFailed|AuthenticationTimeout)
+                      hint="It did not answer. Disconnect it from your phone, put it in pairing mode and try again" ;;
+            Authentication*) hint="It refused. Put it in pairing mode and try again" ;;
+            *)        hint="Put it in pairing mode and try again" ;;
+        esac
+        fail "Could not pair with $2. $hint"
+    fi
+    bt trust "$1" >/dev/null   # lets it reconnect by itself
+    wait=20 bt connect "$1" >/dev/null
+    connected "$1" || fail "Paired with $2, but it did not connect. Is it on and in range?"
+    echo "Connected to $2"
+}
+exec 9> "$RUN/bluetooth.lock"; flock -n 9 || fail "Still busy with the last device, one moment"
+case ${1:-} in
+    on)   rfkill unblock bluetooth 2>/dev/null; bt power on >/dev/null; bt show | grep -q 'Powered: yes' || fail "Could not turn Bluetooth on" ;;
+    pair) [[ ${2:-} =~ ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$ ]] || fail "No such device"; pair "$2" "${3:-$2}" ;;
+    *) sed -n '2s/^# //p' "$0" >&2; exit 1 ;;
+esac

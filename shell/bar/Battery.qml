@@ -1,8 +1,12 @@
 import QtQuick
+import Quickshell
 import Quickshell.Services.UPower
 import qs.common
+import qs.drop
+import qs.settings
 
 BarItem {
+    id: root
     readonly property var battery: UPower.displayDevice
     readonly property int percent: Math.round((battery?.percentage ?? 0) * 100)
     readonly property bool charging: battery?.state === UPowerDeviceState.Charging
@@ -14,4 +18,5 @@ BarItem {
     glyphColor: charging ? Theme.ok : low ? Theme.urgent : Theme.accent
     text: percent + "%"
     textColor: low ? Theme.urgent : Theme.fg
+    onClicked: button => button === Qt.RightButton ? Settings.show("Overview") : Drops.toggle("quick", root, root.QsWindow.window.screen)
 }

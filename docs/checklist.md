@@ -17,11 +17,16 @@ Done and tested in a sandbox unless noted. "real" means it still has to be tried
 - [x] touchpad and mouse speed, refresh rate and scale at login (real)
 
 ## Stage 2
-- [ ] dropdowns: sound, Wi-Fi, Bluetooth, quick settings
-- [ ] settings panel: presets and editor, charge limit, graphics memory, sleep and lid, night light, pointer speed, scale, readings
+- [x] sound: output, microphone and app sliders, devices (only plugged-in ones), mute, mixer, arrow keys and M
+- [x] Wi-Fi: join, password with show button, hidden (real), saved, forget (real), switch (real), connection editor. Errors in the window, or as a notification when it is closed
+- [x] Bluetooth: connect (real), pair (real), forget (real), battery (real), switch (real)
+- [x] quick settings: charge, watts and time left, brightness from 5%, night light, preset, refresh rate, keyboard light, keep awake
+- [x] settings with search: readings, preset editor with fan curves, charge limit, graphics memory (real), sleep and lid, night light with hours, pointer speed, palette, wallpaper, scale
+- [x] scale and new refresh rates go back after 15 seconds without an answer, also without the shell
+- [x] power preset, refresh rate, night light and charge limit tried on the laptop
 
 ## Stage 3
-- [ ] look panel, look presets, undo after 15 seconds
+- [ ] look panel, look presets
 
 ## Stage 4
 - [ ] screenshots, recording, clipboard, on-screen display, notification history, media, overview, key list, colour picker

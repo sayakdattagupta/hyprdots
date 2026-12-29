@@ -1,8 +1,11 @@
 import QtQuick
+import Quickshell
 import Quickshell.Services.Pipewire
 import qs.common
+import qs.drop
 
 BarItem {
+    id: root
     readonly property var audio: Pipewire.defaultAudioSink?.audio ?? null
     readonly property int percent: Math.round((audio?.volume ?? 0) * 100)
     shown: audio !== null
@@ -15,6 +18,7 @@ BarItem {
     textColor: audio?.muted ? Theme.muted : Theme.fg
     onClicked: button => {
         if (button === Qt.MiddleButton) audio.muted = !audio.muted
+        else if (button === Qt.LeftButton) Drops.toggle("sound", root, root.QsWindow.window.screen)
         else Run.command(["pavucontrol"], "")
     }
     onScrolled: steps => audio.volume = Math.max(0, Math.min(1, audio.volume + steps * 0.05))

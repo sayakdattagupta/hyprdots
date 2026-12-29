@@ -6,6 +6,7 @@
     "palette": "{{PALETTE}}", "wallpaper": "{{WALLPAPER}}", "terminal": "{{terminal}}",
     "font": "{{font}}", "font_px": {{font_px}}, "icons": "{{ICONS}}",
     "border": {{border}}, "radius": {{radius}}, "gap": {{gap}},
+    "touchpad_speed": {{touchpad_speed}}, "mouse_speed": {{mouse_speed}},
     "animations": "{{animations}}", "anim_speed": {{anim_speed}},
     "bar_position": "{{bar_position}}", "bar_height": {{bar_height}}, "bar_border": {{bar_border}}, "bar_opacity": {{bar_opacity}},
     "bar_modules": "{{bar_modules}}", "ws_style": "{{ws_style}}",

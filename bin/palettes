@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# prints every palette with a few of its colours as JSON, for the theme page
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+for f in "$ROOT"/theme/palettes/*.palette; do
+    ( source "$f"; jq -nc --arg id "$(basename "$f" .palette)" --arg name "$name" --arg bg "$bg" --arg fg "$fg" --arg a "$accent" --arg b "$accent2" --arg c "$urgent" --arg d "$ok" \
+        '{ id: $id, name: $name, bg: $bg, fg: $fg, dots: [$a, $b, $c, $d] }' )
+done | jq -sc .

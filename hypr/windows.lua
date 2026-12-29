@@ -18,5 +18,6 @@ end
 dialog("modal", { modal = true })
 dialog("mixer", { class = "^(org\\.pulseaudio\\.)?[Pp]avucontrol$" }, { 720, 480 })
 dialog("network-editor", { class = "^(nm-connection-editor|nm-applet)$" })
+dialog("settings", { title = "^hyprdots settings$" }, { 980, 700 })
 dialog("portal", { class = "^xdg-desktop-portal-gtk$" }, { 720, 480 })
 dialog("file-chooser", { title = "^(Open|Save|Select|Choose)( a| an)?( File| Files| Folder| As| Image).*$" }, { 720, 480 })

@@ -4,9 +4,9 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import qs.common
-import qs.notifications
+import qs.settings
 
-// launcher, window switcher, power and theme menu: all of them are lists in the same window
+// launcher, window switcher and power menu: all of them are lists in the same window
 Singleton {
     id: root
 
@@ -80,36 +80,12 @@ Singleton {
         ] })
     }
 
-    // --- theme, a short version until the settings panel is there
-    function theme(): void {
-        window.present({ name: "theme", prompt: Theme.ic.theme ?? "Theme", width: 384, rows: () => [
-            { text: "Palette", side: Theme.t.palette ?? "", stay: true, run: () => list.ask("palette", [Run.root + "/theme/apply.sh", "--list"]) },
-            { text: "Wallpaper", side: (Theme.t.wallpaper ?? "").replace(/.*\//, ""), stay: true, run: () => list.ask("wallpaper", ["ls", Run.root + "/walls"]) },
-            { text: "Edit theme.conf", run: () => Run.terminal(["sh", "-c", '${EDITOR:-nano} "$1"; "$2"', "sh", Run.root + "/theme/theme.conf", Run.root + "/theme/apply.sh"], "") }
-        ] })
-    }
-    Process {
-        id: list
-        property string what
-        function ask(kind, words) { what = kind; command = words; running = true }
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const names = text.split("\n").filter(n => n), what = list.what
-                const now = what === "palette" ? Theme.t.palette : (Theme.t.wallpaper ?? "").replace(/.*\//, "")
-                window.present({ name: what, prompt: what, width: 384, search: "Search…", start: Math.max(0, names.indexOf(now)), rows: () => names.map(n => ({
-                    text: n, side: n === now ? "current" : "",
-                    run: () => what === "palette" ? Run.script("theme-set", "PALETTE", n) : Run.script("wallpaper", "set", Run.root + "/walls/" + n)
-                })) })
-            }
-        }
-    }
-
     // --- keys, see hypr/keys.lua
     component Key: GlobalShortcut { appid: "hyprdots" }
     Key { name: "launcher"; description: "Launcher"; onPressed: root.toggle("launcher", root.launcher) }
     Key { name: "windows"; description: "Window switcher"; onPressed: window.open && window.name === "windows" ? window.step(1) : root.windows() }
     Key { name: "power"; description: "Power menu"; onPressed: root.toggle("power", root.power) }
-    Key { name: "theme"; description: "Theme menu"; onPressed: root.toggle("theme", root.theme) }
-    Key { name: "settings"; description: "Laptop settings"; onPressed: Notices.local("Laptop settings", "They come with stage 2.") }
-    Key { name: "night"; description: "Night light"; onPressed: Notices.local("Night light", "It comes with stage 2.") }
+    Key { name: "theme"; description: "Theme"; onPressed: Settings.toggle("Theme") }
+    Key { name: "settings"; description: "Laptop settings"; onPressed: Settings.toggle("Overview") }
+    Key { name: "night"; description: "Night light"; onPressed: Settings.toggle("Screen") }
 }

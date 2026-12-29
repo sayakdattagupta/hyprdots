@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# usage: night [off | on | auto | <1000-6500> | preview <K>]   without anything: print it
+#   on goes back to what it was before, auto is warm between NIGHT_START and NIGHT_END from theme.conf
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+UNIT=hyprdots-night.service
+FILE="$RUN/night/hypr/hyprsunset.conf"   # hyprsunset 0.4 does not accept --config, only a config folder
+mkdir -p "${FILE%/*}"
+now=$(recall night); now=${now:-off}
+warmth=$(recall warmth); warmth=${warmth:-3700}
+
+profile() { printf 'profile {\n    time = %s\n    %s\n}\n' "$1" "$2"; }
+config() { # config <off|auto|K>: hyprsunset switches between these by the clock
+    local start end i
+    if [[ $1 != auto ]]; then profile 00:00 "temperature = $1"; return; fi
+    start=$(date -d "$(conf_get NIGHT_START)" +%s) end=$(date -d "$(conf_get NIGHT_END)" +%s) || fail "NIGHT_START and NIGHT_END need times like 19:00"
+    # in and out over half an hour, in steps nobody notices
+    for i in {1..6}; do
+        profile "$(date -d "@$(( start + (i - 1) * 300 ))" +%H:%M)" "temperature = $(( 6500 - (6500 - warmth) * i / 6 ))"
+        (( i == 6 )) || profile "$(date -d "@$(( end - 1800 + i * 300 ))" +%H:%M)" "temperature = $(( warmth + (6500 - warmth) * i / 6 ))"
+    done
+    profile "$(date -d "@$end" +%H:%M)" "identity = true"
+}
+use() { # use <off|auto|K>
+    if [[ $1 == off ]]; then rm -f "$FILE"; systemctl --user stop $UNIT; return; fi   # when it ends, Hyprland drops the tint completely
+    config "$1" > "$FILE"
+    systemctl --user restart $UNIT || fail "The night light did not start"
+}
+case ${1:-} in
+    "")   echo "$now" ;;
+    off)  [[ $now == off ]] || remember night_before "$now"; use off; remember night off ;;
+    on)   [[ $now == off ]] || exit 0
+          now=$(recall night_before); [[ $now && $now != off ]] || now=$warmth
+          use "$now"; remember night "$now" ;;
+    auto) use auto; remember night auto ;;
+    preview) # while dragging
+        [[ ${2:-} =~ ^[1-6][0-9]{3}$ ]] || exit 1
+        [[ $(hyprctl hyprsunset temperature "$2" 2>/dev/null) == ok ]] || use "$2" ;;
+    run)  # the service. At login too, so the file may not be there yet
+        [[ -s $FILE ]] || config "$now" > "$FILE"
+        XDG_CONFIG_HOME="$RUN/night" exec hyprsunset ;;
+    wanted) [[ $now != off || -s $FILE ]] ;;
+    *)    [[ $1 =~ ^[1-6][0-9]{3}$ ]] || { sed -n '2,3s/^# //p' "$0" >&2; exit 1; }
+          warmth=$1; remember warmth "$1"
+          [[ $now == auto ]] || now=$1     # in auto the slider sets how warm auto gets
+          use "$now"; remember night "$now" ;;
+esac

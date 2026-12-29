@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# usage: wifi <saved | up <name> | join <name> [hidden]>
+#   join reads the password from stdin (empty if open), so it never shows up in the process list
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+export LC_ALL=C.UTF-8
+saved() { # uuid and name of every saved network, tab separated
+    local uuid
+    while IFS= read -r uuid; do
+        printf '%s\t%s\n' "$uuid" "$(nmcli -e no -g 802-11-wireless.ssid connection show uuid "$uuid")"
+    done < <(nmcli -t -f UUID,TYPE connection show | sed -n 's/:802-11-wireless$//p')
+}
+uuids_of() { NAME=$1 awk -F'\t' 'substr($0, length($1) + 2) == ENVIRON["NAME"] { print $1 }' < <(saved); }
+why() { # why <what nmcli said>: in words that help
+    case $1 in
+        *"property is invalid"*|*"invalid"*psk*) echo "That password is too short, it needs 8 characters or more" ;;
+        *ecrets*|*assword*)                      echo "Wrong password" ;;
+        *"No network with SSID"*|*"not found"*)  echo "It is out of range or switched off" ;;
+        *imeout*|*"timed out"*)                  echo "It did not answer in time" ;;
+        *"IP configuration"*)                    echo "It gave no address" ;;
+        *)                                       echo "Check the password and try again" ;;
+    esac
+}
+join() { # join <name> [hidden]
+    local ssid=$1 pass out before new
+    IFS= read -r pass || true
+    local hidden=(); [[ ${2:-} == hidden ]] && hidden=(hidden yes)
+    before=$(uuids_of "$ssid")
+    # with --ask nmcli takes the password from its input. When it asks again, the first one was wrong and there is no more
+    if out=$(nmcli --wait 40 ${pass:+--ask} device wifi connect "$ssid" "${hidden[@]}" <<< "$pass" 2>&1); then
+        echo "Connected to $ssid"
+    else
+        while IFS= read -r new; do   # do not keep a network that never worked
+            [[ -z $new ]] || grep -qxF "$new" <<< "$before" || nmcli connection delete uuid "$new" >/dev/null 2>&1
+        done < <(uuids_of "$ssid")
+        fail "Could not connect to $ssid. $(why "$out")"
+    fi
+}
+up() {
+    local uuid out
+    uuid=$(uuids_of "$1" | head -1); [[ $uuid ]] || fail "$1 is not a saved network"
+    if out=$(nmcli --wait 40 connection up uuid "$uuid" 2>&1); then echo "Connected to $1"; else fail "Could not connect to $1. $(why "$out")"; fi
+}
+case ${1:-} in
+    saved) saved | cut -f2- ;;
+    join)  [[ ${2:-} ]] || fail "It needs a name"; join "$2" "${3:-}" ;;
+    up)    up "${2:-}" ;;
+    *) sed -n '2,3s/^# //p' "$0" >&2; exit 1 ;;
+esac

@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# usage: presets <json | current | apply <name> | change <name> <setting> <value> | create <name> <copy of> | rename <old> <new> | delete <name>>
+# Power presets. Own ones are files in ~/.config/laptop-presets, shared with i3, so only settings i3 knows go in there.
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+HELPER=${HYPRDOTS_POWER_HELPER:-/usr/local/lib/laptop-power}
+PROFILE=/sys/firmware/acpi/platform_profile
+LIMITS=/sys/class/firmware-attributes/asus-armoury/attributes
+MINE="${XDG_CONFIG_HOME:-$HOME/.config}/laptop-presets"
+ACTIVE="$STATE/laptop-preset"
+BEFORE="$ACTIVE-before"   # refresh rate and keyboard light to go back to
+FIXED=("Battery saver" Quiet Balanced Performance)
+KEYS=(mode boost epp speed limits fan_cpu fan_gpu refresh keyboard)
+
+is_fixed() { local f; for f in "${FIXED[@]}"; do [[ ${1,,} == "${f,,}" ]] && return 0; done; return 1; }
+file_of()  { is_fixed "$1" && echo "$ROOT/theme/presets/$1" || echo "$MINE/$1"; }
+get()      { sed -n "s/^$2=//p" "$(file_of "$1")"; }
+current()  { local n; n=$(cat "$ACTIVE" 2>/dev/null); [[ $n && $n != */* && -f $(file_of "$n") ]] && echo "$n" || echo Balanced; }
+own()      { local f; for f in "$MINE"/*; do [[ -f $f ]] && echo "${f##*/}"; done; }
+exists()   { [[ $1 && $1 != */* && -f $(file_of "$1") ]] || fail "There is no preset called $1"; }
+mine()     { exists "$1"; ! is_fixed "$1" || fail "$1 is fixed, make a copy to change it"; }
+free_name() {
+    [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9\ _-]{0,23}$ && $1 != *" " ]] || fail "Use letters, numbers, spaces and dashes, up to 24"
+    ! is_fixed "$1" && [[ ! -e $MINE/$1 ]] || fail "$1 already exists"
+}
+check() { "$HELPER" check < <(grep -vE '^(refresh|keyboard)=') 2>&1; }
+
+json() {
+    [[ -x $HELPER ]] || { echo null; return; }
+    local name now; now=$(current)
+    {
+        for name in "${FIXED[@]}"; do echo "name=$name"; echo "fixed=1"; cat "$ROOT/theme/presets/$name"; done
+        while IFS= read -r name; do echo "name=$name"; cat "$MINE/$name"; done < <(own)
+    } | jq -Rnc --arg now "$now" --arg profile "$(cat "$PROFILE" 2>/dev/null)" \
+        --arg max "$(cat "$LIMITS"/{ppt_pl1_spl,ppt_pl2_sppt,ppt_pl3_fppt}/max_value 2>/dev/null)" '
+        reduce (inputs | select(test("^[a-z_]+=")) | [sub("=.*"; ""), sub("^[^=]*="; "")]) as [$k, $v] ([];
+            if $k == "name" then . + [{ name: $v, fixed: false, speed: "auto", refresh: "keep", keyboard: "keep" }]
+            elif $k == "fixed" then .[-1].fixed = true else .[-1][$k] = $v end)
+        | { now: $now, list: ., max: ($max | split("\n") | map(tonumber? // empty)),
+            changed: ((map(select(.name == $now))[0].mode // $profile) != $profile and $profile != "") }'
+}
+
+# Refresh rate and keyboard light need no root. A preset that changes them puts them back when you leave it.
+device() { # device <refresh|keyboard> <keep|low|off>
+    local key=$1 want=$2 before
+    before=$(sed -n "s/^$key=//p" "$BEFORE" 2>/dev/null)
+    if [[ $want == keep || -z $want ]]; then
+        [[ $before ]] || return 0
+        "$ROOT/bin/laptop" "$key" "$before"
+        sed -i "/^$key=/d" "$BEFORE"
+    else
+        [[ $before ]] || echo "$key=$("$ROOT/bin/laptop" "$key")" >> "$BEFORE"
+        "$ROOT/bin/laptop" "$key" "$want"
+    fi
+}
+apply() {
+    local err code
+    exists "$1"
+    [[ -x $HELPER ]] || fail "Run ~/.config/theme/bin/laptop-power-install once to set this up"
+    mkdir -p "$STATE"
+    err=$(grep -vE '^(refresh|keyboard)=' "$(file_of "$1")" | sudo -n "$HELPER" apply 2>&1); code=$?
+    (( code == 0 || code == 2 )) || fail "$1: ${err:-could not apply it}"
+    echo "$1" > "$ACTIVE"
+    device refresh "$(get "$1" refresh)"; device keyboard "$(get "$1" keyboard)"
+    (( code == 0 )) || fail "$1 is on, but ${err##*$'\n'}"
+}
+change() { # saved only if the helper accepts it
+    local key new err ok=""
+    mine "$1"
+    for key in "${KEYS[@]}"; do [[ $key == "$2" ]] && ok=1; done; [[ $ok ]] || fail "No such setting"
+    case $2:$3 in refresh:keep|refresh:low|keyboard:keep|keyboard:off) ;; refresh:*|keyboard:*) fail "No such value" ;; esac
+    [[ $3 != *$'\n'* ]] || fail "No such value"
+    new=$(grep -v "^$2=" "$MINE/$1"; echo "$2=$3")
+    err=$(check <<< "$new") || fail "Not changed. $err"
+    printf '%s\n' "$new" > "$MINE/$1"
+    [[ $(current) != "$1" ]] || apply "$1"
+}
+
+exec 9> "$RUN/presets.lock"
+case ${1:-} in json|current) ;; *) flock -w 15 9 || fail "Still busy with the last change" ;; esac
+case ${1:-} in
+    json)    json ;;
+    current) current ;;
+    apply)   apply "${2:-}" ;;
+    change)  change "${2:-}" "${3:-}" "${4:-}" ;;
+    create)  free_name "${2:-}"; exists "${3:-}"; mkdir -p "$MINE"; cp --no-preserve=mode "$(file_of "$3")" "$MINE/$2"; apply "$2" ;;
+    rename)  mine "${2:-}"; free_name "${3:-}"; now=$(current); mv "$MINE/$2" "$MINE/$3"; [[ $now != "$2" ]] || echo "$3" > "$ACTIVE" ;;
+    delete)  mine "${2:-}"; now=$(current); rm -f "$MINE/$2"; [[ $now != "$2" ]] || apply Balanced ;;
+    *) sed -n '2s/^# //p' "$0" >&2; exit 1 ;;
+esac
