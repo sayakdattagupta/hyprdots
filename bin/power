@@ -3,12 +3,24 @@
 HERE="$(dirname "$(readlink -f "$0")")"
 SYSTEMCTL=${HYPRDOTS_SYSTEMCTL:-systemctl}   # the tests put a stand-in here
 
+# hyprshutdown ends everything that Hyprland has started, so this script too when a key or a menu started it.
+# As a service of its own it lives long enough to do what was asked
+if [[ ${1,,} =~ ^(logout|log\ out|reboot|shutdown|shut\ down)$ && ! ${HYPRDOTS_POWER:-} ]]; then
+    keep=(); for name in PATH HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRDOTS_SYSTEMCTL; do [[ -z ${!name:-} ]] || keep+=("--setenv=$name=${!name}"); done
+    systemctl --user reset-failed hyprdots-power.service 2>/dev/null
+    exec systemd-run --user --quiet --collect --unit=hyprdots-power --slice=session.slice --setenv=HYPRDOTS_POWER=1 "${keep[@]}" "$HERE/power" "$1"
+fi
+
 # Asks every program to close, so nothing unsaved is lost silently. A window that stays means it was cancelled.
 # This happens while the session still runs, afterwards logind would refuse to reboot.
 close_all() {
     command -v hyprshutdown >/dev/null || return 0
-    hyprshutdown --no-fork --no-exit --top-label "$1" >/dev/null 2>&1
-    [[ $(hyprctl clients -j | jq 'length') == 0 ]]
+    hyprshutdown --no-fork --no-exit --top-label "$1"
+    local i
+    for (( i = 0; i < 10; i++ )); do [[ $(hyprctl clients -j | jq 'length') == 0 ]] && return 0; sleep 0.2; done
+    echo "a window is still open, so nothing more happens"
+    systemctl --user start hyprdots-wallpaper.service hyprdots-shell.service   # these were closed as well
+    return 1
 }
 case ${1,,} in
     lock)                 exec "$HERE/lock" ;;

@@ -6,7 +6,8 @@ After=graphical-session-pre.target
 [Service]
 ExecStart=/usr/bin/awww-daemon --quiet
 ExecStartPost=-%E/hyprdots/bin/wallpaper start
-Restart=on-failure
+# always: hyprshutdown closes it properly, also when the logout is cancelled then
+Restart=always
 RestartSec=1
 Slice=session.slice
 
