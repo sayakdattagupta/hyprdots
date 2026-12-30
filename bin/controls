@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# usage: controls set <NAME> <value> [<NAME> <value>...]   mouse, touchpad and keyboard, at once and for good. The names are in theme.conf
+#        controls layouts                                  all keyboard languages
+#        controls next                                     the next one of yours
+#        controls first                                    the first one, for typing passwords
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+# is this a language and a variant of it that exist? One that does not leaves no keyboard at all
+real() {
+    local l v i; IFS=, read -ra l <<< "$1"; IFS=, read -ra v <<< "$2"
+    for i in "${!l[@]}"; do
+        awk -v l="${l[i]}" -v v="${v[i]:-}" '/^!/ { part = $2; next } part == "layout" && $1 == l { a = 1 } part == "variant" && $1 == v && $2 == l ":" { b = 1 } END { exit !(a && (v == "" || b)) }' /usr/share/X11/xkb/rules/evdev.lst || return 1
+    done
+}
+several() { [[ $(conf_get KB_LAYOUT) == *,* ]]; }
+case ${1:-} in
+    set)
+        shift; (( $# >= 2 && $# % 2 == 0 )) || fail "Something is missing"
+        before=$(<"$CONF")
+        while (( $# )); do
+            case $1 in
+                TOUCHPAD_NATURAL|TOUCHPAD_TAP|TOUCHPAD_TYPING|MOUSE_NATURAL|MOUSE_ACCEL|MOUSE_LEFT|KB_NUMLOCK|KB_COMPOSE) [[ $2 == on || $2 == off ]] ;;
+                TOUCHPAD_CLICK) [[ $2 == fingers || $2 == corners ]] ;;
+                KB_CAPS)        [[ $2 =~ ^(normal|escape|control|off)$ ]] ;;
+                TOUCHPAD_SCROLL|MOUSE_SCROLL|KB_DELAY|KB_RATE) [[ $2 =~ ^[0-9]+(\.[0-9]+)?$ ]] ;;
+                KB_LAYOUT)      [[ $2 =~ ^[a-z_]+(,[a-z_]+)*$ ]] ;;
+                KB_VARIANT)     [[ $2 =~ ^[A-Za-z0-9_,-]*$ ]] ;;
+                *) false ;;
+            esac || { printf '%s\n' "$before" > "$CONF"; fail "$1 cannot be $2"; }
+            conf_set "$1" "$2"; shift 2
+        done
+        real "$(conf_get KB_LAYOUT)" "$(conf_get KB_VARIANT)" || { printf '%s\n' "$before" > "$CONF"; fail "There is no such keyboard language"; }
+        "$ROOT/theme/apply.sh" --no-reload >/dev/null && [[ $(hyprctl eval 'REINPUT()') == ok ]] && exit 0
+        printf '%s\n' "$before" > "$CONF"; "$ROOT/theme/apply.sh" --no-reload >/dev/null; hyprctl -q eval 'REINPUT()'      # back to what worked
+        fail "That did not work, so it is back to how it was" ;;
+    layouts)
+        python3 - <<'PY'
+import json, re
+part, out = "", []
+names = {}
+for line in open("/usr/share/X11/xkb/rules/evdev.lst"):
+    if line.startswith("!"): part = line[1:].strip(); continue
+    if part == "layout" and (m := re.match(r"\s+(\S+)\s+(.+)", line)): names[m[1]] = m[2].strip(); out.append({"value": m[1] + ":", "text": m[2].strip(), "note": m[1].upper()})
+    if part == "variant" and (m := re.match(r"\s+(\S+)\s+(\S+): (.+)", line)) and m[2] in names: out.append({"value": m[2] + ":" + m[1], "text": m[3].strip(), "note": m[2].upper()})
+out = [o for o in out if not o["value"].startswith("custom:")]
+print(json.dumps(sorted(out, key=lambda o: o["text"].lower()), ensure_ascii=False))
+PY
+        ;;
+    next)  ! several || hyprctl -q switchxkblayout all next ;;
+    first) ! several || hyprctl -q switchxkblayout all 0 ;;
+    *) sed -n '2,5s/^# //p' "$0" >&2; exit 1 ;;
+esac

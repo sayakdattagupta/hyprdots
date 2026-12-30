@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+# usage: sound json                             the equaliser and the noise filter, as they are set
+#        sound noise <on|off|0-100>             takes noise out of the microphone. The number is how strict it is
+#        sound eq <device> <on|off>             an equaliser for this output, every device has its own
+#        sound eq <device> <10 numbers> [keep]  in dB, from 31 Hz to 16 kHz. Heard at once, "keep" also saves them
+#        sound follow <device>                  the output has changed: use what is set for this one
+#        sound wanted|run <eq|noise>            for the services hyprdots-equaliser and hyprdots-microphone
+# Both are filters of PipeWire. WirePlumber puts them between the programs and whichever device is in use
+import cmath, json, math, os, re, subprocess, sys
+
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "hyprdots", "sound.json")
+RUN = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "hyprdots")
+RNNOISE = os.environ.get("HYPRDOTS_RNNOISE") or "/usr/lib/ladspa/librnnoise_ladspa.so"
+BANDS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
+UNITS = {"eq": "hyprdots-equaliser.service", "noise": "hyprdots-microphone.service"}
+
+
+def load():
+    try:
+        with open(STATE) as f: s = json.load(f)
+    except (OSError, ValueError): s = {}
+    noise = s.get("noise") or {}
+    return {"noise": {"on": noise.get("on") is True, "strength": noise.get("strength", 50)}, "eq": s.get("eq") or {}, "last": s.get("last", "")}
+def save(s):
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    with open(STATE + ".new", "w") as f: json.dump(s, f)
+    os.replace(STATE + ".new", STATE)
+def flat(one): return not one or not one.get("on")
+def gains_of(s, device):
+    one = s["eq"].get(device)
+    return [0.0] * len(BANDS) if flat(one) else one["gains"]
+def service(what, which): return subprocess.run(["systemctl", "--user", what, UNITS[which]], capture_output=True).returncode == 0
+def running(which): return subprocess.run(["systemctl", "--user", "is-active", "-q", UNITS[which]]).returncode == 0
+
+
+def kind_of(i): return ("bq_lowshelf", 0.7) if i == 0 else ("bq_highshelf", 0.7) if i == len(BANDS) - 1 else ("bq_peaking", 1.41)
+def before(gains):
+    """turned down by as much as the loudest part is up, or it would crackle. Bands next to each other add up"""
+    peak = 0.0
+    for k in range(121):
+        z = cmath.exp(-1j * 2 * math.pi * 20 * 1000 ** (k / 120) / 48000)
+        total = 0.0
+        for i, g in enumerate(gains):
+            if not g: continue
+            (kind, q), A, w = kind_of(i), 10 ** (g / 40), 2 * math.pi * BANDS[i] / 48000
+            c, al = math.cos(w), math.sin(w) / (2 * q)
+            if kind == "bq_peaking": b, a = (1 + al * A, -2 * c, 1 - al * A), (1 + al / A, -2 * c, 1 - al / A)
+            else:
+                r, s = 2 * math.sqrt(A) * al, 1 if kind == "bq_lowshelf" else -1
+                b = (A * ((A + 1) - s * (A - 1) * c + r), s * 2 * A * ((A - 1) - s * (A + 1) * c), A * ((A + 1) - s * (A - 1) * c - r))
+                a = ((A + 1) + s * (A - 1) * c + r, s * -2 * ((A - 1) + s * (A + 1) * c), (A + 1) + s * (A - 1) * c - r)
+            total += 20 * math.log10(abs((b[0] + b[1] * z + b[2] * z * z) / (a[0] + a[1] * z + a[2] * z * z)))
+        peak = max(peak, total)
+    return round(10 ** (-peak / 20), 4)
+def values(gains): return [("pre:Mult", before(gains))] + [(f"b{i}:Gain", g) for i, g in enumerate(gains)]
+def config(which, s):
+    if which == "eq":
+        g = gains_of(s, s["last"])
+        nodes = [f'{{ type = builtin name = pre label = linear control = {{ "Mult" = {before(g)} "Add" = 0.0 }} }}']
+        for i, freq in enumerate(BANDS):
+            kind, q = kind_of(i)
+            nodes.append(f'{{ type = builtin name = b{i} label = {kind} control = {{ "Freq" = {freq}.0 "Q" = {q} "Gain" = {g[i]} }} }}')
+        names = ["pre"] + [f"b{i}" for i in range(len(BANDS))]
+        links = " ".join(f'{{ output = "{a}:Out" input = "{b}:In" }}' for a, b in zip(names, names[1:]))
+        args = f'''node.description = "Equaliser" media.name = "Equaliser" audio.channels = 2 audio.position = [ FL FR ]
+            filter.graph = {{ nodes = [ {" ".join(nodes)} ] links = [ {links} ] }}
+            capture.props = {{ node.name = "hyprdots_eq" media.class = Audio/Sink filter.smart = true filter.smart.name = "hyprdots-eq" }}
+            playback.props = {{ node.name = "hyprdots_eq_out" node.passive = true }}'''
+    else:
+        args = f'''node.description = "Microphone without noise" media.name = "Microphone without noise" audio.rate = 48000 audio.position = [ MONO ]
+            filter.graph = {{ nodes = [ {{ type = ladspa name = rnnoise plugin = "{RNNOISE}" label = noise_suppressor_mono
+                control = {{ "VAD Threshold (%)" = {float(s["noise"]["strength"])} "VAD Grace Period (ms)" = 250 "Retroactive VAD Grace (ms)" = 0 }} }} ] }}
+            capture.props = {{ node.name = "hyprdots_mic_in" node.passive = true }}
+            playback.props = {{ node.name = "hyprdots_mic" media.class = Audio/Source filter.smart = true filter.smart.name = "hyprdots-mic" }}'''
+    return f'''context.properties = {{ log.level = 0 }}
+context.spa-libs = {{ audio.convert.* = audioconvert/libspa-audioconvert support.* = support/libspa-support }}
+context.modules = [
+    {{ name = libpipewire-module-rt args = {{ nice.level = -11 }} flags = [ ifexists nofail ] }}
+    {{ name = libpipewire-module-protocol-native }} {{ name = libpipewire-module-client-node }} {{ name = libpipewire-module-adapter }}
+    {{ name = libpipewire-module-filter-chain args = {{ {args} }} }}
+]
+'''
+
+
+def tell(node, pairs):
+    """changes a filter while it runs"""
+    try: found = json.loads(subprocess.run(["pw-dump"], capture_output=True, text=True, timeout=5).stdout)
+    except (ValueError, OSError, subprocess.TimeoutExpired): return
+    for o in found:
+        if ((o.get("info") or {}).get("props") or {}).get("node.name") == node:
+            text = " ".join(f'"{name}" {value}' for name, value in pairs)
+            subprocess.run(["pw-cli", "set-param", str(o["id"]), "Props", f"{{ params = [ {text} ] }}"], capture_output=True, timeout=5)
+
+
+def settle(s):
+    """the services run while something needs them"""
+    wanted = {"eq": any(not flat(o) for o in s["eq"].values()), "noise": s["noise"]["on"]}
+    for which, want in wanted.items():
+        if want and not running(which):
+            if not service("restart", which): sys.exit("It could not be started")
+        elif not want and running(which): service("stop", which)
+    return wanted
+
+
+def number(text, low, high):
+    if not re.fullmatch(r"-?\d+(\.\d+)?", text): sys.exit("That is not a number")
+    return max(low, min(high, round(float(text), 1)))
+
+
+def main(a):
+    s = load()
+    if a == ["json"]:
+        print(json.dumps({"noise": s["noise"], "eq": s["eq"], "ready": os.path.exists(RNNOISE), "bands": BANDS}))
+    elif len(a) == 2 and a[0] == "noise":
+        if a[1] in ("on", "off"):
+            if a[1] == "on" and not os.path.exists(RNNOISE): sys.exit("It needs a package:  sudo pacman -S noise-suppression-for-voice")
+            s["noise"]["on"] = a[1] == "on"
+        else: s["noise"]["strength"] = int(number(a[1], 0, 99))
+        save(s); settle(s)
+        if a[1] not in ("on", "off") and s["noise"]["on"]: tell("hyprdots_mic", [("rnnoise:VAD Threshold (%)", float(s["noise"]["strength"]))])
+    elif len(a) >= 3 and a[0] == "eq" and re.fullmatch(r"[\w.:+-]+", a[1]):
+        one = s["eq"].setdefault(a[1], {"on": False, "gains": [0.0] * len(BANDS)})
+        s["last"] = a[1]
+        if a[2:] in (["on"], ["off"]):
+            one["on"] = a[2] == "on"
+            save(s); settle(s); tell("hyprdots_eq", values(gains_of(s, a[1])))
+        elif len(a) in (12, 13) and a[12:] in ([], ["keep"]):
+            one["gains"] = [number(v, -12, 12) for v in a[2:12]]
+            if a[12:]: save(s)
+            if one["on"]: tell("hyprdots_eq", values(one["gains"]))
+        else: sys.exit(1)
+    elif len(a) == 2 and a[0] == "follow":
+        if s["last"] != a[1]: s["last"] = a[1]; save(s)
+        if running("eq"): tell("hyprdots_eq", values(gains_of(s, a[1])))
+    elif len(a) == 2 and a[0] == "wanted" and a[1] in UNITS:
+        sys.exit(0 if (any(not flat(o) for o in s["eq"].values()) if a[1] == "eq" else s["noise"]["on"] and os.path.exists(RNNOISE)) else 1)
+    elif len(a) == 2 and a[0] == "run" and a[1] in UNITS:
+        os.makedirs(RUN, exist_ok=True)
+        path = os.path.join(RUN, f"sound-{a[1]}.conf")
+        with open(path, "w") as f: f.write(config(a[1], s))
+        os.execvp("pipewire", ["pipewire", "-c", path])
+    else:
+        with open(__file__) as f: sys.exit("".join(line[2:] for line in f.readlines()[1:8]))
+
+
+main(sys.argv[1:])

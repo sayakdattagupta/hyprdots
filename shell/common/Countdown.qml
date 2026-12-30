@@ -69,7 +69,7 @@ Singleton {
         for (const t of over) {
             const late = now - t.end > 60000      // the laptop was asleep or off
             Notices.add({ key: Notices.nextKey++, notification: null, app: "hyprdots", tag: "timer " + t.id, title: t.name || "Timer",
-                          body: t.clock || late ? "It was due at " + Qt.formatTime(new Date(t.end), "HH:mm") : length(t.end - t.start) + " are over", icon: "", image: "", urgency: 1, count: 1, value: -1, seconds: 0, time: now, actions: false })
+                          body: t.clock || late ? "It was due at " + Theme.time(new Date(t.end)) : length(t.end - t.start) + " are over", icon: "", image: "", urgency: 1, count: 1, value: -1, seconds: 0, time: now, actions: false })
         }
         Run.command(["pw-play", "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga"], "")
     }

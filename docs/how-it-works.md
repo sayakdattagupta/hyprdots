@@ -177,6 +177,11 @@ everything is in one file, `bin/updates`. it needs nothing but python and pacman
 | settings: wi-fi, bluetooth, security | `WifiPage.qml`, `BluetoothPage.qml`, `SecurityPage.qml`, what they know is in `NetState.qml`. the lists are the ones from the bar | `wifi`, `bluetooth`, `network` | networkmanager, bluez, firewalld, systemd-resolved |
 | settings: sharing | `SharingPage.qml`, `QrCode.qml` | `sharing` | networkmanager |
 | settings: screen | `SettingsWindow.qml`, `Screens.qml`, `KeepIt.qml` | `laptop`, `screens`, `screen-try`, `night` | hyprland, hyprsunset |
+| settings: sound | `SoundPage.qml`, `EqBand.qml`, `common/Tone.qml` | `sound` | pipewire, through `hyprdots-equaliser` and `hyprdots-microphone` |
+| settings: default programs, startup | `DefaultsPage.qml`, `StartupPage.qml` | `defaults`, `startup` | `~/.config/hyprland-mimeapps.list`, `~/.config/autostart`, systemd |
+| settings: notifications | `NoticesPage.qml`, `notifications/Notices.qml` | | kept in the state folder of quickshell |
+| settings: pointer, keyboard | `PointerPage.qml`, `KeyboardPage.qml`, `ControlState.qml`, `common/Languages.qml` | `controls`, `pointer` | theme.conf, `hypr/input.lua` |
+| settings: date and time | `TimePage.qml` | `clock`, `theme-set` | systemd-timedated |
 | settings: printing, scanning | `PrintingPage.qml`, `ScanningPage.qml` | `printing`, `scan`, `paper.py` | cups, sane |
 | settings: power, sleep and lid | `SettingsWindow.qml`, `Editor.qml`, `FanCurve.qml` | `presets`, `charge`, `sleep-set` | laptop-power, hypridle |
 | settings: battery | `BatteryPage.qml`, `ChargeGraph.qml` | `battery`, `charge` | upower, `/sys` |

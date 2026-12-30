@@ -13,6 +13,10 @@
     "bar_style": "{{bar_style}}", "bar_position": "{{bar_position}}", "bar_height": {{bar_height}}, "bar_border": {{bar_border}},
     "bar_opacity": {{bar_opacity}}, "popup_opacity": {{popup_opacity}},
     "bar_modules": "{{bar_modules}}", "ws_style": "{{ws_style}}",
+    "input": { "TOUCHPAD_NATURAL": {{touchpad_natural}}, "TOUCHPAD_TAP": {{touchpad_tap}}, "TOUCHPAD_TYPING": {{touchpad_typing}}, "TOUCHPAD_CLICK": "{{touchpad_click}}", "TOUCHPAD_SCROLL": {{touchpad_scroll}},
+               "MOUSE_NATURAL": {{mouse_natural}}, "MOUSE_ACCEL": {{mouse_accel}}, "MOUSE_LEFT": {{mouse_left}}, "MOUSE_SCROLL": {{mouse_scroll}},
+               "KB_LAYOUT": "{{kb_layout}}", "KB_VARIANT": "{{kb_variant}}", "KB_CAPS": "{{kb_caps}}", "KB_COMPOSE": {{kb_compose}}, "KB_NUMLOCK": {{kb_numlock}}, "KB_DELAY": {{kb_delay}}, "KB_RATE": {{kb_rate}} },
+    "twelve": {{clock_twelve}},
     "clock_format": "{{clock_format}}", "clock_format_alt": "{{clock_format_alt}}",
     "ic": { {{icons_json}} }
 }

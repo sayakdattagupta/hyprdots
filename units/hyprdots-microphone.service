@@ -1,0 +1,16 @@
+[Unit]
+Description=hyprdots: noise filter for the microphone
+PartOf=hyprland-session.target
+After=graphical-session-pre.target pipewire.service wireplumber.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+ExecCondition=%E/hyprdots/bin/sound wanted noise
+ExecStart=%E/hyprdots/bin/sound run noise
+Restart=on-failure
+RestartSec=2
+Slice=session.slice
+
+[Install]
+WantedBy=hyprland-session.target

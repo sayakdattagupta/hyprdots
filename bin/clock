@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# usage: clock json            the time zone, and whether the clock is set over the internet
+#        clock zones           all time zones, with how far they are from UTC now
+#        clock zone <name>     asks for the password, like the next one
+#        clock auto <on|off>
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+export LC_ALL=C.UTF-8
+names() { { echo UTC; grep -v "^#" /usr/share/zoneinfo/zone.tab | cut -f3; } | sort; }
+case ${1:-} in
+    json)  timedatectl show | jq -Rnc '[inputs | split("=") | { (.[0]): .[1] }] | add | { zone: .Timezone, auto: (.NTP == "yes"), synced: (.NTPSynchronized == "yes"), can: (.CanNTP == "yes") }' ;;
+    zones) python3 -c '
+import json, sys, zoneinfo
+from datetime import datetime, timezone
+out = []
+for name in sys.stdin.read().split():
+    try: m = int(datetime.now(zoneinfo.ZoneInfo(name)).utcoffset().total_seconds() // 60)
+    except Exception: continue
+    out.append({"value": name, "text": name.replace("_", " ").replace("/", ", "), "note": "UTC%s%d%s" % ("-" if m < 0 else "+", abs(m) // 60, ":%02d" % (abs(m) % 60) if m % 60 else "")})
+print(json.dumps(out))' < <(names) ;;
+    zone)  names | grep -qxF -- "${2:-}" || fail "There is no such time zone"
+           timedatectl set-timezone "$2" >/dev/null 2>&1 || fail "Nothing was changed" ;;
+    auto)  [[ ${2:-} == on || ${2:-} == off ]] || exit 1
+           timedatectl set-ntp "$([[ $2 == on ]] && echo true || echo false)" >/dev/null 2>&1 || fail "Nothing was changed" ;;
+    *) sed -n '2,5s/^# //p' "$0" >&2; exit 1 ;;
+esac

@@ -21,7 +21,7 @@ later:
 - running `./install.sh` again updates everything but keeps your installed `theme.conf`. use `./install.sh --fresh` to replace that with the one from the repository too
 - if i3dots is installed, the first run takes over its fonts, scale, wallpaper and bar settings. the power presets and the charge limit are the same in both
 
-optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot, qrencode also for sharing wi-fi as a code), usbmuxd (internet from an iphone), gvfs-afc (files of an iphone), firewalld (firewall), networkmanager-openvpn (openvpn files, wireguard works without), pavucontrol (mixer), nm-connection-editor, neovim, fastfetch, firefox
+optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot, qrencode also for sharing wi-fi as a code), usbmuxd (internet from an iphone), gvfs-afc (files of an iphone), noise-suppression-for-voice (microphone without noise), firewalld (firewall), networkmanager-openvpn (openvpn files, wireguard works without), pavucontrol (mixer), nm-connection-editor, neovim, fastfetch, firefox
 
 ### moving to a new system
 - `~/.config/hyprdots/bin/backup save` packs what is yours into one file: settings, looks, palettes, wallpapers, calendars, sleep and lid, power presets, the charge limit and the list of installed programs. with `--network` also wi-fi with its passwords, vpns and the firewall
@@ -121,6 +121,15 @@ everything can be used without a mouse. the first arrow key shows a frame around
 - word, excel, powerpoint and opendocument files open in libreoffice, `.csv` too. it follows the theme by itself, the pages stay white like on paper
 - neovim: `y` copies to the clipboard, and so does selecting with the mouse or `ctrl+c` on a selection. your own `init.lua` is not touched
 - which program opens what is in `~/.config/hyprland-mimeapps.list`, it only counts in this session. the copy in the repository is `theme/apps/mimeapps.list`
+
+### programs, sound, keyboard, time
+all in the settings:
+- **default programs**: what opens links, pictures, pdfs and so on. `single file types` takes any ending, also ones nobody knows (`.xyz`), and links like `magnet:`, with any program or a command of your own. your choices are in `~/.config/hyprdots/defaults.list` and survive an update of hyprdots
+- **startup**: programs that start when you log in, only under hyprland. in a terminal: `~/.config/hyprdots/bin/startup`
+- **notifications**: quiet hours, and for each program whether it pops up, only goes to the list, or is left out. important ones always show up, unless the program is off
+- **sound**: devices, noise removal for the microphone, and an equaliser that each device has for itself. both work in every program and only run when they are switched on. recordings of the screen are made without the equaliser
+- **pointer and keyboard**: scrolling, tapping, right click, acceleration, caps lock, a compose key for é and ñ, repeat rate, and more than one keyboard language. `alt+i` or `super+i` switches between them, the bar shows which one is on. the lock screen always begins with the first
+- **date and time**: time zone, 12 or 24 hours, and what the clock in the bar shows. the login screen follows after `./setup login`
 
 ### network
 in the settings under `network`, with a tab each for `wi-fi`, `bluetooth`, `sharing` and `security`. for every saved wi-fi network:

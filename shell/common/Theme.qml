@@ -71,6 +71,13 @@ Singleton {
     readonly property string wallpaper: { const w = t.wallpaper ?? ""; return !w ? "" : "file://" + (w[0] === "/" ? w : Quickshell.shellPath("../" + w)) }
     readonly property real overshoot: layer[1] === "bouncy" ? 2.2 : 1.0
 
+    // a time as you want to see it: from a date, or from "18:30"
+    readonly property bool twelve: t.twelve ?? false
+    function time(at: var): string {
+        if (typeof at !== "string") return Qt.formatTime(at, twelve ? "h:mm AP" : "HH:mm")
+        const m = at.match(/^(\d\d?):(\d\d)$/)
+        return !twelve || !m ? at : ((Number(m[1]) + 11) % 12 + 1) + ":" + m[2] + (Number(m[1]) % 24 < 12 ? " AM" : " PM")
+    }
     function bullet(on: bool): string { return round ? (on ? "● " : "○ ") : (on ? "■ " : "□ ") }
     function alpha(c: color, a: real): color { return Qt.rgba(c.r, c.g, c.b, a) }
 

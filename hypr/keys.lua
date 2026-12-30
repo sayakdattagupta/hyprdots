@@ -33,7 +33,7 @@ end
 -- programs
 section("Programs")
 bind("MOD + Return", "Terminal", run(terminal))
-bind("MOD + SHIFT + Return", "Files", run("thunar"))
+bind("MOD + SHIFT + Return", "Files", run(bin .. "defaults files"))
 -- with both keys, some keyboards swap them
 for _, key in ipairs({ "ALT", "SUPER" }) do bind(key .. " + space", "Search", shell("search", bin .. "fuzzel")) end
 bind("MOD + D", "Launcher", shell("launcher", bin .. "fuzzel"))
@@ -57,6 +57,7 @@ bind("MOD + SHIFT + N", "Night light", shell("night"))
 section("Session")
 for _, key in ipairs({ "ALT", "SUPER" }) do bind(key .. " + B", "Bar with the keyboard", shell("bar")) end
 section("Notifications")
+for _, key in ipairs({ "ALT", "SUPER" }) do bind(key .. " + I", "Next keyboard language", run(bin .. "controls next")) end
 bind("MOD + CTRL + N", "Answer the notification on the screen", shell("notifications-answer"))
 bind("MOD + N", "Notifications", shell("notifications"))
 bind("MOD + SHIFT + M", "Close all notifications", shell("notifications-close"))

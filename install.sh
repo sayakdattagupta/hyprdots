@@ -90,7 +90,7 @@ mkdir -p "$data/themes" "$data/icons" "$data/applications"
 ln -sfn "$DEST/generated/gtk" "$data/themes/hyprdots"
 ln -sfn "$DEST/generated/icons" "$data/icons/hyprdots"
 cp "$SRC/theme/apps/"*.desktop "$data/applications/"
-cp "$SRC/theme/apps/mimeapps.list" "$CONFIG/hyprland-mimeapps.list"   # which program opens what, only used under Hyprland
+"$DEST/bin/defaults" write   # hyprland-mimeapps.list: which program opens what, only used under Hyprland
 mkdir -p "$UNITS/dunst.service.d" "$UNITS/hyprland-session.target.d"
 (cd "$SRC/units" && cp *.service "$UNITS/" && cp dunst.service.d/hyprdots.conf "$UNITS/dunst.service.d/" \
     && cp hyprland-session.target.d/hyprdots.conf "$UNITS/hyprland-session.target.d/")
@@ -99,7 +99,7 @@ for a in picom nm-applet; do ln -sfn /dev/null "$UNITS/app-$(systemd-escape "$a"
 
 "$DEST/theme/apply.sh" --no-reload
 systemctl --user daemon-reload
-systemctl --user -q enable hyprdots-{session,shell,wallpaper,idle,lid,night,clipboard,guard}.service
+systemctl --user -q enable hyprdots-{session,shell,wallpaper,idle,lid,night,clipboard,guard,equaliser,microphone}.service
 
 # checking runs the config, so keep it away from the session you are in
 empty=$(mktemp -d); trap 'rm -rf "$empty"' EXIT

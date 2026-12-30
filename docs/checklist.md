@@ -63,6 +63,11 @@ Done and tested in a sandbox unless noted. "real" means it still has to be tried
 - [x] Wi-Fi and Bluetooth in the settings, the same lists as in the bar
 - [x] tabs for Wi-Fi, Bluetooth, sharing and security. Bar and settings can search at the same time
 - [x] options of saved networks, tested with a real NetworkManager and a pretend router in a network of their own (this laptop: real)
+- [x] default programs, startup programs (starting one at a real login: real)
+- [x] quiet hours and muted programs
+- [x] equaliser and noise removal, measured with test tones and speech in a sound system of their own (real devices: real)
+- [x] pointer and keyboard options, keyboard languages (switching with a real keyboard: real)
+- [x] time zone (changing it asks for the password: real), 12 or 24 hours in the bar, on the lock screen and in the calendar
 - [x] phones, sticks and drives in the bar, open and eject (menu and logic tested with pretend devices, real ones: real)
 - [x] login pages of networks, your own address for one (tested with a pretend network and page, a real one: real)
 - [x] company Wi-Fi: the saved settings are tested with a real NetworkManager, joining only with a pretend one (real)

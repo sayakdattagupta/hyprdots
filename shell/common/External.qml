@@ -30,7 +30,7 @@ Singleton {
         busy = what + " " + id; status = ""; bad = false
         Run.job(["plugged", what, id], "", (ok, text) => { busy = ""; bad = !ok; status = ok ? "" : text.trim(); if (ok) done(text.trim()); load() })
     }
-    function open(id: string, then: var): void { run("open", id, where => { Run.command(["thunar", where], ""); then() }) }
+    function open(id: string, then: var): void { run("open", id, where => { Run.script("defaults", "files", where); then() }) }
     function eject(device: var): void { const name = device.name; run("eject", device.id, () => status = "You can unplug " + name + " now") }
 
     Component.onCompleted: load()

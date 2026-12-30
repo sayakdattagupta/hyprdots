@@ -8,7 +8,7 @@ import qs.common
 // playing on several devices at once, see bin/outputs
 Singleton {
     id: root
-    readonly property var all: Pipewire.nodes.values.filter(n => n.type === PwNodeType.AudioSink)
+    readonly property var all: Pipewire.nodes.values.filter(n => n.type === PwNodeType.AudioSink && !isInner(n))
     readonly property bool several: isMulti(Pipewire.defaultAudioSink)
     property var chosen: []        // names of the devices, also the ones that are gone for a moment
     readonly property int here: all.filter(n => chosen.includes(n.name)).length
@@ -16,8 +16,8 @@ Singleton {
     property string error: ""
 
     function isMulti(node: var): bool { return /^hyprdots_multi_/.test(node?.name ?? "") }
-    // the streams PipeWire makes from the shared output to each device
-    function isInner(node: var): bool { return /^output\.hyprdots_multi_/.test(node.name ?? "") }
+    // the streams PipeWire makes from the shared output to each device, and the parts of our filters, see bin/sound
+    function isInner(node: var): bool { return /^(output\.hyprdots_multi_|hyprdots_(eq|mic))/.test(node.name ?? "") }
 
     function run(words: var): void {
         if (busy) return

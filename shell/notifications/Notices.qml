@@ -18,6 +18,38 @@ Singleton {
     onPopupsChanged: if (!popups.length) steered = false
     onSteeredChanged: if (steered) Drops.close(), Drops.bar = ""
     onQuietChanged: save()
+    // --- quiet hours, and programs that may not pop up
+    property bool timed: false
+    property string from: "22:00"
+    property string to: "07:00"
+    property real skip: 0              // switched off by hand during the quiet hours: until then
+    property var rules: ({})           // { program: "list" or "off" }
+    property var seen: []              // programs that have sent something
+    property bool resting: false       // it is one of the quiet hours
+    readonly property bool still: quiet || resting
+    readonly property string own: JSON.stringify({ timed, from, to, skip, rules, seen })
+    onOwnChanged: { if (loaded) rulesFile.setText(own); check() }
+    function minutes(text: string): int { const [h, m] = text.split(":").map(Number); return h * 60 + m }
+    function check(): void {
+        const now = new Date(), m = now.getHours() * 60 + now.getMinutes(), a = minutes(from), b = minutes(to)
+        resting = timed && a !== b && (a < b ? m >= a && m < b : m >= a || m < b) && now.getTime() >= skip
+    }
+    function setStill(on: bool): void {
+        if (on) { quiet = true; return }
+        quiet = false
+        if (!resting) return
+        const end = new Date(); end.setHours(0, minutes(to), 0, 0)
+        if (end.getTime() <= Date.now()) end.setDate(end.getDate() + 1)
+        skip = end.getTime()
+    }
+    function rule(app: string, value: string): void { const r = Object.assign({}, rules); if (value === "show") delete r[app]; else r[app] = value; rules = r }
+    Timer { interval: 15000; repeat: true; running: root.timed; onTriggered: root.check() }
+    FileView {
+        id: rulesFile
+        path: Quickshell.statePath("quiet.json")
+        blockLoading: true; printErrors: false
+        onLoaded: { try { const j = JSON.parse(text()); for (const k of ["timed", "from", "to", "skip", "rules", "seen"]) if (j[k] !== undefined) root[k] = j[k] } catch (e) {} root.check() }
+    }
     onHistoryChanged: save()
 
     // both survive a restart of the shell
@@ -52,13 +84,22 @@ Singleton {
     function tag(n: var): string { return n.hints["x-canonical-private-synchronous"] ?? n.hints["x-dunst-stack-tag"] ?? "" }
 
     function add(entry: var): void {
+        if (entry.app && entry.app !== "hyprdots") {
+            if (!seen.includes(entry.app)) seen = [entry.app, ...seen].slice(0, 40)
+            const rule = rules[entry.app]
+            if (rule) {
+                if (rule === "list") remember(entry)
+                if (entry.notification) entry.notification.dismiss()
+                return
+            }
+        }
         // the same text again counts up, the same tag replaces
         const same = popups.find(p => p.app === entry.app && (entry.tag ? p.tag === entry.tag : p.title === entry.title && p.body === entry.body))
         if (same) {
             entry.count = entry.tag ? 1 : same.count + 1
             drop(same, false)
         }
-        if (quiet && entry.urgency !== NotificationUrgency.Critical && entry.app !== "hyprdots") {
+        if (still && entry.urgency !== NotificationUrgency.Critical && entry.app !== "hyprdots") {
             remember(entry)
             if (entry.notification) entry.notification.dismiss()
             return
@@ -93,7 +134,7 @@ Singleton {
         onNotification: n => {
             n.tracked = true
             const entry = {
-                key: root.nextKey++, notification: n, time: Date.now(), actions: n.actions.length > 0, file: n.appName === "hyprdots" ? n.hints["x-hyprdots-file"] ?? "" : "", app: n.appName, tag: root.tag(n), title: n.summary, body: n.body,
+                key: root.nextKey++, notification: n, time: Date.now(), actions: n.actions.length > 0, file: n.appName === "hyprdots" ? n.hints["x-hyprdots-file"] ?? "" : "", app: n.appName || n.desktopEntry, tag: root.tag(n), title: n.summary, body: n.body,
                 icon: n.appIcon, image: n.image, urgency: n.urgency, count: 1, value: n.hints["value"] ?? -1,
                 seconds: root.stay(n)
             }

@@ -65,7 +65,7 @@ Item {
                     border { width: Dates.chosen(event) ? 1 : 0; color: Theme.accent }
                     Rectangle { width: 3; height: parent.height; color: bar.ink }
                     // short, so more of the title fits: 9:30, or 15 for a full hour
-                    Label { id: time; x: 8; height: parent.height; font.pixelSize: Theme.smallPx - 1; color: Theme.fgDim; text: bar.modelData.big ? "" : bar.event.start.replace(/^0/, "").replace(":00", "") }
+                    Label { id: time; x: 8; height: parent.height; font.pixelSize: Theme.smallPx - 1; color: Theme.fgDim; text: bar.modelData.big ? "" : Theme.time(bar.event.start).replace(/^0/, "").replace(":00", "").replace(" AM", "a").replace(" PM", "p") }
                     Label { x: 8 + (time.text ? time.implicitWidth + 6 : 0); width: parent.width - x - 2; height: parent.height; elide: Text.ElideRight; font.pixelSize: Theme.smallPx; text: bar.event.title }
                     MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Dates.edit(bar.event, "") }
                 }

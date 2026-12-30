@@ -13,7 +13,7 @@ Column {
             required property var modelData
             readonly property var t: Countdown.list.find(t => t.id === modelData) ?? null
             width: root.width; height: 36
-            Label { width: parent.width - side.width - 10; height: parent.height; elide: Text.ElideRight; text: line.t?.name || "Until " + Qt.formatTime(new Date(line.t?.end ?? 0), "HH:mm") }
+            Label { width: parent.width - side.width - 10; height: parent.height; elide: Text.ElideRight; text: line.t?.name || "Until " + Theme.time(new Date(line.t?.end ?? 0)) }
             Row {
                 id: side
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter } spacing: 8

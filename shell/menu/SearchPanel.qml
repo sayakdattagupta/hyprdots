@@ -140,10 +140,10 @@ Overlay {
         if (!/^timers?\b/i.test(typed)) return []
         const row = (text, side, key, run) => ({ key: "timer " + key, type: "timer", fits: 70, text, side, glyph: Theme.ic.timer ?? "", run })
         const t = Countdown.read(typed)
-        if (t) return [row(t.name ? "Timer: " + t.name : "Timer", (t.clock ? "in " : "") + Countdown.length(t.ms) + ", until " + Qt.formatTime(new Date(t.end || Date.now() + t.ms), "HH:mm"), "new", () => Countdown.start(Countdown.read("timer " + (t.clock ? Qt.formatTime(new Date(t.end), "HH:mm") + " " + t.name : t.ms / 1000 + "s " + t.name)) ?? t))]
+        if (t) return [row(t.name ? "Timer: " + t.name : "Timer", (t.clock ? "in " : "") + Countdown.length(t.ms) + ", until " + Theme.time(new Date(t.end || Date.now() + t.ms)), "new", () => Countdown.start(Countdown.read("timer " + (t.clock ? Theme.time(new Date(t.end)) + " " + t.name : t.ms / 1000 + "s " + t.name)) ?? t))]
         if (!/^timers?$/i.test(typed)) return []
-        return [...Countdown.list.map(t => row("Stop " + (t.name || "timer"), "until " + Qt.formatTime(new Date(t.end), "HH:mm"), t.id, () => Countdown.stop(t.id))),
-                ...[5, 10, 25].map(n => row("Timer " + n + " min", "until " + Qt.formatTime(new Date(Date.now() + n * 60000), "HH:mm"), "quick" + n, () => Countdown.start({ ms: n * 60000, end: 0, name: "", clock: false })))]
+        return [...Countdown.list.map(t => row("Stop " + (t.name || "timer"), "until " + Theme.time(new Date(t.end)), t.id, () => Countdown.stop(t.id))),
+                ...[5, 10, 25].map(n => row("Timer " + n + " min", "until " + Theme.time(new Date(Date.now() + n * 60000)), "quick" + n, () => Countdown.start({ ms: n * 60000, end: 0, name: "", clock: false })))]
     }
     readonly property var rows: {
         if (faces) return []

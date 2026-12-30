@@ -7,6 +7,6 @@ if [[ $1 == mouse ]]; then
     hyprctl -q eval "hl.config({ input = { sensitivity = $speed } })"
 else
     while IFS= read -r name; do hyprctl -q eval "hl.device({ name = \"$name\", sensitivity = $speed })"; done \
-        < <(hyprctl devices -j | jq -r '.mice[].name | select(test("touchpad|trackpad"))')
+        < <(hyprctl devices -j | sed 's/: none\b/: null/' | jq -r '.mice[].name | select(test("touchpad|trackpad"))')
 fi
-[[ ${3:-} != keep ]] || { conf_set "${1^^}_SPEED" "$speed"; "$ROOT/theme/apply.sh" --no-reload >/dev/null; }
+[[ ${3:-} != keep ]] || { conf_set "${1^^}_SPEED" "$speed"; "$ROOT/theme/apply.sh" --no-reload >/dev/null; hyprctl -q eval "REINPUT()"; }

@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+# usage: defaults json                which program opens what, and what else could
+#        defaults set <kind> <id>     id: name of a .desktop file. "-" goes back to the one that came with hyprdots
+#        defaults types               every file type there is, with its endings
+#        defaults one <type> <id>     for a single one: image/png, .xyz for an ending nobody knows yet, or magnet: for links.
+#                                     "-" goes back. Instead of a program also: "run <command>"
+#        defaults files [<folder>]    opens the file manager
+#        defaults write               makes ~/.config/hyprland-mimeapps.list from the included list and your choices
+# Only counts under Hyprland, i3 has its own list
+import hashlib, json, os, re, shlex, shutil, subprocess, sys
+from xml.sax.saxutils import escape
+
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+CONFIG = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+OWN, OUT, INCLUDED = os.path.join(CONFIG, "hyprdots", "defaults.list"), os.path.join(CONFIG, "hyprland-mimeapps.list"), os.path.join(ROOT, "theme", "apps", "mimeapps.list")
+DATA = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+MIME = os.path.join(DATA, "mime")
+NEW = "application/x-hyprdots-"        # types for endings that had none
+# the first type decides which programs are offered
+KINDS = {
+    "browser": ("Web browser", ["x-scheme-handler/https", "x-scheme-handler/http", "text/html", "application/xhtml+xml"]),
+    "mail": ("E-mail", ["x-scheme-handler/mailto"]),
+    "files": ("Files", ["inode/directory"]),
+    "pictures": ("Pictures", ["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/heif", "image/jxl", "image/bmp", "image/tiff", "image/svg+xml", "image/x-portable-pixmap"]),
+    "videos": ("Videos", ["video/mp4", "video/x-matroska", "video/matroska", "video/vnd.avi", "video/x-ms-wmv", "video/webm", "video/quicktime", "video/x-msvideo", "video/mpeg", "video/ogg", "video/x-flv", "video/3gpp"]),
+    "music": ("Music", ["audio/mpeg", "audio/matroska", "audio/flac", "audio/ogg", "audio/opus", "audio/x-opus+ogg", "audio/x-vorbis+ogg", "audio/mp4", "audio/aac", "audio/x-wav", "audio/vnd.wave", "audio/x-m4a"]),
+    "pdf": ("PDF", ["application/pdf", "application/epub+zip", "application/oxps", "application/x-fictionbook+xml"]),
+    "text": ("Text and code", ["text/plain", "text/markdown", "text/x-python", "text/x-shellscript", "text/javascript", "text/x-java", "text/x-tex", "text/rust", "text/x-go", "application/sql", "text/x-csrc", "text/x-c++src", "text/x-chdr", "application/json", "application/x-shellscript", "application/toml", "application/yaml", "text/x-lua", "text/css", "application/javascript", "text/x-log", "application/xml"]),
+    "documents": ("Documents", ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/msword", "application/vnd.oasis.opendocument.text", "application/rtf", "text/rtf"]),
+    "sheets": ("Spreadsheets", ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel", "application/vnd.oasis.opendocument.spreadsheet", "text/csv", "text/tab-separated-values"]),
+    "slides": ("Presentations", ["application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/vnd.ms-powerpoint", "application/vnd.oasis.opendocument.presentation"]),
+    "archives": ("Archives", ["application/zip", "application/x-tar", "application/gzip", "application/x-compressed-tar", "application/x-bzip2-compressed-tar", "application/x-xz-compressed-tar", "application/x-zstd-compressed-tar", "application/x-7z-compressed", "application/vnd.rar", "application/zstd"]),
+}
+
+
+def read(path, part="Default Applications"):
+    out, at = {}, ""
+    try:
+        with open(path) as f:
+            for line in f:
+                line = line.strip()
+                if line.startswith("["): at = line.strip("[]")
+                elif "=" in line and not line.startswith("#") and at == part: kind, app = line.split("=", 1); out[kind] = app.rstrip(";")
+    except OSError: pass
+    return out
+def singles(): return read(OWN, "Single")
+def put(path, chosen, single=None):
+    with open(path + ".new", "w") as f:
+        f.write("[Default Applications]\n" + "".join(f"{k}={v}\n" for k, v in chosen.items()))
+        if single: f.write("[Single]\n" + "".join(f"{k}={v}\n" for k, v in single.items()))
+    os.replace(path + ".new", path)
+def write(): put(OUT, {**read(INCLUDED), **read(OWN), **singles()})
+
+
+def endings():
+    """type: its endings, the usual ones first"""
+    found = {}
+    for folder in [MIME] + [os.path.join(d, "mime") for d in (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")]:
+        try:
+            with open(os.path.join(folder, "globs2")) as f:
+                for line in f:
+                    if line.startswith("#"): continue
+                    weight, kind, glob = line.strip().split(":")[:3]
+                    if re.fullmatch(r"\*\.[^*?\[\]]+", glob) and glob[1:] not in found.setdefault(kind, []): found[kind].append(glob[1:])
+        except OSError: pass
+    return found
+def new_type(ending):
+    """tells the system about an ending that has no type yet"""
+    name = NEW + re.sub(r"[^a-z0-9]", "-", ending[1:].lower())
+    os.makedirs(os.path.join(MIME, "packages"), exist_ok=True)
+    with open(package(name), "w") as f:
+        f.write(f'<?xml version="1.0" encoding="UTF-8"?>\n<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">\n  <mime-type type="{name}"><comment>{escape(ending[1:].upper())} file</comment><glob pattern="*{escape(ending)}"/></mime-type>\n</mime-info>\n')
+    subprocess.run(["update-mime-database", MIME], capture_output=True)
+    return name
+def package(name): return os.path.join(MIME, "packages", "hyprdots-" + name.removeprefix(NEW) + ".xml")
+def command_app(command):
+    """a program made of a command, hidden in the menus. The file comes at the end, or where %f is"""
+    try: words = shlex.split(command)
+    except ValueError: sys.exit("There is a quotation mark missing")
+    if not words or not shutil.which(os.path.expanduser(words[0])): sys.exit(f"There is no command called {words[0] if words else ''}")
+    words[0] = os.path.expanduser(words[0])
+    quoted = ['"' + re.sub(r'(["`$\\\\])', r"\\\1", w).replace("%", "%%").replace("\\", "\\\\") + '"' if re.search(r"[^\w@+=:,./-]", w) and w not in ("%f", "%u") else w for w in words]
+    if not {"%f", "%u"} & set(words): quoted.append("%f")
+    name = f"hyprdots-own-{hashlib.sha256(command.encode()).hexdigest()[:10]}.desktop"
+    os.makedirs(os.path.join(DATA, "applications"), exist_ok=True)
+    with open(os.path.join(DATA, "applications", name), "w") as f:
+        f.write(f"[Desktop Entry]\nType=Application\nName={command}\nExec={' '.join(quoted)}\nNoDisplay=true\n")
+    return name
+def tidy(before):
+    """types and programs that were made here and that nothing uses any more"""
+    used, one = set(read(OWN).values()) | set(singles().values()), singles()
+    for kind, app in before.items():
+        if app.startswith("hyprdots-own-") and app not in used:
+            try: os.remove(os.path.join(DATA, "applications", app))
+            except OSError: pass
+        if kind.startswith(NEW) and kind not in one:
+            try: os.remove(package(kind)); subprocess.run(["update-mime-database", MIME], capture_output=True)
+            except OSError: pass
+
+
+def main(a):
+    if a == ["write"]: return write()
+    if a[:1] == ["files"] and len(a) < 3:
+        where = a[1:] or [os.path.expanduser("~")]
+        app = {**read(INCLUDED), **read(OWN), **singles()}.get("inode/directory", "thunar.desktop")
+        os.execvp(*(("thunar", ["thunar", *where]) if app == "thunar.desktop" else ("gtk-launch", ["gtk-launch", app, *where])))
+    import gi
+    gi.require_version("GioUnix", "2.0")
+    from gi.repository import Gio, GioUnix
+    def find(name):
+        try: return GioUnix.DesktopAppInfo.new(name) if name else None
+        except TypeError: return None
+    def offered(kind):
+        seen = {}
+        for app in Gio.AppInfo.get_all_for_type(kind):
+            if app.get_id() and app.should_show(): seen[app.get_id()] = app
+        return seen
+    def called(kind):
+        if kind.startswith("x-scheme-handler/"): return kind.split("/", 1)[1] + ": links"
+        text = Gio.content_type_get_description(kind) or kind
+        return text[0].upper() + text[1:]
+    def program(text):       # the id of what was asked for
+        if text.startswith("run "): return command_app(text[4:].strip())
+        if not re.fullmatch(r"[^/\0\n=;]+\.desktop", text) or not find(text): sys.exit("This program is not installed")
+        return text
+    if a == ["json"]:
+        chosen, own, out = {**read(INCLUDED), **read(OWN)}, read(OWN), []
+        for kind, (title, types) in KINDS.items():
+            apps = offered(types[0])
+            now = chosen.get(types[0], "")
+            if now not in apps and find(now): apps[now] = find(now)
+            if now not in apps:
+                default = Gio.AppInfo.get_default_for_type(types[0], False)
+                now = default.get_id() if default else ""
+                if default: apps[now] = default
+            options = sorted(({"id": i, "name": app.get_display_name()} for i, app in apps.items()), key=lambda o: o["name"].lower())
+            out.append({"kind": kind, "title": title, "now": now, "own": any(t in own for t in types), "options": options})
+        ends = endings()
+        one = [{"type": k, "name": called(k), "ends": " ".join(ends.get(k, [])[:4]), "now": v, "program": find(v).get_display_name() if find(v) else v.removesuffix(".desktop") + ", not installed"} for k, v in singles().items()]
+        print(json.dumps({"kinds": out, "single": sorted(one, key=lambda o: (o["name"].lower(), o["type"]))}, ensure_ascii=False))
+    elif a == ["types"]:
+        ends, out = endings(), []
+        links = {t for app in Gio.AppInfo.get_all() for t in app.get_supported_types() or [] if t.startswith("x-scheme-handler/")}
+        for kind in sorted(set(ends) | links | {t for _, types in KINDS.values() for t in types}):
+            out.append({"value": kind, "text": called(kind), "note": " ".join(ends.get(kind, [])[:5]), "more": kind + " " + " ".join(ends.get(kind, []))})
+        print(json.dumps(sorted(out, key=lambda o: (o["text"].lower(), o["value"])), ensure_ascii=False))
+    elif len(a) == 3 and a[0] == "set" and a[1] in KINDS:
+        own, one, types = read(OWN), singles(), KINDS[a[1]][1]
+        before = {**own}
+        for t in types: own.pop(t, None)
+        if a[2] not in ("-", read(INCLUDED).get(types[0])):
+            app = program(a[2])
+            can = set(find(app).get_supported_types() or [])
+            # only what it says it can open, the others stay with the program they have. One that says nothing gets all
+            for t in types:
+                if t == types[0] or t in can or types[0] not in can: own[t] = app
+        put(OWN, own, one); write(); tidy(before)
+    elif len(a) == 3 and a[0] == "one":
+        own, one, kind = read(OWN), singles(), a[1].strip()
+        before = {**one}
+        if re.fullmatch(r"[A-Za-z][A-Za-z0-9+.-]*:", kind): kind = "x-scheme-handler/" + kind[:-1].lower()
+        app = "" if a[2] == "-" else program(a[2])
+        if kind.startswith("."):
+            if not re.fullmatch(r"\.[\w+-]+(\.[\w+-]+)*", kind): sys.exit("An ending looks like .xyz")
+            known = next((k for k, e in endings().items() if kind.lower() in e), None)
+            kind = known or (new_type(kind) if app else "")
+        if not re.fullmatch(r"[\w.+-]+/[\w.+-]+", kind): sys.exit("That is not a file type. It looks like .xyz, magnet: or image/png")
+        if app: one[kind] = app
+        else: one.pop(kind, None)
+        put(OWN, own, one); write(); tidy(before)
+    else:
+        with open(__file__) as f: sys.exit("".join(line[2:] for line in f.readlines()[1:10]))
+
+
+main(sys.argv[1:])

@@ -18,7 +18,7 @@ Singleton {
     function live(l: var): bool { return l.state === PwLinkState.Active }
 
     // --- microphone: a real one, not a recording of what is being played, and not the level meters of a mixer
-    readonly property var micLinks: links.filter(l => live(l) && isMic(l.source) && (l.target.properties["media.class"] ?? "") === "Stream/Input/Audio"
+    readonly property var micLinks: links.filter(l => live(l) && isMic(l.source) && l.target.name !== "hyprdots_mic_in" && (l.target.properties["media.class"] ?? "") === "Stream/Input/Audio"
                                                       && l.target.properties["stream.monitor"] !== "true" && !/peak detect/i.test(l.target.properties["media.name"] ?? ""))
     readonly property var mics: micLinks.map(l => ({ name: program(l.target), node: l.target })).filter((m, i, all) => all.findIndex(o => o.node === m.node) === i)
     readonly property bool micMuted: Pipewire.defaultAudioSource?.audio?.muted ?? false

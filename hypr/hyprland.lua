@@ -26,6 +26,11 @@ function RELOOK(try)
     dofile(ROOT .. "/hypr/look.lua")
 end
 
+function REINPUT()
+    read_theme()
+    INPUT()
+end
+
 -- the keys come first and do not depend on the look, so a mistake there never locks you out
 for _, part in ipairs({ "keys", "session", "input", "monitors", "windows", "look" }) do load("hypr/" .. part .. ".lua") end
 

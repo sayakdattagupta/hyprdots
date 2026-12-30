@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+# usage: startup json            what starts when you log in
+#        startup add <id>        id: name of a .desktop file
+#        startup remove <id>     only the ones that were added here
+#        startup on|off <id>     for the ones that programs put there themselves
+# Only for Hyprland, i3 is left alone. systemd starts them, see /usr/lib/systemd/user-generators
+import json, os, re, subprocess, sys
+import gi
+gi.require_version("GioUnix", "2.0")
+from gi.repository import GioUnix, GLib
+
+CONFIG = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+MINE, UNITS = os.path.join(CONFIG, "autostart"), os.path.join(CONFIG, "systemd", "user")
+FOLDERS = [MINE] + [os.path.join(d, "autostart") for d in (os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":")]
+HIDDEN = {"picom.desktop", "nm-applet.desktop", "at-spi-dbus-bus.desktop"}       # belong to i3 and to the system
+
+
+def load(path):
+    f = GLib.KeyFile()
+    try: f.load_from_file(path, GLib.KeyFileFlags.KEEP_TRANSLATIONS); return f
+    except GLib.Error: return None
+def value(f, key, default=""):
+    try: return f.get_locale_string("Desktop Entry", key, None) or default
+    except GLib.Error: return default
+def yes(f, key): return value(f, key).lower() == "true"
+def unit(name): return os.path.join(UNITS, "app-" + subprocess.run(["systemd-escape", name.removesuffix(".desktop")], capture_output=True, text=True).stdout.strip() + "@autostart.service")
+def masked(name): return os.path.islink(unit(name)) and os.readlink(unit(name)) == "/dev/null"
+
+
+def entries():
+    out = {}
+    for folder in FOLDERS:
+        try: names = sorted(os.listdir(folder))
+        except OSError: continue
+        for name in names:
+            if name in out or name in HIDDEN or not name.endswith(".desktop"): continue
+            f = load(os.path.join(folder, name))
+            if not f: continue
+            only, never = value(f, "OnlyShowIn"), value(f, "NotShowIn")
+            fits = (not only or "Hyprland" in only.split(";")) and "Hyprland" not in never.split(";")
+            out[name] = {"id": name, "name": value(f, "Name", name), "icon": value(f, "Icon"), "own": yes(f, "X-Hyprdots"), "on": fits and not yes(f, "Hidden") and not masked(name), "shown": fits and not yes(f, "Hidden")}
+    return [e for e in out.values() if e.pop("shown")]
+def reload(): subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True)
+
+
+def main(a):
+    if a == ["json"]: return print(json.dumps(sorted(entries(), key=lambda e: e["name"].lower()), ensure_ascii=False))
+    if len(a) != 2 or not re.fullmatch(r"[^/\0\n]+\.desktop", a[1]):
+        with open(__file__) as f: sys.exit("".join(line[2:] for line in f.readlines()[1:6]))
+    what, name = a
+    path = os.path.join(MINE, name)
+    if what == "add":
+        try: app = GioUnix.DesktopAppInfo.new(name)
+        except TypeError: app = None
+        if not app: sys.exit("This program is not installed")
+        if any(e["id"] == name for e in entries()): sys.exit(app.get_display_name() + " is in the list already")
+        if os.path.exists(path): sys.exit("There is already a startup file for it, made by something else")
+        f = load(app.get_filename())
+        line = f.get_string("Desktop Entry", "Exec")
+        new = ["[Desktop Entry]", "Type=Application", "Name=" + app.get_display_name(), "Exec=" + line, "OnlyShowIn=Hyprland;", "X-Hyprdots=true"]
+        if value(f, "Icon"): new.append("Icon=" + value(f, "Icon"))
+        if value(f, "Path"): new.append("Path=" + value(f, "Path"))
+        if yes(f, "Terminal"): new.append("Terminal=true")
+        os.makedirs(MINE, exist_ok=True)
+        with open(path, "w") as out: out.write("\n".join(new) + "\n")
+    elif what == "remove":
+        f = load(path)
+        if not f or not yes(f, "X-Hyprdots"): sys.exit("It was not added here")
+        os.remove(path)
+    elif what in ("on", "off"):
+        if not any(e["id"] == name for e in entries()): sys.exit("It is not there any more")
+        if what == "off" and not masked(name):
+            os.makedirs(UNITS, exist_ok=True); os.symlink("/dev/null", unit(name))
+        elif what == "on" and masked(name): os.remove(unit(name))
+    else: sys.exit(1)
+    reload()
+
+
+main(sys.argv[1:])

@@ -38,7 +38,7 @@ FloatingWindow {
             event.accepted = true
         }
         // opened from somewhere else
-        Connections { target: Settings; function onPageChanged() { if (keys.on && !keys.under(keys.at, side)) keys.enter(view, true) } }
+        Connections { target: Settings; function onPageChanged() { search.text = ""; if (keys.on && !keys.under(keys.at, side)) keys.enter(view, true) } }
         property bool hint: false
         onAfter: event => {
             if (writing || event.modifiers & Qt.ControlModifier || !event.text || event.text < " " || event.text === "\x7f") return
@@ -79,8 +79,8 @@ FloatingWindow {
             boxed: parent.height - tall - 28 < side.y + side.height
             readonly property var fans: { const p = power.active; return !!p && !p.fixed && (p.fan_cpu !== "auto" || p.fan_gpu !== "auto") }
             keys: [...(Settings.group.pages.length > 1 ? [[["Tab"], "Next tab"]] : []), [["Ctrl", "↓"], "Next topic"], [["?"], "Explain"],
-                   ...(["Screen", "Look", "Fonts", "Animations", "Pointer"].includes(Settings.page) || Settings.page === "Power" && fans ? [[["Shift", "→"], "Bigger steps"]] : []),
-                   ...(Settings.page === "Power" && fans ? [[["Enter"], "Grab fan point"]] : []), ...(Settings.page === "Scanning" ? [[["Enter"], "Grab the area"], [["Shift", "→"], "Resize it"]] : [])]
+                   ...(["Screen", "Look", "Fonts", "Animations", "Pointer", "Keyboard"].includes(Settings.page) || Settings.page === "Power" && fans ? [[["Shift", "→"], "Bigger steps"]] : []),
+                   ...(Settings.page === "Power" && fans ? [[["Enter"], "Grab fan point"]] : []), ...(Settings.page === "Keyboard" ? [[["Alt", "I"], "Next language"]] : []), ...(Settings.page === "Sound" && Tone.now.on ? [[["Enter"], "Grab a band"]] : []), ...(Settings.page === "Scanning" ? [[["Enter"], "Grab the area"], [["Shift", "→"], "Resize it"]] : [])]
         }
         Rectangle { x: 232; width: 1; height: parent.height; color: Theme.alpha(Theme.overlay, 0.6) }
 
@@ -158,10 +158,15 @@ FloatingWindow {
 
                 // ---------------------------------------------------------------- overview
                 OverviewPage { query: root.query }
+                TimePage { query: root.query }
                 WifiPage { query: root.query }
                 BluetoothPage { query: root.query }
                 SharingPage { query: root.query }
                 SecurityPage { query: root.query }
+                SoundPage { query: root.query }
+                DefaultsPage { query: root.query }
+                StartupPage { query: root.query }
+                NoticesPage { query: root.query }
                 PrintingPage { query: root.query }
                 ScanningPage { query: root.query }
 
@@ -336,24 +341,8 @@ FloatingWindow {
                 MotionPage { query: root.query }
                 KeysPage { query: root.query }
 
-                // ---------------------------------------------------------------- pointer
-                Page {
-                    name: "Pointer"; query: root.query
-                    component Speed: Setting {
-                        id: speed
-                        property string kind
-                        property real now: 0
-                        property Sender sender: Sender { command: v => [Run.root + "/bin/pointer", speed.kind, ...v] }
-                        tip: "From -1, slow, to 1, fast"
-                        Field { width: 70; implicitHeight: 28; hint: (Math.round(slider.shown * 100) / 100).toString()
-                                onAccepted: t => { const v = parseFloat(t.replace(",", ".")); if (!isNaN(v)) speed.sender.send([String(Math.max(-1, Math.min(1, v))), "keep"]); text = "" } }
-                        below: Slider { id: slider; wheel: false; width: parent.width; from: -1; to: 1; step: 0.05; jump: 0.1; value: speed.now
-                                        onMoved: v => speed.sender.send([v.toFixed(2)]); onReleased: v => speed.sender.send([v.toFixed(2), "keep"]) }
-                    }
-                    Speed { title: "Touchpad speed"; words: "sensitivity acceleration"; kind: "touchpad"; now: Theme.t.touchpad_speed ?? 0 }
-                    Speed { title: "Mouse speed"; words: "sensitivity acceleration"; kind: "mouse"; now: Theme.t.mouse_speed ?? 0 }
-                }
-
+                PointerPage { query: root.query }
+                KeyboardPage { query: root.query }
                 MonitorPage { query: root.query }
                 MemoryPage { query: root.query }
                 Label { visible: !!root.query && ![overviewHit()].some(x => x); text: "No results"; color: Theme.muted

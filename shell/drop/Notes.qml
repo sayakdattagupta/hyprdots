@@ -22,7 +22,7 @@ Column {
         for (let p = at; p && p !== root; p = p.parent) if (p.modelData?.key !== undefined) { Notices.remove(p.modelData.key); return true }
         return false
     }
-    Head { text: "Do not disturb"; hasSwitch: true; on: Notices.quiet; onToggled: on => Notices.quiet = on }
+    Head { text: "Do not disturb"; hasSwitch: true; on: Notices.still; onToggled: on => Notices.setStill(on) }
     Repeater {
         model: Notices.history.slice(0, 30)
         Rectangle {

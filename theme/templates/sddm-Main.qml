@@ -143,7 +143,7 @@ Rectangle {
             interval: 1000; running: true; repeat: true; triggeredOnStart: true
             onTriggered: {
                 const now = new Date()
-                time.text = Qt.formatTime(now, "HH:mm")
+                time.text = Qt.formatTime(now, "{{qt_time}}")
                 date.text = Qt.formatDate(now, "dddd d MMMM")
             }
         }

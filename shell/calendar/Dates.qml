@@ -63,8 +63,8 @@ Singleton {
     function chosen(e: var): bool { return draft !== null && draft.uid !== "" && draft.uid === e.uid && draft.rid === e.rid }
     function when(e: var, k: string): string {
         if (e.allDay) return e.first === e.last ? "all day" : "until " + Qt.formatDate(dated(e.last), "d MMM")
-        if (e.first !== k) return e.last !== k ? "all day" : "until " + e.end
-        return e.start === e.end && e.first === e.last ? e.start : e.start + "–" + e.end
+        if (e.first !== k) return e.last !== k ? "all day" : "until " + Theme.time(e.end)
+        return e.start === e.end && e.first === e.last ? Theme.time(e.start) : Theme.time(e.start) + "–" + Theme.time(e.end)
     }
     // puts events below each other in a row of days, so nothing overlaps: [{ e, from, to, lane }]
     function lanes(days: var, all: bool): var {
@@ -166,7 +166,7 @@ Singleton {
             file.setText(JSON.stringify(told))
             const d = new Date(r.start), left = Math.round((r.start - now) / 60000), far = apart(today, key(d))
             const time = r.allDay ? (far <= 0 ? "today" : far === 1 ? "tomorrow" : Qt.formatDate(d, "dddd d MMMM"))
-                : (far === 1 ? "tomorrow, " : far > 1 ? Qt.formatDate(d, "ddd d MMM, ") : "") + Qt.formatTime(d, "HH:mm") + (left > 0 && left < 60 ? ", in " + left + " min" : left <= 0 ? ", now" : "")
+                : (far === 1 ? "tomorrow, " : far > 1 ? Qt.formatDate(d, "ddd d MMM, ") : "") + Theme.time(d) + (left > 0 && left < 60 ? ", in " + left + " min" : left <= 0 ? ", now" : "")
             Notices.add({ key: Notices.nextKey++, notification: null, app: "Calendar", tag: r.id, title: r.title, body: plain(time + (r.place ? "\n" + r.place : "")).replace(/\n/g, "<br>"),
                           icon: "", image: "", urgency: 1, count: 1, value: -1, seconds: 30, time: now, actions: false })
         }

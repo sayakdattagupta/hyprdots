@@ -26,6 +26,6 @@ Singleton {
     function size(b: real): string { return b >= 1e12 ? (b / 1e12).toFixed(1) + " TB" : b >= 1e10 ? Math.round(b / 1e9) + " GB" : b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? Math.round(b / 1e6) + " MB" : Math.round(b / 1e3) + " KB" }
     function day(t: real): string {
         const d = new Date(t * 1000), now = new Date(), days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000)
-        return (days === 0 ? "Today" : days === 1 ? "Yesterday" : Qt.formatDate(d, d.getFullYear() === now.getFullYear() ? "d MMM" : "d MMM yyyy")) + ", " + Qt.formatTime(d, "HH:mm")
+        return (days === 0 ? "Today" : days === 1 ? "Yesterday" : Qt.formatDate(d, d.getFullYear() === now.getFullYear() ? "d MMM" : "d MMM yyyy")) + ", " + Theme.time(d)
     }
 }

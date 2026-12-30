@@ -11,11 +11,12 @@ Singleton {
     property bool open: false
     // the left side: name, symbol and the pages it holds. More than one become tabs
     readonly property var groups: [
-        { name: "Overview", icon: "overview", pages: ["Overview"] }, { name: "Network", icon: "network", pages: ["Wi-Fi", "Bluetooth", "Sharing", "Security"] }, { name: "Screen", icon: "screen", pages: ["Screen"] }, { name: "Printing", icon: "print", pages: ["Printing", "Scanning"] },
+        { name: "Overview", icon: "overview", pages: ["Overview", "Date and time"] }, { name: "Network", icon: "network", pages: ["Wi-Fi", "Bluetooth", "Sharing", "Security"] }, { name: "Screen", icon: "screen", pages: ["Screen"] }, { name: "Sound", icon: "sound", pages: ["Sound"] }, { name: "Programs", icon: "programs", pages: ["Default programs", "Startup", "Notifications"] },
+        { name: "Printing", icon: "print", pages: ["Printing", "Scanning"] },
         { name: "Power", icon: "power", pages: ["Power", "Battery", "Sleep and lid"] }, { name: "Performance", icon: "memory", pages: ["Monitor", "Graphics memory"] },
         { name: "Storage", icon: "storage", pages: ["Drives", "Usage"] }, { name: "Updates", icon: "updates", pages: ["Updates", "History", "Restore points"] },
         { name: "Theme", icon: "theme", pages: ["Theme", "Look", "Fonts", "Animations"] },
-        { name: "Controls", icon: "keys", pages: ["Pointer", "Keybinds"] }]
+        { name: "Controls", icon: "keys", pages: ["Pointer", "Keyboard", "Keybinds"] }]
     readonly property var group: groups.find(g => g.pages.includes(page)) ?? groups[0]
     function there(name: string): string { return groups.some(g => g.pages.includes(name)) ? name : groups.find(g => g.name === name)?.pages[0] ?? "" }   // a topic opens its first page
     function show(name: string): void {

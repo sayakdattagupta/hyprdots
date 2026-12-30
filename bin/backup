@@ -24,8 +24,8 @@ save)
         sudo tar -C / -cf - $(for d in etc/NetworkManager/system-connections etc/firewalld; do sudo test -d "/$d" && echo "$d"; done) > "$stage/$EXTRA/network.tar"
     fi
     mine=()
-    for path in .config/hyprdots/{theme/theme.conf,theme/palettes,looks,walls,screens.json,effects-off} .config/laptop-sleep.conf .config/laptop-presets \
-                .local/share/hyprdots .local/state/laptop-menu .local/state/laptop-preset .local/state/quickshell/by-shell/*/{launches,capture,reminders,emoji,hints,windows,logins}.json .local/state/hyprdots/read-language; do
+    for path in .config/hyprdots/{theme/theme.conf,defaults.list,theme/palettes,looks,walls,screens.json,effects-off} .config/autostart .config/laptop-sleep.conf .config/laptop-presets \
+                .local/share/hyprdots .local/share/applications/hyprdots-own-*.desktop .local/share/mime/packages/hyprdots-*.xml .local/state/laptop-menu .local/state/laptop-preset .local/state/quickshell/by-shell/*/{launches,capture,reminders,emoji,hints,windows,logins,quiet}.json .local/state/hyprdots/{read-language,sound.json}; do
         [[ ! -e $path ]] || mine+=("$path")
     done
     (( ${#mine[@]} )) || { echo "There is nothing to save, hyprdots is not installed here" >&2; exit 1; }
@@ -41,10 +41,11 @@ restore)
     list=$(tar -tzf "$file" 2>/dev/null) || { echo "$file cannot be read" >&2; exit 1; }
     grep -q '^\.config/hyprdots/theme/theme.conf$' <<< "$list" || { echo "That is not a file from \"backup save\"" >&2; exit 1; }
     # only what save puts in, whatever else may be in the file
-    if grep -vE '^(\.config/(hyprdots|laptop-sleep\.conf|laptop-presets)|\.local/share/hyprdots|\.local/state/(laptop-menu|laptop-preset|quickshell/by-shell|hyprdots/read-language)|\.hyprdots-restore)(/|$)' <<< "$list" || grep -E '(^|/)\.\.(/|$)' <<< "$list"; then
+    if grep -vE '^(\.config/(hyprdots|autostart|laptop-sleep\.conf|laptop-presets)|\.local/share/(hyprdots|applications/hyprdots-own-[^/]*\.desktop$|mime/packages/hyprdots-[^/]*\.xml$)|\.local/state/(laptop-menu|laptop-preset|quickshell/by-shell|hyprdots/(read-language|sound\.json))|\.hyprdots-restore)(/|$)' <<< "$list" || grep -E '(^|/)\.\.(/|$)' <<< "$list"; then
         echo "These do not belong into such a file, so nothing was restored" >&2; exit 1
     fi
     tar -xzf "$file" -C "$HOME"
+    [[ ! -d $HOME/.local/share/mime/packages ]] || update-mime-database "$HOME/.local/share/mime" 2>/dev/null || true      # file types you added
     echo "Restored your settings"
     ;;
 *) sed -n '2,5s/^# //p' "$0" >&2; exit 1 ;;

@@ -2,6 +2,7 @@
 # usage: lock [wait]   locks the screen. With "wait" it returns once the screen really is locked
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
 pgrep -u "$UID" -x hyprlock >/dev/null || rm -f "$RUN/locked"   # left over from a crash
+"$ROOT/bin/controls" first 2>/dev/null &      # passwords are typed in the first language
 # as a service, so it is started again if it crashes. Hyprland keeps the screen locked meanwhile
 systemctl --user start hyprdots-lock.service 2>/dev/null \
     || pgrep -u "$UID" -x hyprlock >/dev/null || setsid -f "$ROOT/bin/lock-screen" >/dev/null 2>&1
