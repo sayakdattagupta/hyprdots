@@ -19,7 +19,7 @@ how to change or add something, from a single key to a whole feature. read [how 
 6. **what can lock you out goes back by itself.** screen scale, dns and fixed addresses are tried first and undone when they do not work
 7. **nothing runs without a reason.** no loops that look every second: wait for an event, or only look while the page is visible
 8. **everything works with the keyboard** (it does by itself, if you use the parts from `shell/common`) and is drawn with the colours from `Theme`
-9. **do not touch what belongs to i3**: `~/.config/gtk-*`, `~/.Xresources`, `~/.config/alacritty`, `~/.config/nvim`. use a wrapper, see [theme](theme.md#programs-that-follow-the-theme)
+9. **do not touch what other desktops on the same system use**: `~/.config/gtk-*`, `~/.Xresources`, `~/.config/alacritty`, `~/.config/nvim`. use a wrapper, see [theme](theme.md#programs-that-follow-the-theme)
 
 ## a key
 

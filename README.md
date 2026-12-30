@@ -21,7 +21,6 @@ a dark, square desktop for [hyprland](https://hypr.land) on arch, with its own b
 - **works without a mouse**: everything can be reached with the keyboard, `ctrl+/` shows how
 - **laptop things**: power presets with fan curves, charge limit, what the lid does, battery history, gestures
 - **careful**: a wrong scale, dns or address goes back by itself, updates keep a restore point, and looking at a page never asks for a password
-- next to [i3dots](https://github.com/sayakdattagupta/i3dots), its predecessor: both can be installed, you pick one on the login screen
 
 ### install
 on a fresh arch with a normal user, sudo and internet:
@@ -93,6 +92,3 @@ flowchart LR
 - the bar comes back by itself if it crashes. `mod+shift+r` restarts it, `mod+shift+d` is a launcher that works without it
 - errors: `journalctl --user -u 'hyprdots-*' -b` and `hyprctl configerrors`
 - everything else, by symptom, is in [debugging](docs/debugging.md)
-
-### thanks
-to the people behind hyprland, quickshell and all the programs this only puts a face on. the wallpaper is "the monk by the sea" by caspar david friedrich. fonts: [jetbrains mono nerd font](https://github.com/ryanoasis/nerd-fonts), or [fantasque sans mono](https://github.com/belluzj/fantasque-sans) without it.

@@ -1,10 +1,10 @@
-# What i3dots can do, and where it is here
+# Checklist
 
 Done and tested in a sandbox unless noted. "real" means it still has to be tried on the laptop.
 
 ## Stage 1
 - [x] list of all keys in the settings, `alt+F1`
-- [x] every key from `i3.config` except `mod+a` (focus parent, does not exist here)
+- [x] every key for windows, workspaces, groups and the scratchpad
 - [x] resize mode, scratchpad one window at a time, gaps toggle, tabs and stacks as groups
 - [x] floating: size limit. Dialogs, file chooser and mixer rules (real)
 - [x] bar: workspaces, title, clock with long format, volume, Wi-Fi, Bluetooth, battery, tray (real), power; cpu, memory and filesystem on request (real)
@@ -30,7 +30,7 @@ Done and tested in a sandbox unless noted. "real" means it still has to be tried
 - [x] look panel: corners, gaps, border and colours, shadows, dimming, bar style, transparency for each part, exceptions by program, blur with all variants, wobble, motion blur
 - [x] animations: off, snappy, smooth, bouncy, speed, and a style and curve for each kind
 - [x] changes show while dragging, are saved to theme.conf, and can be undone
-- [x] looks: Ink (default), Glass, Flat, Classic (what i3 looks like), all with square corners. Save, rename and delete your own
+- [x] looks: Ink (default), Glass, Flat, Classic, all with square corners. Save, rename and delete your own
 - [x] battery saver turns blur, shadows, transparency and animations off, any own preset can do that too
 - [x] variable refresh rate (real) and tearing for games (real), wallpaper for a screen that is plugged in later (real)
 
@@ -43,10 +43,10 @@ Done and tested in a sandbox unless noted. "real" means it still has to be tried
 - [x] notification list that survives a restart, do not disturb
 - [x] media keys, overview with dragging, colour picker (real)
 - [x] external screens: place, picture, scale, remembered by name (real)
-- [x] Firefox code font, only when it differs from i3
+- [x] Firefox code font
 - [x] README
-- [ ] power measurement: `bin/power-test` in i3 and here, needs the laptop on battery
-- login theme: the one from i3dots serves both sessions and lets you choose between them
+- [ ] power measurement: `bin/power-test`, needs the laptop on battery
+- login theme: lets you choose between the installed sessions
 - [x] screenshots are cut from a picture taken when the key is pressed, compared pixel by pixel
 - [x] viewers for pictures, video and documents, files, and a GTK 3 and 4 theme made from the palette
 - [x] "Open" on notifications about files, also later in the list

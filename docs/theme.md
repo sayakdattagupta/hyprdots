@@ -174,7 +174,7 @@ power presets can switch the expensive effects off, the list of those is `theme/
 
 ## programs that follow the theme
 
-programs that i3 configures too must not have their files in `~/.config` changed. so hyprland puts `wrappers/` in front of `PATH`: `alacritty` there is a script that starts the real one with `generated/alacritty.toml`. it only counts in this session.
+your own configs in `~/.config`, which other desktops on the same system use too, are not touched. so hyprland puts `wrappers/` in front of `PATH`: `alacritty` there is a script that starts the real one with `generated/alacritty.toml`. it only counts in this session.
 
 to add a program, `foo` for example:
 1. `theme/templates/foo.conf` with `{{bg}}`, `{{accent}}`, `{{term_font}}` and so on

@@ -63,7 +63,7 @@ sequenceDiagram
     S->>S: hyprdots-session: gtk theme on
     S->>Q: hyprdots-shell: bar and menus
     S->>S: wallpaper, idle, lid, night,<br/>clipboard, guard
-    Note over S: at logout the target stops, and<br/>hyprdots-session puts i3's gtk settings back
+    Note over S: at logout the target stops, and<br/>hyprdots-session puts the gtk settings<br/>from before back
 ```
 
 the keys are loaded first, so a mistake in another part never takes them away. if a part fails, hyprland shows the error, and `alt+ctrl+enter` still opens a terminal.
@@ -208,7 +208,7 @@ in the background, started by `units/` (what they have in common is in `hyprland
 
 | unit | runs | for |
 |---|---|---|
-| `hyprdots-session` | `bin/session` | gtk theme at login, back to i3's at logout |
+| `hyprdots-session` | `bin/session` | gtk theme at login, back to what it was at logout |
 | `hyprdots-shell` | `qs` | everything you see |
 | `hyprdots-wallpaper` | `awww-daemon` | wallpaper |
 | `hyprdots-idle` | `bin/idle` | screen off, sleep |

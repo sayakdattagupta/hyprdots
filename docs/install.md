@@ -34,8 +34,6 @@ sudo pacman -Syu --needed $(grep -v '^#' packages)
 
 log out, choose "Hyprland" on the login screen and log in. `install.sh` does not need sudo, and says so when something is missing or not switched on.
 
-if [i3dots](https://github.com/sayakdattagupta/i3dots) is installed, the first run takes over its fonts, scale, wallpaper and bar settings. both stay usable next to each other.
-
 ## updating
 
 ```sh
@@ -114,4 +112,4 @@ rm ~/.config/systemd/user/hyprdots-*.service ~/.config/hypr/hyprland.lua
 rm -r ~/.config/hyprdots ~/.config/systemd/user/hyprland-session.target.d
 ```
 
-do it from another session or a text console. your calendars stay in `~/.local/share/hyprdots`, the rest of what is saved is listed under [where things are saved](how-it-works.md#where-things-are-saved). what `setup laptop` installed is shared with i3dots: `sudo systemctl disable --now laptop-power battery-charge-limit`.
+do it from another session or a text console. your calendars stay in `~/.local/share/hyprdots`, the rest of what is saved is listed under [where things are saved](how-it-works.md#where-things-are-saved). what `setup laptop` installed is switched off with `sudo systemctl disable --now laptop-power battery-charge-limit`.

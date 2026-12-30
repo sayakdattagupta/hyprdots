@@ -205,14 +205,14 @@ in the settings under `updates`:
 - **graphics memory**: how much ram an amd apu reserves for graphics. it asks for your password and works after a reboot. shut windows down fully before changing it, not hibernated
 - the left side has the main topics, most have tabs
 - **monitor**: graphs of processor, memory, graphics, power, fans, temperature, network and disk for the last minute, and the programs that use the most. it only measures while it is open
-- these are shared with i3dots: `~/.config/laptop-sleep.conf`, `~/.config/laptop-presets` and `~/.local/state/laptop-*`
+- these are kept in `~/.config/laptop-sleep.conf`, `~/.config/laptop-presets` and `~/.local/state/laptop-*`
 - `power-profiles-daemon` would overwrite the presets, `laptop-power-install` replaces it
 
 ## theming
 
 - `alt+shift+t` opens the palettes and wallpapers, `alt+shift+p` all settings. there is a search field, just type
 - or edit `~/.config/hyprdots/theme/theme.conf` and run `~/.config/hyprdots/theme/apply.sh`
-- a **look** is everything except the wallpaper: palette, gaps, borders, shadows, transparency, blur, bar and animations. `ink` is the default, `glass` is see-through, `flat` has no effects and `classic` looks like i3dots. change anything and save it as your own
+- a **look** is everything except the wallpaper: palette, gaps, borders, shadows, transparency, blur, bar and animations. `ink` is the default, `glass` is see-through, `flat` has no effects and `classic` is solid, with thick borders and a bar across the whole width. change anything and save it as your own
 - palettes are in `theme/palettes`, copy one and change the colours to make your own. gtk 3 and 4 apps, folder icons, the terminal, neovim and the viewers all follow them
 - **fonts** have their own tab next to the look: desktop, bar, programs, terminal and code, lock screen and subtitles, each with a font and a size, or the same as the desktop. a new font goes into `~/.local/share/fonts`. fonts are not part of a look, so changing the look keeps them
 - `alt+shift+w` cycles through the wallpapers in `~/.config/hyprdots/walls`

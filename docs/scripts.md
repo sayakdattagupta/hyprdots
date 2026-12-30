@@ -2,7 +2,7 @@
 
 every script in `bin/`, what it takes and what it is for. all of them can be used in a terminal: `~/.config/hyprdots/bin/<name>`. most show their usage when they get nothing.
 
-the text in the boxes is copied from the first lines of each script.
+the text in the boxes comes from the first lines of each script.
 
 ## how they behave
 
@@ -31,7 +31,7 @@ used by nearly every bash script. gives them the folders `$ROOT`, `$GEN`, `$CONF
 | `fail <text>` | writes the text to stderr and ends with 1. the shell shows it to the user |
 | `say <title> <tag> [<text>]` | a short notification, one with the same tag replaces the last |
 | `conf_get <NAME>`, `conf_set <NAME> <value>` | one value of theme.conf, quoted properly |
-| `recall <name>`, `remember <name> <value>` | what i3 and hyprland both remember: refresh rate, night light |
+| `recall <name>`, `remember <name> <value>` | what is remembered in `~/.local/state/laptop-menu`: refresh rate, night light |
 | `resolves`, `online` | are names found, is there a way out over ipv4 |
 | `wifi_password`, `set_wifi_password`, `wifi_code` | a wi-fi password read, written over stdin, or as a qr code |
 
@@ -90,7 +90,7 @@ uses `awww`. pictures are in `~/.config/hyprdots/walls`
 
 ```
 usage: session <start | theme | stop>
-  GTK reads its settings from dconf, which i3 shares: set here at login, put back at logout
+  GTK reads its settings from dconf, which other desktops share: set here at login, put back at logout
 ```
 
 run by `hyprdots-session.service`. what gtk had before is kept in `~/.local/state/hyprdots/gtk-before`
@@ -174,7 +174,7 @@ usage: laptop <state | readings | refresh [low|<Hz>] | keyboard [off|<level>] | 
 
 ```
 usage: presets effects <name> <on|off>, or presets <json | current | apply <name> | change <name> <setting> <value> | create <name> <copy of> | rename <old> <new> | delete <name>>
-Power presets. Own ones are files in ~/.config/laptop-presets, shared with i3, so only settings i3 knows go in there.
+Power presets. Own ones are files in ~/.config/laptop-presets.
 ```
 
 `laptop-power` (root) applies them and checks every value itself
@@ -183,7 +183,6 @@ Power presets. Own ones are files in ~/.config/laptop-presets, shared with i3, s
 
 ```
 usage: charge [<20-100> | off | once | is-once]   without anything: print the saved limit
-i3 sets the limit from its own theme.conf again, so the change goes through its script when that is installed
 ```
 
 `battery-charge-limit` keeps it over a restart
@@ -253,7 +252,7 @@ with `fuzzel`
 ```
 usage: power-test [minutes]        measures what the laptop draws from the battery, 5 minutes if not told otherwise
        power-test results          shows what was measured so far
-Works in i3 and in Hyprland. For a fair comparison: same preset, brightness, refresh rate and open programs, then hands off.
+For a fair comparison: same preset, brightness, refresh rate and open programs, then hands off.
 ```
 
 ## sound
@@ -431,7 +430,7 @@ usage: defaults json                which program opens what, and what else coul
                                     "-" goes back. Instead of a program also: "run <command>"
        defaults files [<folder>]    opens the file manager
        defaults write               makes ~/.config/hyprland-mimeapps.list from the included list and your choices
-Only counts under Hyprland, i3 has its own list
+Only counts under Hyprland
 ```
 
 your choices are in `~/.config/hyprdots/defaults.list`
@@ -443,7 +442,7 @@ usage: startup json            what starts when you log in
        startup add <id>        id: name of a .desktop file
        startup remove <id>     only the ones that were added here
        startup on|off <id>     for the ones that programs put there themselves
-Only for Hyprland, i3 is left alone. systemd starts them, see /usr/lib/systemd/user-generators
+Only for Hyprland. systemd starts them, see /usr/lib/systemd/user-generators
 ```
 
 ### plugged
