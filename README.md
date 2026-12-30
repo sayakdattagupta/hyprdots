@@ -50,6 +50,7 @@ optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot), usbmuxd (internet 
 
 ### keyboard
 everything can be used without a mouse. the first arrow key shows a frame around what is chosen, moving the mouse hides it
+- **`ctrl+/`** shows or hides the shortcuts of the window you are in, in its bottom left corner. it stays that way until you press it again
 - arrows go to the nearest thing in that direction, `tab` to the next one. `enter` or `space` presses it, `esc` leaves a text field, then closes
 - on a slider, left and right change it (`shift` for bigger steps). on a point of the fan curve `enter` picks it up, the arrows move it, `enter` puts it down and `esc` undoes it
 - **bar**: `alt+b` or `super+b`, then left and right. `enter` is a click, `shift+enter` a right click, `m` a middle click, up and down are the wheel
@@ -68,6 +69,7 @@ everything can be used without a mouse. the first arrow key shows a frame around
 - **keys**: type what you want to do and see its shortcut, `enter` does it right away. or type a shortcut like `alt+m` to see what it does
 - the **clipboard** history, `enter` copies something again, `delete` forgets it
 - **sums**: `(12+8)*3.5`, `15% of 1,240`, `80+15%`, `20% off 80`, `2^10`, `sqrt(2)`, `sin(30°)`, `17 mod 5`, `0xff`. `enter` copies the result
+- **emoji** and characters like `→ ₹ ½ ≈` have a tab of their own, or type `:` first: `:laugh`, `:degree`. `enter` copies it, `ctrl+t` changes the skin tone. for new emoji install `unicode-emoji` and `unicode-cldr-annotations`, then run `bin/emoji-list`
 - `tab` switches between everything and only one kind. without typing, files shows the newest ones
 - in a terminal: `~/.config/hyprdots/bin/search`
 

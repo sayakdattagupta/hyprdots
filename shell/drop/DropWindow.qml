@@ -26,16 +26,22 @@ PanelWindow {
         from: Theme.barBottom ? 1 : -1
         pad: 16
         width: (content.item?.width ?? 300) + 2 * inset
-        height: Math.min(parent.height - 2 * Theme.gap, (content.item?.implicitHeight ?? 0) + 2 * inset)
+        height: Math.min(parent.height - 2 * Theme.gap, (content.item?.implicitHeight ?? 0) + 2 * inset + (help.visible ? help.height + 10 : 0))
         x: Math.round(Math.max(Theme.gap, Math.min(parent.width - width - Theme.gap, Drops.at - width / 2)))
         y: Theme.barBottom ? parent.height - height - Theme.gap : Theme.gap
         Binding { target: Drops; property: "left"; value: box.x }
         Binding { target: Drops; property: "right"; value: box.x + box.width }
         Behavior on height { enabled: box.opacity === 1; NumberAnimation { duration: Theme.fade; easing.type: Easing.OutCubic } }
 
+        KeyHelp {
+            id: help
+            strip: true; anchors.bottom: parent.bottom
+            keys: ({ sound: [[["M"], "Mute"], [["Shift", "→"], "Bigger steps"]], quick: [[["Shift", "→"], "Bigger steps"]], notes: [[["Delete"], "Remove"]],
+                     month: [[["N"], "Add event"], [["T"], "Today"], [["PgDn"], "Next month"]] })[root.last] ?? []
+        }
         Steer {
             id: keys
-            anchors.fill: parent; focus: true; out: 0
+            anchors { fill: parent; bottomMargin: help.visible ? help.height + 10 : 0 } focus: true; out: 0
             onClosed: Drops.goBack()
             onAfter: event => { if (content.item?.typed?.(event, at)) event.accepted = true }
             Flickable {

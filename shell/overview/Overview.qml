@@ -144,6 +144,7 @@ PanelWindow {
         focus: true
         Keys.onPressed: event => {
             const n = root.spaces.length
+            if (Hints.key(event)) return
             const windows = root.spaces[root.chosen]?.windows ?? [], beside = { [Qt.Key_Left]: -1, [Qt.Key_Right]: 1, [Qt.Key_Up]: -root.columns, [Qt.Key_Down]: root.columns }[event.key]
             if (event.key === Qt.Key_Escape) root.hide()
             else if (beside && event.modifiers & Qt.ShiftModifier) root.carry(Math.max(0, Math.min(n - 1, root.chosen + beside)))
@@ -251,6 +252,7 @@ PanelWindow {
             Label { anchors { fill: parent; margins: 8 } text: root.held?.title ?? ""; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; font.pixelSize: Theme.smallPx }
         }
     }
+    KeyHelp { x: 24; y: parent.height - height - 24; opacity: root.p; open: root.open; keys: [[["Tab"], "Choose a window"], [["Shift", "→"], "Move it"], [["Delete"], "Close it"], [["1", "…", "0"], "Go to workspace"]] }
     Timer { id: refresh; interval: 120; onTriggered: { Hyprland.refreshToplevels(); Hyprland.refreshWorkspaces(); later.restart() } }
     Timer { id: later; interval: 60; onTriggered: { if (!root.open) return; const at = root.chosen, moved = root.follow; root.collect(); if (!moved) root.chosen = Math.min(at, root.spaces.length - 1) } }
 }

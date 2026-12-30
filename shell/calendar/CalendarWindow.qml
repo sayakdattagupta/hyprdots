@@ -114,6 +114,12 @@ FloatingWindow {
             MonthPick { id: months; x: 12; y: 12; width: parent.width - 24; onDone: root.pick(false) }
         }
 
+        KeyHelp {
+            x: 16; y: parent.height - height - 16
+            boxed: parent.height - tall - 28 < side.y + side.contentHeight
+            open: Dates.page === "day" && !root.picking
+            keys: [[["N"], "New event"], [["Enter"], "Events of the day"], [["PgDn"], root.week ? "Next week" : "Next month"], [["T"], "Today"], root.week ? [["M"], "Month"] : [["W"], "Week"]]
+        }
         DropArea {
             id: area
             anchors.fill: parent

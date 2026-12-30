@@ -10,15 +10,6 @@ Page {
     readonly property var combo: { const parts = query.toLowerCase().split("+").map(q => q.trim()).filter(q => q); return query.includes("+") && parts.length ? parts : null }
     Component.onCompleted: Run.job(["keys", "json"], "", (ok, text) => { try { groups = JSON.parse(text) } catch (e) {} })
 
-    component Key: Rectangle {
-        property string text
-        readonly property bool plain: text === "…"
-        width: Math.max(26, label.implicitWidth + 14); height: 24
-        radius: Theme.radiusSmall
-        color: plain ? "transparent" : Theme.alpha(Theme.overlay, 0.55)
-        border { width: plain ? 0 : 1; color: Theme.overlay }
-        Label { id: label; anchors.centerIn: parent; text: parent.text; font.pixelSize: Theme.smallPx }
-    }
     Repeater {
         model: page.groups
         Rectangle {
@@ -54,7 +45,7 @@ Page {
                                     id: combo
                                     required property var modelData
                                     spacing: 4
-                                    Repeater { model: combo.modelData; Key { required property var modelData; text: modelData } }
+                                    Repeater { model: combo.modelData; KeyCap { required property var modelData; text: modelData } }
                                 }
                             }
                         }

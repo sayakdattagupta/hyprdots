@@ -14,6 +14,7 @@ Overlay {
     readonly property var shown: filter(all, field.text.trim())
     WlrLayershell.namespace: "hyprdots-menu"
     boxWidth: spec.width ?? 512
+    help: spec.help ?? []
 
     function present(what) {
         name = what.name
@@ -83,6 +84,7 @@ Overlay {
                 onTextEdited: root.choose(0)
                 Keys.onPressed: event => {
                     const ctrl = event.modifiers & Qt.ControlModifier
+                    if (root.help.length && Hints.key(event)) return
                     switch (event.key) {
                     case Qt.Key_Escape: root.hide(); break
                     case Qt.Key_Return: case Qt.Key_Enter: root.accept(list.currentIndex); break

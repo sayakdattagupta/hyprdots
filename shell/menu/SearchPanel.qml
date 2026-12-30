@@ -12,7 +12,10 @@ Overlay {
     id: root
     WlrLayershell.namespace: "hyprdots-menu"
     boxWidth: 760
-    readonly property var kinds: [{ value: "all", text: "All" }, { value: "apps", text: "Apps" }, { value: "files", text: "Files" }, { value: "settings", text: "Settings" }, { value: "keys", text: "Shortcuts" }, { value: "clips", text: "Clipboard" }, { value: "scratch", text: "Scratchpad" }]
+    help: faces ? [[["PgDn"], "Next group"], [["Ctrl", "T"], "Skin tone"]]
+        : ({ files: [[["Ctrl", "Enter"], "Open folder"], [["Ctrl", "C"], "Copy path"]], clips: [[["Delete"], "Remove"]], all: [[["Tab"], "Next kind"], [[":"], "Emoji"], [["Ctrl", "Enter"], "Open folder"]] })[kind] ?? [[["Tab"], "Next kind"]]
+    readonly property var kinds: [{ value: "all", text: "All" }, { value: "apps", text: "Apps" }, { value: "files", text: "Files" }, { value: "settings", text: "Settings" }, { value: "keys", text: "Shortcuts" }, { value: "clips", text: "Clipboard" }, { value: "scratch", text: "Scratchpad" }, { value: "emoji", text: "Emoji" }]
+    readonly property bool faces: kind === "emoji" || kind === "all" && typed[0] === ":"      // ":laugh" finds them from everywhere
     property string kind: "all"
     readonly property string typed: field.text.trim()
     property var clips: []
@@ -56,7 +59,7 @@ Overlay {
     }
     function ask(): void {
         eager = false
-        if (!finder.running) return
+        if (!finder.running || faces) return
         asked++
         finder.write(JSON.stringify({ n: asked, q: typed, files: kind === "files" ? 40 : kind === "all" && typed.length > 1 ? 6 : 0, deep: kind === "files" ? 40 : 3 }) + "\n")
     }
@@ -134,6 +137,7 @@ Overlay {
                                          text: f.name, side: f.where, glyph: sign(f), run: () => Run.script("open", f.path), folder: () => Run.script("open", f.path.replace(/\/[^\/]*$/, "") || "/"), path: f.path }))
     }
     readonly property var rows: {
+        if (faces) return []
         if (kind === "apps") return programs()
         if (kind === "files") return files()
         if (kind === "settings") return options()
@@ -175,7 +179,9 @@ Overlay {
     property var waiting: null         // runs once the window is gone, or it would take the focus back from what just opened
     onBackingWindowVisibleChanged: if (!backingWindowVisible && waiting) { const run = waiting; waiting = null; Qt.callLater(run) }
     function later(run: var): void { waiting = run; hideNow() }
+    function copyEmoji(): void { const text = emoji.take(); if (text) later(() => Run.script("clip", "text", text)) }
     function accept(folder: bool): void {
+        if (faces) return copyEmoji()
         // typed faster than it calculates or finds files: a program is there at once, the rest is worth the moment
         if (pending && !moved && !(["app", "setting", "key"].includes(row?.type) && row.fits >= 45)) { eager = true; return }
         if (!row || row.head) return
@@ -197,6 +203,8 @@ Overlay {
                 font { family: Theme.font; pixelSize: Theme.fontPx + 1 } clip: true; focus: true; maximumLength: 300
                 Keys.onPressed: event => {
                     const ctrl = event.modifiers & Qt.ControlModifier, row = root.row
+                    if (Hints.key(event)) return
+                    if (root.faces && emoji.key(event)) { event.accepted = true; return }
                     switch (event.key) {
                     case Qt.Key_Escape: root.hide(); break
                     case Qt.Key_Return: case Qt.Key_Enter: root.accept(!!ctrl); break
@@ -218,6 +226,7 @@ Overlay {
             }
         }
         Choices { options: root.kinds; value: root.kind; onChosen: v => { root.kind = v; field.forceActiveFocus() } }
+        EmojiGrid { id: emoji; width: parent.width; visible: root.faces; active: root.open && root.faces; query: root.typed.replace(/^:|:$/g, "").trim(); onPicked: root.copyEmoji() }
         ListView {
             id: list
             width: parent.width; height: Math.min(contentHeight, 440)
@@ -228,7 +237,7 @@ Overlay {
             delegate: MenuRow { width: list.width; onChosenBy: root.choose(index); onClicked: { root.choose(index); root.accept(false) } }
         }
         Label {
-            visible: root.rows.length === 0; leftPadding: 12; height: 30; color: Theme.fgDim
+            visible: root.rows.length === 0 && !root.faces; leftPadding: 12; height: 30; color: Theme.fgDim
             text: root.pending ? "…" : root.typed ? "No results" : root.kind === "scratch" ? "No hidden windows" : root.kind === "clips" ? "Clipboard is empty" : ""
         }
     }

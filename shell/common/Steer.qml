@@ -157,6 +157,7 @@ Item {
 
     Keys.onPressed: event => {
         event.accepted = false
+        if (Hints.key(event)) return
         before(event)
         if (event.accepted || event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
         const text = writing

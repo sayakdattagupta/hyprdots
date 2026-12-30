@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""usage: emoji-list [<folder>]     makes shell/menu/emoji.json, the emoji and symbols of the search. Only needed for new emoji.
+Reads the files of the packages unicode-emoji and unicode-cldr-annotations, installed or unpacked in <folder>."""
+import json, os, re, sys, unicodedata
+import xml.etree.ElementTree as xml
+
+root = (sys.argv[1].rstrip("/") if len(sys.argv) > 1 else "") + "/usr/share/unicode/"
+target = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../shell/menu/emoji.json")
+NEWEST = 17      # Qt draws newer ones as an empty box, raise it when it does not any more
+TONES = [0x1F3FB, 0x1F3FC, 0x1F3FD, 0x1F3FE, 0x1F3FF]
+SHORT = {"Smileys & Emotion": "Smileys", "People & Body": "People", "Animals & Nature": "Nature", "Food & Drink": "Food", "Travel & Places": "Travel"}
+
+# what is hard to type. A few get words of their own, the rest is called what Unicode calls it
+SYMBOLS = """→←↑↓↔↕⇒⇐⇔↗↘↙↖↩↪⟶⟵ –—…·•‣«»‹›“”‘’„‚¿¡§¶†‡ €£¥₹¢₩₽₿¤ °±×÷≈≠≤≥≡∞√∛∑∏∫∂∆∇∝∈∉⊂⊃∪∩∅∀∃¬∧∨∴ ½⅓⅔¼¾⅛‰‱ ⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ₀₁₂₃₄₅₆₇₈₉
+αβγδεζηθικλμνξπρστυφχψωΓΔΘΛΞΠΣΦΨΩ ©®™℃℉№℮µΩÅ ✓✗★☆●○■□▲△▼▽◆◇♪♫♥♦♣♠ ⌘⌥⇧⌃⏎⌫⇥⎋␣ ─│┌┐└┘├┤┬┴┼═║░▒▓█ äöüßéèêçñåøæœ ÄÖÜẞÉÇÑÅØÆ"""
+MORE = {"→": "right", "←": "left", "–": "dash en", "—": "dash em", "…": "ellipsis dots three", "·": "dot middle", "•": "bullet point list", "₹": "rupee india inr", "€": "euro eur", "£": "pound gbp", "¥": "yen yuan", "¢": "cent",
+        "°": "degree temperature", "±": "plus minus", "×": "times multiply", "÷": "divide", "≈": "about approximately roughly", "≠": "not equal", "≤": "less equal", "≥": "greater equal", "√": "root sqrt", "½": "half 1/2", "⅓": "third 1/3",
+        "¼": "quarter 1/4", "¾": "three quarters 3/4", "²": "squared", "³": "cubed", "✓": "check tick yes done", "✗": "cross no wrong", "⌘": "command cmd mac", "⌥": "option alt mac", "⇧": "shift", "⌃": "control ctrl", "⏎": "enter return",
+        "⌫": "backspace delete", "⇥": "tab", "⎋": "escape esc", "␣": "space", "µ": "micro mu", "™": "trademark tm", "©": "copyright", "®": "registered", "§": "paragraph section", "∅": "empty", "Ω": "ohm", "∆": "delta change", "№": "number"}
+
+known, names = {}, {}
+for a in xml.parse(root + "cldr/common/annotations/en.xml").iter("annotation"):
+    if a.get("type") == "tts":
+        names[a.get("cp")] = a.text
+    else:
+        known[a.get("cp")] = [w.strip() for w in a.text.split("|")]
+bare = lambda text: text.replace("\ufe0f", "")
+
+
+def words(text, name, more):
+    """what it is found by, without what the name says already. A combined one is found by its parts too."""
+    parts = [bare(text)] if bare(text) in known else [bare(p) for p in text.split("\u200d")]
+    seen, out = set(re.split(r"[\s:,-]+", name.lower())), []
+    for w in [w for p in parts for one in known.get(p, []) for w in one.lower().split()] + more.lower().split():
+        if w not in seen:
+            seen.add(w)
+            out.append(w)
+    return " ".join(out)
+
+
+groups, group, tones = [], None, {}
+for line in open(root + "emoji/emoji-test.txt", encoding="utf-8"):
+    if line.startswith("# group: "):
+        group = line[9:].strip()
+        if group != "Component":
+            groups.append([SHORT.get(group, group), []])
+    m = re.match(r"([0-9A-F ]+?)\s*; fully-qualified\s*# \S+ E([\d.]+) (.+)", line)
+    if not m or float(m[2]) >= NEWEST + 1:
+        continue
+    codes = [int(c, 16) for c in m[1].split()]
+    text, used = "".join(map(chr, codes)), {c for c in codes if c in TONES}
+    if used:      # kept with the plain one. Only one tone for everybody in the picture
+        if len(used) == 1:
+            tones.setdefault(bare("".join(chr(c) for c in codes if c not in TONES)), {}).setdefault(used.pop(), text)
+        continue
+    groups[-1][1].append([text, m[3], words(text, m[3], groups[-1][0])])
+for _, list_ in groups:
+    for one in list_:
+        t = tones.get(bare(one[0]), {})
+        if len(t) == 5:
+            one.append([t[c] for c in TONES])
+seen, symbols = {one[0] for _, l in groups for one in l}, []
+for c in re.sub(r"\s", "", SYMBOLS):
+    if c not in seen:
+        seen.add(c)
+        name = names.get(c) or unicodedata.name(c).lower()
+        symbols.append([c, name, words(c, name, unicodedata.name(c) + " " + MORE.get(c, ""))])
+groups.append(["Characters", symbols])
+with open(target, "w", encoding="utf-8") as f:
+    json.dump(groups, f, ensure_ascii=False, separators=(",", ":"))
+print(", ".join(f"{g} {len(l)}" for g, l in groups), "-", os.path.getsize(target) // 1024, "KB")

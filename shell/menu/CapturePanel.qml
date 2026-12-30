@@ -10,6 +10,8 @@ Overlay {
     id: root
     WlrLayershell.namespace: "hyprdots-capture"
     boxWidth: 620
+    help: [[["P"], "Picture"], [["V"], "Video"], ...(stops ? [] : [[["S"], "Screen"], [["W"], "Window"], [["A"], "Area"], ...(video ? [[["B"], "Webcam"]] : []), ...(by.length ? [[["K"], "Keyboard or pointer"]] : []),
+        ...(video ? [[["L"], "System sound"], [["M"], "Microphone"], ...(webcam ? [] : [[["F"], "Webcam in the corner"]])] : [[["D"], "Edit first"]]), [["C"], "Pick a colour"]])]
 
     property var saved: ({})
     readonly property var now: Object.assign({ mode: "picture", picture: "area", video: "screen", draw: false, sound: true, voice: false, pointer: true, face: false, by: "pointer", cam_sound: false, cam_voice: true }, saved)
@@ -100,6 +102,7 @@ Overlay {
             focus: true
             Keys.onPressed: event => {
                 const n = root.rows.length
+                if (Hints.key(event)) return
                 switch (event.key) {
                 case Qt.Key_Escape: root.hide(); break
                 case Qt.Key_Return: case Qt.Key_Enter: root.go(); break

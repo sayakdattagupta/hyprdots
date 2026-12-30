@@ -72,6 +72,16 @@ FloatingWindow {
                 }
             }
         }
+        // the shortcuts of the page, in the free space below
+        KeyHelp {
+            id: help
+            x: 16; y: parent.height - height - 16; z: 4
+            boxed: parent.height - tall - 28 < side.y + side.height
+            readonly property var fans: { const p = power.active; return !!p && !p.fixed && (p.fan_cpu !== "auto" || p.fan_gpu !== "auto") }
+            keys: [...(Settings.group.pages.length > 1 ? [[["Ctrl", "Tab"], "Next tab"]] : []), [["Ctrl", "↓"], "Next topic"], [["?"], "Explain"],
+                   ...(["Screen", "Look", "Fonts", "Animations", "Pointer"].includes(Settings.page) || Settings.page === "Power" && fans ? [[["Shift", "→"], "Bigger steps"]] : []),
+                   ...(Settings.page === "Power" && fans ? [[["Enter"], "Grab fan point"]] : [])]
+        }
         Rectangle { x: 232; width: 1; height: parent.height; color: Theme.alpha(Theme.overlay, 0.6) }
 
         // --- tabs, for the topics that have more than one page

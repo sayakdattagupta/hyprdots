@@ -102,7 +102,7 @@ Singleton {
         Run.job(["clip", "json"], "", (ok, text) => {
             try { clips = JSON.parse(text) } catch (e) { clips = [] }
             window.present({
-                name: "clipboard", prompt: Theme.ic.clipboard ?? "", search: clips.length ? "Search…  Delete removes one" : "Nothing copied yet", width: 640,
+                name: "clipboard", help: clips.length ? [[["Delete"], "Remove"]] : [], prompt: Theme.ic.clipboard ?? "", search: clips.length ? "Search…" : "Nothing copied yet", width: 640,
                 rows: () => clips.map(c => ({ text: c.text, side: c.side ?? "", picture: c.picture ?? "", run: () => Run.script("clip", "copy", c.id),
                                               remove: () => { clips = clips.filter(o => o.id !== c.id); Run.job(["clip", "delete", c.id], "", null) } }))
                     .concat(clips.length ? [{ text: "Forget everything", glyph: Theme.ic.trash, run: () => confirm("Forget all of it?", () => Run.script("clip", "wipe")), stay: true }] : [])

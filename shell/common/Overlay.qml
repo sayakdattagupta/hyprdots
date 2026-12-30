@@ -12,6 +12,7 @@ PanelWindow {
     property real boxWidth: 512
     default property alias content: box.content
     property bool closeOutside: true
+    property var help: []              // its shortcuts, see KeyHelp
     signal dismissed()
 
     function show() {
@@ -45,6 +46,8 @@ PanelWindow {
         // the top edge stays where it is while a list gets shorter
         y: Math.round(Math.max(40, parent.height * 0.24))
         width: root.boxWidth
-        height: inner.childrenRect.height + 2 * inset
+        height: inner.childrenRect.height + 2 * inset + (help.visible ? help.height + 12 : 0)
     }
+    Item { x: box.x + box.inset; y: box.y + box.height - box.inset - help.height; width: box.width - 2 * box.inset; opacity: box.opacity
+           KeyHelp { id: help; strip: true; keys: root.help; open: root.visible } }
 }

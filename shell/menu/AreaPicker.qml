@@ -31,6 +31,7 @@ PanelWindow {
         id: keys
         anchors.fill: parent; focus: true
         Keys.onPressed: event => {
+            if (Hints.key(event)) return
             const by = event.modifiers & Qt.ControlModifier ? 1 : 20, a = root.area
             const [dx, dy] = { [Qt.Key_Left]: [-by, 0], [Qt.Key_Right]: [by, 0], [Qt.Key_Up]: [0, -by], [Qt.Key_Down]: [0, by] }[event.key] ?? [0, 0]
             if (event.key === Qt.Key_Escape) root.open = false
@@ -52,6 +53,7 @@ PanelWindow {
             x: root.area.x; y: root.area.y > 34 ? root.area.y - 34 : root.area.y + 6; width: size.implicitWidth + 16; height: 26; color: Theme.bg; border { width: 1; color: Theme.overlay }
             Label { id: size; x: 8; height: parent.height; text: root.area.width + " x " + root.area.height }
         }
+        KeyHelp { x: 24; y: parent.height - height - 24; keys: [[["←", "→", "↑", "↓"], "Move"], [["Shift", "→"], "Change size"], [["Ctrl", "→"], "Single steps"], [["Enter"], "Take it"]] }
         MouseArea { anchors.fill: parent; onClicked: root.open = false }
     }
 }

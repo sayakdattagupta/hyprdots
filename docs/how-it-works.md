@@ -158,7 +158,7 @@ everything is in one file, `bin/updates`. it needs nothing but python and pacman
 | battery menu | `drop/Quick.qml` | `laptop`, `presets`, `brightness`, `night` | `/sys`, laptop-power |
 | camera, microphone, recording signs | `common/Privacy.qml`, `bar/Indicators.qml` | `watch-devices` | pipewire, `/proc` |
 | hidden windows | `common/Windows.qml`, `bar/Hidden.qml` | | hyprland |
-| search (`alt+space`) | `menu/SearchPanel.qml` | `search`, `clip`, `keys`, `settings-list` | your files, cliphist |
+| search (`alt+space`) | `menu/SearchPanel.qml`, `menu/EmojiGrid.qml` (its list: `menu/emoji.json`, made by `emoji-list`) | `search`, `clip`, `keys`, `settings-list` | your files, cliphist |
 | launcher, window switcher, power menu, clipboard | `menu/Menus.qml`, `menu/MenuWindow.qml` | `power`, `lock`, `clip` | hyprland, systemd |
 | screenshots, recording | `menu/CapturePanel.qml`, `menu/AreaPicker.qml` | `shot`, `record`, `share-picker` | grim, gpu-screen-recorder |
 | notifications | `notifications/` | | |
@@ -192,7 +192,7 @@ in the background, started by `units/`:
 | `hyprdots-clipboard` | `bin/clip` | clipboard history |
 | `hyprdots-guard` | waits for hyprland to end | cleans up if it crashes |
 
-parts that many others use: `shell/common/Theme.qml` (colours and sizes), `shell/common/Steer.qml` (the keyboard: it looks for everything that can be clicked inside it, so a new page or button needs nothing. its first lines say how an item can take part in its own way), `shell/common/Run.qml` (starts scripts), `shell/common/Laptop.qml` (battery, brightness, presets), `bin/lib.sh` (used by nearly every bash script).
+parts that many others use: `shell/common/Theme.qml` (colours and sizes), `shell/common/Steer.qml` (the keyboard: it looks for everything that can be clicked inside it, so a new page or button needs nothing. its first lines say how an item can take part in its own way), `shell/common/KeyHelp.qml` (the shortcuts behind `ctrl+/`, each window passes its own list), `shell/common/Run.qml` (starts scripts), `shell/common/Laptop.qml` (battery, brightness, presets), `bin/lib.sh` (used by nearly every bash script).
 
 ## where things are saved
 
