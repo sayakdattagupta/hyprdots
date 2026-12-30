@@ -223,6 +223,25 @@ bind("MOD + SHIFT + G", "Gaps on or off", function()
     else hl.workspace_rule({ workspace = tostring(ws.id), gaps_in = inner / 2 // 1, gaps_out = inner + outer }) end
 end)
 
+-- magnifier: everything around the pointer gets larger
+section("Zoom")
+local factor = 1
+local function zoom(by)
+    return function()
+        factor = by == 0 and 1 or math.max(1, math.min(10, factor * by))
+        if factor < 1.05 then factor = 1 end
+        hl.config({ cursor = { zoom_factor = factor } })
+    end
+end
+hl.config({ binds = { scroll_event_delay = 20 } })     -- or only a few steps of the wheel count
+for _, key in ipairs({ "ALT", "SUPER" }) do
+    bind(key .. " + mouse_up", "Zoom in", zoom(1.15))
+    bind(key .. " + mouse_down", "Zoom out", zoom(1 / 1.15))
+    bind(key .. " + CTRL + equal", "Zoom in", zoom(1.3), { repeating = true })
+    bind(key .. " + CTRL + minus", "Zoom out", zoom(1 / 1.3), { repeating = true })
+    bind(key .. " + CTRL + 0", "Reset zoom", zoom(0))
+end
+
 -- workspaces
 section("Workspaces")
 for i = 1, 10 do

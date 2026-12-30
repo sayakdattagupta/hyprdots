@@ -14,9 +14,13 @@ from paper import Problem, browse, pdf, usb_ports
 PACKAGES = ["cups", "sane", "sane-airscan", "ipp-usb"]
 ENV = dict(os.environ, LC_ALL="C.UTF-8", SOFTWARE="")
 # what the settings show, in the words of CUPS and in ours
-OPTIONS = {"PageSize": "Paper", "ColorModel": "Colour", "cupsPrintQuality": "Quality", "Duplex": "Both sides", "MediaType": "Kind of paper"}
+OPTIONS = {"PageSize": "Paper size", "MediaType": "Paper type", "ColorModel": "Colour", "cupsPrintQuality": "Quality", "Duplex": "Both sides"}
 WORDS = {"Gray": "Black and white", "FastGray": "Black and white, fast", "RGB": "Colour", "Auto": "Automatic", "AutoMonochrome": None, "DeviceGray": None, "DeviceRGB": None, "Draft": "Draft", "Normal": "Normal", "High": "Best",
-         "None": "Off", "DuplexNoTumble": "On, turn like a book", "DuplexTumble": "On, turn upwards", "Stationery": "Normal", "StationeryInkjet": "Inkjet paper", "PhotographicGlossy": "Glossy photo", "Photographic": "Photo", "Envelope": "Envelope", "Labels": "Labels"}
+         "None": "Off", "DuplexNoTumble": "On, turn like a book", "DuplexTumble": "On, turn upwards", "Envelope": "Envelope", "Labels": "Labels"}
+# kinds of paper, written in small letters without signs, printers do not agree on that
+PAPERS = {"stationery": "Plain paper", "stationeryinkjet": "Inkjet paper", "stationerycoated": "Coated paper", "stationeryheavyweight": "Thick paper", "stationerylightweight": "Thin paper", "stationeryrecycled": "Recycled paper",
+          "stationeryletterhead": "Letterhead", "photographic": "Photo paper", "photographicglossy": "Glossy photo paper", "photographichighgloss": "High gloss photo paper", "photographicsemigloss": "Semi-gloss photo paper",
+          "photographicsatin": "Satin photo paper", "photographicmatte": "Matte photo paper", "cardstock": "Card", "transparency": "Transparency", "any": "Any", "other": "Other", "combrotherbp71": "Brother BP71 photo paper"}
 REASONS = {"media-empty": "Out of paper", "media-needed": "Out of paper", "media-jam": "Paper jam", "cover-open": "The cover is open", "door-open": "A door is open", "marker-supply-empty": "Out of ink", "marker-supply-low": "Ink is running low",
            "toner-empty": "Out of toner", "toner-low": "Toner is running low", "offline": "Not reachable. Is it switched on?", "connecting-to-device": "Connecting…", "input-tray-missing": "The paper tray is missing", "paused": "Paused", "timed-out": "It does not answer"}
 
@@ -79,6 +83,14 @@ def words(key, value):
         return base.replace("x", " x ") + (", without a border" if extra.lower() == "borderless" else " " + extra if extra else "")
     if value in WORDS and WORDS[value]:
         return WORDS[value]
+    if key == "MediaType":
+        plain = re.sub(r"[^a-z\d]", "", value.lower())
+        if plain in PAPERS:
+            return PAPERS[plain]
+        m = re.match(r"com[.\s_-]?(brother|canon|epson|hp|kodak|lexmark|samsung|ricoh|kyocera)[.\s_-]*(.+)$", value, re.I)   # the maker's own, like com.brother-bp71
+        if m:
+            maker = m[1].upper() if m[1].lower() == "hp" else m[1].capitalize()
+            return f"{maker} {re.sub(r'[._-]+', ' ', m[2]).strip().upper() if len(m[2]) < 7 else re.sub(r'[._-]+', ' ', m[2]).strip()}"
     return re.sub(r"(?<=[a-z])(?=[A-Z\d])", " ", value).capitalize()
 
 

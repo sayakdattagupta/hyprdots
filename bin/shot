@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # usage: shot [pick | choose | window | screen] [draw | text] [at=<x>,<y> <w>x<h> | at=<address of a window>]
 #   pick: drag an area, or click a window. choose: click a window. window: the one in use. The picture is copied and saved
-#   text: only the text in it is copied, nothing is saved
+#   text: only the text in it is copied, or what a QR code says. Nothing is saved
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
 source "$ROOT/bin/pictures.sh"
 folder=$(folder_of PICTURES Pictures)/Screenshots
@@ -10,15 +10,16 @@ file="$folder/$(date +%Y-%m-%d_%H-%M-%S).png"
 
 at="" draw="" text=""
 for word in "${@:2}"; do case $word in at=*) at=${word#at=} ;; draw) draw=1 ;; text) text=1 ;; esac; done
-[[ -z $text ]] || file="$RUN/snap-text.png"   # gone again at the end
+[[ -z $text ]] || file="$RUN/text-$$.png"   # gone again at the end
 # chosen already, with the keyboard
 if [[ $at == 0x* ]]; then at=$(hyprctl clients -j | jq -r --arg a "$at" '.[] | select(.address == $a) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"'); [[ $at ]] || { say "Screenshot" shot "The window is gone"; exit 1; }; fi
 if [[ $at && ! $at =~ ^-?[0-9]+,-?[0-9]+\ [0-9]+x[0-9]+$ ]]; then fail "That is not an area: $at"; fi
 
 snapshot   # first of all: what you saw when you pressed the key
-trap 'thaw; rm -f "$RUN"/snap-*' EXIT
+trap 'thaw; rm -f "$RUN"/snap-* "$RUN/text-$$.png"' EXIT
 [[ $at ]] && set -- given
-case ${1:-pick} in
+[[ ${1:-} ]] || set -- pick
+case $1 in
     given)     area=$at ;;
     pick)      freeze; area=$(choose_area) || exit 0; thaw ;;
     choose)    freeze; area=$(choose_window '%x,%y %wx%h') || exit 0; thaw ;;
@@ -27,23 +28,60 @@ case ${1:-pick} in
     *) sed -n '2,3s/^# //p' "$0" >&2; exit 1 ;;
 esac
 cut_out "$area" "$file" && [[ -s $file ]] || { rm -f "$file"; say "Screenshot" shot "That did not work"; exit 1; }
-# reads the text in a picture and copies it
-copy_text() {
+esc() { local t=${1:0:300}; t=${t//&/"&amp;"}; t=${t//</"&lt;"}; printf %s "${t//$'\n'/<br>}"; }
+ask() { notify-send -a hyprdots "$@"; }
+# the QR code in a picture. Small ones and light ones on dark are tried too, when thorough
+read_code() { # read_code <picture> [thorough]
+    local found way
+    command -v zbarimg >/dev/null || return 1
+    find_code() { zbarimg -q --raw --nodbus -Sdisable -Sqrcode.enable "$1" 2>/dev/null; }
+    found=$(find_code "$1")
+    if [[ ! $found && ${2:-} ]]; then
+        for way in scale=iw*3:-1:flags=neighbor negate,scale=iw*2:-1:flags=neighbor; do
+            ffmpeg -loglevel error -y -i "$1" -vf "$way" "$RUN/snap-code.png" && found=$(find_code "$RUN/snap-code.png")
+            [[ ! $found ]] || break
+        done
+    fi
+    [[ $found ]] && printf %s "$found"
+}
+copy_code() { # copy_code <what it says> [<picture, to read the text instead>]
+    local code=$1 name pass actions=()
+    [[ -z ${2:-} ]] || actions=(-A "text=Copy text")
+    if [[ $code == WIFI:* ]]; then     # its password, not for the clipboard history
+        field() { perl -e '$_ = <STDIN>; chomp; my $k = shift; if (/^WIFI:(?:(?:\\.|[^;\\])*;)*?$k:((?:\\.|[^;\\])*)/) { my $v = $1; $v =~ s/\\(.)/$1/g; print $v }' "$1" <<< "$code"; }     # not as an argument, others could see it
+        name=$(field S) pass=$(field P)
+        [[ $pass ]] || { say "Wi-Fi: $(esc "$name")" shot "No password"; return; }
+        printf %s "$pass" | wl-copy --sensitive
+        say "Wi-Fi password copied" shot "$(esc "$name")"; return
+    fi
+    printf %s "$code" | wl-copy
+    [[ ! $code =~ ^https?://[^[:space:]]+$ ]] || actions=(-A open=Open "${actions[@]}")
+    case $(ask "${actions[@]}" "QR code copied" "$(esc "$code")") in
+        open) xdg-open "$code" ;;      # only after you have seen where it leads
+        text) copy_text "$2" ;;
+    esac
+}
+copy_text() { # copy_text <picture> [<the code in it>]
     local found
     found=$("$ROOT/bin/read-text" "$1" 2>&1) || { say "Text" shot "${found##*$'\n'}"; return 1; }
-    [[ $found =~ [^[:space:]] ]] || { say "No text found" shot; return 1; }
+    [[ $found =~ [^[:space:]] ]] || { [[ -z ${2:-} ]] || { copy_code "$2"; return; }; say "No text found" shot; return 1; }
     printf %s "$found" | wl-copy
-    found=${found:0:300}; found=${found//&/"&amp;"}; found=${found//</"&lt;"}; found=${found//$'\n'/<br>}
-    say "Text copied" shot "$found"
+    if [[ ${2:-} ]]; then [[ $(ask -A "code=Copy QR code" "Text copied" "$(esc "$found")") != code ]] || copy_code "$2"
+    else say "Text copied" shot "$(esc "$found")"; fi
 }
-if [[ $text ]]; then copy_text "$file"; exit; fi
+if [[ $text ]]; then
+    # an area around a code means the code. In a whole window it may be there by chance, the text comes first
+    if [[ $1 == given || $1 == pick ]]; then code=$(read_code "$file" thorough) || true; [[ ! $code ]] || { copy_code "$code" "$file"; exit; }; copy_text "$file"
+    else code=$(read_code "$file") || true; copy_text "$file" "$code"; fi
+    exit
+fi
 wl-copy --type image/png < "$file"
 draw() { satty --filename "$file" --output-filename "${file%.png}-edited.png" --copy-command wl-copy --early-exit --corner-radius 0 --actions-on-enter save-to-clipboard,save-to-file,exit; }
 if [[ $draw ]]; then draw; exit; fi
 case $(notify-send -a hyprdots -h "string:x-hyprdots-file:$file" -i "$file" -A view=View -A edit=Edit -A text="Copy text" -A folder=Folder -A delete=Delete "Screenshot copied" "${file##*/}") in
     view)   open_file "$file" ;;
     edit)   draw ;;
-    text)   copy_text "$file" ;;
+    text)   copy_text "$file" "$(read_code "$file")" ;;
     folder) open_file "$folder" ;;
     delete) rm -f "$file" ;;
 esac

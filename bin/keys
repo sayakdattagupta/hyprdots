@@ -5,7 +5,7 @@ list() {
     hyprctl binds -j | jq -c '
         def mods: . as $m | [[64, "Super"], [4, "Ctrl"], [8, "Alt"], [1, "Shift"]] | map(select((($m / .[0]) | floor) % 2 == 1) | .[1]);
         def nice: { "Return": "Enter", "Escape": "Esc", "semicolon": ";", "minus": "-", "grave": "`", "space": "Space", "left": "←", "right": "→", "up": "↑", "down": "↓",
-                    "mouse:272": "Left mouse button", "mouse:273": "Right mouse button", "XF86AudioRaiseVolume": "Volume +", "XF86AudioLowerVolume": "Volume -", "XF86AudioMute": "Mute",
+                    "mouse:272": "Left mouse button", "mouse:273": "Right mouse button", "mouse_up": "Scroll up", "mouse_down": "Scroll down", "equal": "=", "XF86AudioRaiseVolume": "Volume +", "XF86AudioLowerVolume": "Volume -", "XF86AudioMute": "Mute",
                     "XF86AudioMicMute": "Mic mute", "XF86MonBrightnessUp": "Brightness +", "XF86MonBrightnessDown": "Brightness -", "XF86Launch1": "Armoury Crate" }[.] // .;
         [ .[] | select(.has_description) | (.description | index(": ")) as $i
           | { run: ((.mouse | not) and .submap == "" and (.description | test("workspace 1 to 10|Log out immediately") | not)), group: (if $i then .description[:$i] else "Other" end), about: (if $i then .description[$i + 2:] else .description end), keys: ((.modmask | mods) + [.key | nice]) } ]

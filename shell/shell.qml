@@ -4,6 +4,7 @@
 import Quickshell
 import qs.bar
 import qs.calendar
+import qs.common
 import qs.drop
 import qs.settings
 import qs.menu
@@ -23,6 +24,8 @@ ShellRoot {
     readonly property var notices: Notices
     readonly property var dates: Dates
     readonly property var system: System
+    readonly property var lowBattery: LowBattery
+    readonly property var countdown: Countdown
     Popups {}
     Password {}
     DropWindow {}

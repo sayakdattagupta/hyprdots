@@ -2,6 +2,8 @@
 # usage: scan devices                                       scanners nearby, as JSON
 #        scan options <scanner>                             what it can do, as JSON
 #        scan page <scanner> <dpi> <Color|Gray|Lineart> <A4|A5|A6|Letter|photo|all> [<source>]    one page, or all from the feeder
+#             instead of a size: <left>,<top>,<width>,<height> in millimetres. Any dpi, it scans finer and makes it smaller
+#        scan preview <scanner>                             everything on the glass, small and fast, to choose the area
 #        scan pages | turn <page> | drop <page> | move <page> <up|down> | clear
 #        scan save <pdf|png|jpg> [<name>]                   the pages so far, to ~/Documents/Scans
 # Uses SANE. Pages wait in the runtime folder until they are saved, and are gone after a restart.
@@ -93,8 +95,24 @@ def options(device):
         low, high = (float(x) for x in re.findall(r"[\d.]+", found["resolution"][0].replace("..", " "))[:2])
         dpi = [str(d) for d in (75, 100, 150, 200, 300, 600, 1200) if low <= d <= high]
     size = [float((re.findall(r"\.\.([\d.]+)", found.get(k, ("",))[0]) or [0])[0]) for k in "xy"]
+    try:      # asked again only after a restart, it takes seconds
+        with open(os.path.join(RUN, "can.json"), "w") as f:
+            json.dump({"device": device, "dpi": [int(d) for d in dpi if int(d) <= 1200], "sources": choices("source"), "modes": choices("mode")}, f)
+    except OSError:
+        pass
     return {"dpi": [int(d) for d in dpi if int(d) <= 1200], "modes": choices("mode"), "sources": choices("source"), "width": size[0], "height": size[1],
             "sizes": [k for k, v in SIZES.items() if v is None or not size[0] or (v[0] <= size[0] + 6 and v[1] <= size[1] + 6)]}
+
+
+def known(device):
+    try:
+        with open(os.path.join(RUN, "can.json")) as f:
+            can = json.load(f)
+        if can["device"] == device:
+            return can
+    except (OSError, ValueError, KeyError):
+        pass
+    return options(device)
 
 
 def why(text):
@@ -135,8 +153,9 @@ def real_dpi(path, asked):
     with open(path, "rb") as f:
         head = f.read(4096)
     at = head.find(b"pHYs")
-    dots = struct.unpack(">I", head[at + 4:at + 8])[0] if at > 0 else 0
-    return round(dots * 0.0254) or asked
+    dots, unit = (struct.unpack(">I", head[at + 4:at + 8])[0], head[at + 12]) if 0 < at < 4080 else (0, 0)
+    found = round(dots * 0.0254) if unit == 1 else 0     # 1: dots per metre. Anything else is only a shape
+    return found if asked / 8 < found < asked * 8 else asked
 
 
 def small(page):
@@ -152,17 +171,58 @@ def ffmpeg(source, target, *how):
         raise Problem("The picture could not be written")
 
 
-def page(device, dpi, mode, size, source=""):
-    if size not in SIZES or not dpi.isdigit():
+def area_of(size):
+    """left, top, width, height in millimetres. None is everything"""
+    if size in SIZES:
+        return (0, 0, *SIZES[size]) if SIZES[size] else None
+    if not re.fullmatch(r"\d+(\.\d+)?(,\d+(\.\d+)?){3}", size):
         raise Problem("The scanner does not know this setting")
-    feeder = bool(re.search(r"adf|feeder|duplex", source, re.I))
-    words = ["scanimage", *arguments(device), "--resolution", dpi, "--mode", mode, "--format=png"] + (["--source", source] if source else [])
-    if SIZES[size]:
-        words += ["-l", "0", "-t", "0", "-x", str(SIZES[size][0]), "-y", str(SIZES[size][1])]
-    name = os.path.join(RUN, str(time.time_ns()))
-    words += [f"--batch={name}-%d.png"] if feeder else ["-p", "-o", f"{name}-1.png"]
-    before = pages()
-    child = subprocess.Popen(words, env=environment(device), stderr=subprocess.PIPE, stdout=subprocess.DEVNULL)
+    area = tuple(float(v) for v in size.split(","))
+    if min(area[2:]) < 5:
+        raise Problem("The area is too small")
+    return area
+
+
+def step_for(device, dpi):
+    """scanners only have a few steps: the next finer one, the picture is made smaller afterwards"""
+    steps = sorted(known(device)["dpi"])
+    if not steps or dpi in steps:
+        return dpi
+    if dpi > steps[-1]:
+        raise Problem(f"This scanner has at most {steps[-1]} dpi")
+    return next(s for s in steps if s >= dpi)
+
+
+def shrink(path, have, want):
+    """to the dpi that was asked for"""
+    new = path[:-4] + "s.png"
+    ffmpeg(path, new, "-vf", f"scale=round(iw*{want}/{have}):round(ih*{want}/{have}):flags=area")
+    os.replace(new, path)
+
+
+def preview(device):
+    can = known(device)
+    dpi = min((d for d in can["dpi"] if d >= 75), default=can["dpi"][0] if can["dpi"] else 100)
+    glass = next((s for s in can["sources"] if re.search("flatbed", s, re.I)), "")
+    path = os.path.join(RUN, "preview.png")
+    said = scan_to(["--resolution", str(dpi), *(["--mode", "Color"] if "Color" in can["modes"] else []), "--format=png", *(["--source", glass] if glass else []), "-p", "-o", path], device)
+    try:
+        width, height, _ = picture_size(path)
+    except (Problem, OSError, struct.error):
+        raise Problem("Stopped" if said[0] in (-2, 130) else why(said[1]))
+    for old in os.listdir(RUN):
+        if old.startswith("preview-"):
+            os.unlink(os.path.join(RUN, old))
+    new = os.path.join(RUN, f"preview-{time.time_ns()}.jpg")
+    ffmpeg(path, new, "-vf", "scale=900:1300:force_original_aspect_ratio=decrease", "-q:v", "3")
+    dots = real_dpi(path, dpi)
+    os.unlink(path)
+    print("preview " + json.dumps({"file": new, "width": round(width * 25.4 / dots, 1), "height": round(height * 25.4 / dots, 1)}))
+
+
+def scan_to(words, device, feeder=False):
+    """runs it and tells how far it is. Says how it ended"""
+    child = subprocess.Popen(["scanimage", *arguments(device), *words], env=environment(device), stderr=subprocess.PIPE, stdout=subprocess.DEVNULL)
 
     def stop(*_):
         child.send_signal(signal.SIGINT)   # lets the scanner move its lamp back
@@ -180,7 +240,22 @@ def page(device, dpi, mode, size, source=""):
         if feeder and done != shown:
             shown = done
             print(f"sheets {done}", flush=True)
-    code = child.wait()
+    return child.wait(), text
+
+
+def page(device, dpi, mode, size, source=""):
+    if not dpi.isdigit() or not 25 <= int(dpi) <= 1200:
+        raise Problem("Between 25 and 1200 dpi")
+    area, dpi = area_of(size), int(dpi)
+    step = step_for(device, dpi)
+    feeder = bool(re.search(r"adf|feeder|duplex", source, re.I))
+    words = ["--resolution", str(step), "--mode", mode, "--format=png"] + (["--source", source] if source else [])
+    if area:
+        words += [w for flag, value in zip(("-l", "-t", "-x", "-y"), area) for w in (flag, f"{value:g}")]
+    name = os.path.join(RUN, str(time.time_ns()))
+    words += [f"--batch={name}-%d.png"] if feeder else ["-p", "-o", f"{name}-1.png"]
+    before = pages()
+    code, text = scan_to(words, device, feeder)
     files = sorted((f for f in os.listdir(RUN) if f.startswith(os.path.basename(name)) and f.endswith(".png")), key=lambda f: int(f[:-4].rsplit("-", 1)[1]))
     good = []
     for f in files:
@@ -189,7 +264,11 @@ def page(device, dpi, mode, size, source=""):
             picture_size(path)
             if code and not feeder:
                 raise Problem("")
-            one = {"file": path, "dpi": real_dpi(path, int(dpi))}
+            have = real_dpi(path, step)
+            if step != dpi and have > dpi:
+                shrink(path, have, dpi)
+                have = dpi
+            one = {"file": path, "dpi": have}
             small(one)
             good.append(one)
         except (Problem, struct.error):
@@ -274,14 +353,16 @@ def main(args):
         print(json.dumps(options(rest[0]), ensure_ascii=False))
     elif what == "pages":
         print(json.dumps(pages()))
-    elif what in ("page", "turn", "drop", "move", "clear", "save"):
+    elif what in ("page", "preview", "turn", "drop", "move", "clear", "save"):
         with open(os.path.join(RUN, "lock"), "w") as lock:
             try:
-                fcntl.flock(lock, fcntl.LOCK_EX | (fcntl.LOCK_NB if what == "page" else 0))
+                fcntl.flock(lock, fcntl.LOCK_EX | (fcntl.LOCK_NB if what in ("page", "preview") else 0))
             except OSError:
                 raise Problem("It is still scanning")
             if what == "page" and len(rest) in (4, 5):
                 page(*rest)
+            elif what == "preview" and len(rest) == 1:
+                preview(rest[0])
             elif what == "turn" and len(rest) == 1:
                 list_, i = pick(rest[0])
                 new = list_[i]["file"][:-4] + "t.png"
@@ -307,7 +388,7 @@ def main(args):
                 raise Problem("See scan without anything for how to use it")
     else:
         with open(__file__) as f:
-            sys.exit("".join(line[2:] for line in f.readlines()[1:7]))
+            sys.exit("".join(line[2:] for line in f.readlines()[1:9]))
 
 
 if __name__ == "__main__":

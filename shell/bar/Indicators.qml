@@ -7,9 +7,15 @@ import qs.drop
 Row {
     id: root
     height: Theme.barHeight
-    readonly property bool shown: Privacy.recording !== null || Privacy.shared || Privacy.cameras.length > 0 || Privacy.mics.length > 0
+    readonly property bool shown: Countdown.next !== null || Privacy.recording !== null || Privacy.shared || Privacy.cameras.length > 0 || Privacy.mics.length > 0
     function details(item) { Drops.toggle("privacy", item, item.QsWindow.window.screen) }
 
+    BarItem {
+        visible: Countdown.next !== null
+        glyph: Theme.ic.timer ?? ""; text: Countdown.next ? Countdown.left(Countdown.next) : ""
+        active: Drops.name === "timers"
+        onClicked: Drops.toggle("timers", this, QsWindow.window.screen)
+    }
     BarItem {   // recording: a click stops it
         visible: Privacy.recording !== null
         glyph: Theme.ic.record ?? "REC"; glyphColor: Theme.urgent

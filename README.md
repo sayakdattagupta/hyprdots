@@ -39,11 +39,15 @@ optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot), usbmuxd (internet 
 - animations have a style, a curve and a speed for each kind: windows, workspaces, menus, overview
 - blur has eleven variants. the last four (aurora, drops, heat, jar) move all the time and cost battery, the settings say so too
 
+### zoom
+- `alt` or `super` and the wheel makes everything around the pointer larger. without a wheel: `ctrl+alt+=` and `ctrl+alt+-`, `ctrl+alt+0` is normal again
+
 ### bar
 - `BAR_MODULES` in theme.conf sets what is shown on the right and in which order (`cpu`, `memory` and `filesystem` are also available)
 - click the clock for the calendar, right click shows the date with seconds
 - click the volume for the sound menu, middle click mutes, right click opens the mixer, scrolling changes the volume
 - click the wi-fi name to switch, join or forget networks, and the bluetooth symbol to connect, pair or forget devices
+- a low battery tells you at 20, 10 and 5 percent. the last one stays until you plug it in, at 2 percent the laptop switches off
 - click the battery for quick settings: brightness, night light, power preset, refresh rate, keyboard light and keep awake
 - click the bell for the notifications so far and do not disturb. the ones about a screenshot or a recording can still open the file
 - signs appear next to the volume while a program uses the **camera** or the **microphone**, while the **screen is shared**, and while a **recording** runs. click one to see which program it is, or to stop the recording
@@ -52,6 +56,7 @@ optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot), usbmuxd (internet 
 - `alt+shift+o` or `super+shift+o`, then drag over any text, also in pictures and videos: it is on the clipboard. or click a window for all of it
 - also as "text" in the capture panel (`alt+shift+a`), there with the keyboard too, and as a button after every screenshot
 - it runs on the laptop itself, only while it reads. indents of code are kept. `l`, `1` and `I` can get mixed up, check them in commands
+- **qr codes** too: drag around one and what it says is copied, a link can be opened from the notification. from a wi-fi code only the password is copied, and it stays out of the clipboard history
 - another language: install `tesseract-data-jpn`, `-hin`, `-ben` and so on, then the capture panel lets you choose
 
 ### keyboard
@@ -76,6 +81,7 @@ everything can be used without a mouse. the first arrow key shows a frame around
 - the **clipboard** history, `enter` copies something again, `delete` forgets it
 - **sums**: `(12+8)*3.5`, `15% of 1,240`, `80+15%`, `20% off 80`, `2^10`, `sqrt(2)`, `sin(30°)`, `17 mod 5`, `0xff`. `enter` copies the result
 - **emoji** and characters like `→ ₹ ½ ≈` have a tab of their own, or type `:` first: `:laugh`, `:degree`. `enter` copies it, `ctrl+t` changes the skin tone. for new emoji install `unicode-emoji` and `unicode-cldr-annotations`, then run `bin/emoji-list`
+- **timers**: `timer 10m`, `timer 1h30 pasta`, `timer 18:30 call`. `timer` alone shows the running ones. the time left is in the bar, click it to add a minute or stop. a sleeping laptop does not ring, it tells you when it wakes up
 - `tab` switches between everything and only one kind. without typing, files shows the newest ones
 - in a terminal: `~/.config/hyprdots/bin/search`
 
@@ -150,7 +156,8 @@ in the settings under `storage`: all drives with their health and temperature, u
 ### printing and scanning
 in the settings under `printing`, or "printers" and "scan a document" in the launcher. rest the pointer on the name of a setting for an explanation:
 - printers from about the last ten years need no driver, on the network and on usb (airprint, ipp everywhere). they are found by themselves, one click adds them. paper, colour and quality can be set as defaults, waiting documents can be cancelled
-- **scanning**: choose paper, colour and sharpness and scan page after page. pages can be turned, moved and removed, then saved together as one pdf or as pictures in `~/Documents/Scans`
+- the **paper type** (plain, glossy photo and what else the printer knows) and size are on the printer itself, everything prints like that until you change it. for one print only, use the print window of the program
+- **scanning**: choose paper, colour and sharpness and scan page after page. with "select" as paper, `preview` shows what is on the glass and you drag a frame around the part you want. type any dpi, not only the ones offered. pages can be turned, moved and removed, then saved together as one pdf or as pictures in `~/Documents/Scans`
 - the firewall hides printers on networks marked as public
 - an older usb printer needs a driver: hplip for hp, gutenprint for many others, brother, canon and epson often have one in the aur
 - in a terminal: `~/.config/hyprdots/bin/printing` and `~/.config/hyprdots/bin/scan`

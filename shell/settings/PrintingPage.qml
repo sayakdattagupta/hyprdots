@@ -40,6 +40,20 @@ Page {
     Timer { interval: page.printers.some(p => p.jobs.length) ? 2000 : 6000; repeat: true; running: page.visible; onTriggered: if (!page.busy) page.load() }
 
     component Hint: Label { width: parent?.width ?? 0; wrapMode: Text.Wrap; color: Theme.fgDim; font.pixelSize: Theme.smallPx }
+    // some of the options, by position: an open list survives when something else changes
+    component Picks: Repeater {
+        id: picks
+        property string printer
+        property var list: []
+        property bool shown: true
+        model: shown ? list.length : 0
+        Pick {
+            required property int index
+            readonly property var o: picks.list[index] ?? ({ values: [] })
+            label: o.name ?? ""; options: o.values; value: o.now
+            onChosen: v => page.run(picks.printer, "set", ["set", picks.printer, o.key, v], null)
+        }
+    }
     component Wrong: Hint { property string card; visible: text !== ""; text: page.errors[card] ?? ""; color: Theme.urgent }
 
     Setting {
@@ -54,7 +68,7 @@ Page {
             required property string modelData
             readonly property var p: page.printers.find(o => o.name === modelData) ?? ({ jobs: [], options: [] })
             readonly property bool opened: page.open === modelData
-            title: p.title ?? ""; words: "printer paper colour duplex quality ink job queue default"
+            title: p.title ?? ""; words: "printer paper type size photo glossy plain colour duplex quality ink job queue default"
             about: [p.state === "stopped" ? "Paused" : p.state === "printing" ? "Printing" : "", p.alert, p.default && page.printers.length > 1 ? "Default" : ""].filter(t => t).join(".  ")
             Button { visible: card.p.state === "stopped"; filled: true; text: "Resume"; onClicked: page.run(card.modelData, "resume", ["resume", card.modelData], null) }
             Button { filled: true; text: page.busy === "test " + card.modelData ? "…" : page.sure === "test " + card.modelData ? "Print it?" : "Test page"   // paper and ink: asked once more
@@ -77,16 +91,12 @@ Page {
                     }
                 },
                 Column {
+                    width: Math.min(parent.width, 460); spacing: 6
+                    Picks { printer: card.modelData; list: card.p.options.filter(o => ["PageSize", "MediaType"].includes(o.key)) }
+                },
+                Column {
                     width: Math.min(parent.width, 460); spacing: 6; visible: card.opened; height: visible ? implicitHeight : 0
-                    Repeater {
-                        model: card.opened ? card.p.options.length : 0
-                        Pick {
-                            required property int index
-                            readonly property var o: card.p.options[index] ?? ({ values: [] })
-                            label: o.name ?? ""; options: o.values; value: o.now
-                            onChosen: v => page.run(card.modelData, "set", ["set", card.modelData, o.key, v], null)
-                        }
-                    }
+                    Picks { printer: card.modelData; shown: card.opened; list: card.p.options.filter(o => !["PageSize", "MediaType"].includes(o.key)) }
                     Row {
                         spacing: 8; topPadding: 4
                         Button { visible: !card.p.default; filled: true; text: "Set as default"; onClicked: page.run(card.modelData, "default", ["default", card.modelData], null) }

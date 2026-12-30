@@ -107,8 +107,8 @@ Overlay {
         })
     }
     function options(): var {
-        const all = []
-        for (const g of Settings.groups) for (const p of g.pages) all.push({ title: p, page: p, words: g.name, icon: g.icon, side: g.pages.length > 1 ? g.name : "", whole: true })
+        const all = [], about = { Printing: "printer paper type size photo glossy plain quality duplex", Scanning: "scanner scan area select preview dpi resolution document" }     // their cards are called like the device
+        for (const g of Settings.groups) for (const p of g.pages) all.push({ title: p, page: p, words: g.name + " " + (about[p] ?? ""), icon: g.icon, side: g.pages.length > 1 ? g.name : "", whole: true })
         for (const s of settings) { const g = Settings.groups.find(g => g.pages.includes(s.page)); if (g) all.push({ title: s.title, page: s.page, words: s.words + " " + s.page + " " + g.name, icon: g.icon, side: g.name === s.page ? s.page : g.name + ", " + s.page, whole: false }) }
         return (typed ? pick(all, s => s.title, s => s.words, s => s.whole ? 3 : 0) : all.filter(s => s.whole)).map(s => ({ key: "setting " + s.page + " " + s.title + s.whole, type: "setting", fits: typed ? fit(s.title, s.words) : 0, text: s.title, side: s.side, glyph: Theme.ic["set_" + s.icon] ?? "",
             run: () => { if (s.whole) Settings.show(s.page); else Settings.reveal(s.page, s.title) } }))
@@ -136,6 +136,15 @@ Overlay {
         return found.files.map(f => ({ key: "file " + f.path, type: "file", fits: fit(f.name, "") * (/\/\./.test(f.path) || !/^(~|\/(run\/media|mnt|media)\/)/.test(f.where) && typed[0] !== "/" ? 0.5 : 1),   // your own files count more
                                          text: f.name, side: f.where, glyph: sign(f), run: () => Run.script("open", f.path), folder: () => Run.script("open", f.path.replace(/\/[^\/]*$/, "") || "/"), path: f.path }))
     }
+    function timers(): var {
+        if (!/^timers?\b/i.test(typed)) return []
+        const row = (text, side, key, run) => ({ key: "timer " + key, type: "timer", fits: 70, text, side, glyph: Theme.ic.timer ?? "", run })
+        const t = Countdown.read(typed)
+        if (t) return [row(t.name ? "Timer: " + t.name : "Timer", (t.clock ? "in " : "") + Countdown.length(t.ms) + ", until " + Qt.formatTime(new Date(t.end || Date.now() + t.ms), "HH:mm"), "new", () => Countdown.start(Countdown.read("timer " + (t.clock ? Qt.formatTime(new Date(t.end), "HH:mm") + " " + t.name : t.ms / 1000 + "s " + t.name)) ?? t))]
+        if (!/^timers?$/i.test(typed)) return []
+        return [...Countdown.list.map(t => row("Stop " + (t.name || "timer"), "until " + Qt.formatTime(new Date(t.end), "HH:mm"), t.id, () => Countdown.stop(t.id))),
+                ...[5, 10, 25].map(n => row("Timer " + n + " min", "until " + Qt.formatTime(new Date(Date.now() + n * 60000), "HH:mm"), "quick" + n, () => Countdown.start({ ms: n * 60000, end: 0, name: "", clock: false })))]
+    }
     readonly property var rows: {
         if (faces) return []
         if (kind === "apps") return programs()
@@ -145,6 +154,7 @@ Overlay {
         if (kind === "clips") return copied()
         if (kind === "scratch") return windows(true)
         const out = [], add = (head, list) => { if (list.length) out.push({ head: head, key: "" }, ...list) }
+        out.push(...timers())
         if (found.sum && !pending) out.push({ key: "sum", type: "sum", text: "= " + found.sum.text, side: "", glyph: Theme.ic.calc ?? "", run: () => Run.script("clip", "text", found.sum.value) })
         if (!typed) {
             add("Apps", programs().slice(0, 4)); add("Scratchpad", windows(true).slice(0, 4)); add("Clipboard", copied().slice(0, 3))
@@ -183,7 +193,7 @@ Overlay {
     function accept(folder: bool): void {
         if (faces) return copyEmoji()
         // typed faster than it calculates or finds files: a program is there at once, the rest is worth the moment
-        if (pending && !moved && !(["app", "setting", "key"].includes(row?.type) && row.fits >= 45)) { eager = true; return }
+        if (pending && !moved && !(["app", "setting", "key", "timer"].includes(row?.type) && row.fits >= 45)) { eager = true; return }
         if (!row || row.head) return
         later(folder && row.folder ? row.folder : row.run)
     }

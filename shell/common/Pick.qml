@@ -26,7 +26,7 @@ Column {
             required property var modelData
             readonly property bool on: modelData.value === root.value
             x: 12; width: root.width - 12; stretch: true; text: Theme.bullet(on) + modelData.text; ink: on ? Theme.accent : Theme.fg
-            onClicked: { root.open = false; root.chosen(modelData.value) }
+            onClicked: { const list = root, v = modelData.value; list.open = false; list.chosen(v) }     // closing it removes this button, and with it the names above
         }
     }
 }

@@ -80,7 +80,7 @@ FloatingWindow {
             readonly property var fans: { const p = power.active; return !!p && !p.fixed && (p.fan_cpu !== "auto" || p.fan_gpu !== "auto") }
             keys: [...(Settings.group.pages.length > 1 ? [[["Tab"], "Next tab"]] : []), [["Ctrl", "↓"], "Next topic"], [["?"], "Explain"],
                    ...(["Screen", "Look", "Fonts", "Animations", "Pointer"].includes(Settings.page) || Settings.page === "Power" && fans ? [[["Shift", "→"], "Bigger steps"]] : []),
-                   ...(Settings.page === "Power" && fans ? [[["Enter"], "Grab fan point"]] : [])]
+                   ...(Settings.page === "Power" && fans ? [[["Enter"], "Grab fan point"]] : []), ...(Settings.page === "Scanning" ? [[["Enter"], "Grab the area"], [["Shift", "→"], "Resize it"]] : [])]
         }
         Rectangle { x: 232; width: 1; height: parent.height; color: Theme.alpha(Theme.overlay, 0.6) }
 

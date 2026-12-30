@@ -160,7 +160,10 @@ everything is in one file, `bin/updates`. it needs nothing but python and pacman
 | hidden windows | `common/Windows.qml`, `bar/Hidden.qml` | | hyprland |
 | search (`alt+space`) | `menu/SearchPanel.qml`, `menu/EmojiGrid.qml` (its list: `menu/emoji.json`, made by `emoji-list`) | `search`, `clip`, `keys`, `settings-list` | your files, cliphist |
 | launcher, window switcher, power menu, clipboard | `menu/Menus.qml`, `menu/MenuWindow.qml` | `power`, `lock`, `clip` | hyprland, systemd |
-| screenshots, recording | `menu/CapturePanel.qml`, `menu/AreaPicker.qml` | `shot`, `record`, `share-picker`, `read-text` (the text in a picture) | grim, gpu-screen-recorder, tesseract |
+| timers | `common/Countdown.qml`, `drop/TimerList.qml`, `bar/Indicators.qml` | | kept in the state folder of quickshell |
+| low battery warning | `notifications/LowBattery.qml` | | upower |
+| zoom | | `hypr/keys.lua` | hyprland |
+| screenshots, recording | `menu/CapturePanel.qml`, `menu/AreaPicker.qml` | `shot`, `record`, `share-picker`, `read-text` (the text in a picture) | grim, gpu-screen-recorder, tesseract, zbar (qr codes) |
 | notifications | `notifications/` | | |
 | overview of workspaces | `overview/Overview.qml` | | hyprland |
 | volume and brightness display | `osd/Osd.qml` | `brightness` | |

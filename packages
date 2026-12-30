@@ -5,9 +5,9 @@
 hyprland hyprshutdown quickshell hyprlock hypridle hyprsunset awww fuzzel alacritty xorg-xrdb
 xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
 # login screen, sound, network, bluetooth, battery
-sddm pipewire pipewire-pulse pipewire-alsa wireplumber networkmanager bluez bluez-utils upower
+sddm pipewire sound-theme-freedesktop pipewire-pulse pipewire-alsa wireplumber networkmanager bluez bluez-utils upower
 # what the scripts use
-jq perl python ffmpeg brightnessctl libpulse libnotify wl-clipboard cliphist grim slurp satty hyprpicker gpu-screen-recorder tesseract tesseract-data-eng
+jq perl python ffmpeg brightnessctl libpulse libnotify wl-clipboard cliphist grim slurp satty hyprpicker gpu-screen-recorder tesseract tesseract-data-eng zbar
 # fonts
 ttf-jetbrains-mono-nerd inter-font noto-fonts noto-fonts-cjk noto-fonts-emoji
 # files, pictures, videos, documents
