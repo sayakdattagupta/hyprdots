@@ -48,6 +48,12 @@ optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot), usbmuxd (internet 
 - click the bell for the notifications so far and do not disturb. the ones about a screenshot or a recording can still open the file
 - signs appear next to the volume while a program uses the **camera** or the **microphone**, while the **screen is shared**, and while a **recording** runs. click one to see which program it is, or to stop the recording
 
+### text from the screen
+- `alt+shift+o` or `super+shift+o`, then drag over any text, also in pictures and videos: it is on the clipboard. or click a window for all of it
+- also as "text" in the capture panel (`alt+shift+a`), there with the keyboard too, and as a button after every screenshot
+- it runs on the laptop itself, only while it reads. indents of code are kept. `l`, `1` and `I` can get mixed up, check them in commands
+- another language: install `tesseract-data-jpn`, `-hin`, `-ben` and so on, then the capture panel lets you choose
+
 ### keyboard
 everything can be used without a mouse. the first arrow key shows a frame around what is chosen, moving the mouse hides it
 - **`ctrl+/`** shows or hides the shortcuts of the window you are in, in its bottom left corner. it stays that way until you press it again
@@ -55,7 +61,7 @@ everything can be used without a mouse. the first arrow key shows a frame around
 - on a slider, left and right change it (`shift` for bigger steps). on a point of the fan curve `enter` picks it up, the arrows move it, `enter` puts it down and `esc` undoes it
 - **bar**: `alt+b` or `super+b`, then left and right. `enter` is a click, `shift+enter` a right click, `m` a middle click, up and down are the wheel
 - **notifications**: `alt+ctrl+n` answers the ones on the screen. left and right choose a button, `delete` removes it. `alt+n` opens the list
-- **settings**: just type to search. `ctrl+tab` is the next tab, `ctrl+down` the next topic, `?` explains the setting you are at
+- **settings**: just type to search. `tab` and `shift+tab` switch between the tabs (in a form they go to the next field, `ctrl+tab` always works), `ctrl+down` the next topic, `?` explains the setting you are at
 - **calendar**: arrows choose the day, `enter` goes to its events, `n` a new one, `m` month, `w` week, `t` today
 - **overview**: `tab` chooses a window, `shift` and an arrow moves it to another workspace, `delete` closes it
 - **screenshots and recording**: set "select with" to keyboard (`k`). windows come as a list. an area is moved with the arrows, sized with `shift`, `ctrl` goes in single steps

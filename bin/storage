@@ -107,7 +107,7 @@ def usage():
     programs, old, logs = sum(p[0] for p in packages()), size_of(CACHE), size_of("/var/log")
     if not same:
         mine = 0
-    known = [("Programs", programs), ("Your files", mine), ("Old packages", old), ("Bin", bin_), ("Logs", logs)]
+    known = [("Programs", programs), ("Your files", mine), ("Downloaded packages", old), ("Bin", bin_), ("Logs", logs)]
     return {"total": total, "used": used, "free": free, "kinds": [{"name": n, "size": v} for n, v in known + [("Other", max(0, used - sum(v for _, v in known)))] if v > 0]}
 
 

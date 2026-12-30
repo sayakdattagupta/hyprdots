@@ -115,7 +115,7 @@ Overlay {
     }
     function shortcuts(): var {
         const all = []
-        const also = { "Power menu": "reboot restart shut down shutdown turn off log out suspend sleep", "Lock": "screen", "Hide window": "minimise minimize", "Files": "file manager folders", "Screenshots and recording": "record video webcam screenshot" }
+        const also = { "Power menu": "reboot restart shut down shutdown turn off log out suspend sleep", "Lock": "screen", "Hide window": "minimise minimize", "Files": "file manager folders", "Copy text from the screen": "ocr read recognise recognize extract", "Screenshots and recording": "record video webcam screenshot" }
         for (const g of keys) for (const k of g.rows) all.push({ about: k.about, run: k.run, also: also[k.about] ?? "", words: (also[k.about] ?? "") + " " + g.name + " shortcut key " + k.keys.map(c => c.join("+") + " " + c.join(" ")).join(" "), keys: k.keys.map(c => c.join("+")).join("  ") })
         // "reboot" means the power menu, not a file with that name
         const meant = k => { const names = k.also.split(" "); return k.also !== "" && typed.toLowerCase().split(/\s+/).every(w => w.length > 2 && names.some(n => n.startsWith(w)) || names.includes(w)) }

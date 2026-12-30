@@ -7,9 +7,9 @@ xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
 # login screen, sound, network, bluetooth, battery
 sddm pipewire pipewire-pulse pipewire-alsa wireplumber networkmanager bluez bluez-utils upower
 # what the scripts use
-jq perl python ffmpeg brightnessctl libpulse libnotify wl-clipboard cliphist grim slurp satty hyprpicker gpu-screen-recorder
+jq perl python ffmpeg brightnessctl libpulse libnotify wl-clipboard cliphist grim slurp satty hyprpicker gpu-screen-recorder tesseract tesseract-data-eng
 # fonts
-ttf-jetbrains-mono-nerd noto-fonts noto-fonts-cjk noto-fonts-emoji
+ttf-jetbrains-mono-nerd inter-font noto-fonts noto-fonts-cjk noto-fonts-emoji
 # files, pictures, videos, documents
 thunar thunar-volman thunar-archive-plugin xarchiver tumbler ffmpegthumbnailer gvfs swayimg mpv mpv-mpris zathura zathura-pdf-mupdf
 # documents, sheets, slides. The fonts are as wide as Arial, Times New Roman, Calibri and Cambria

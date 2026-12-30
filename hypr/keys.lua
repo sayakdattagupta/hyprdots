@@ -96,6 +96,7 @@ for _, key in ipairs({ "ALT", "SUPER" }) do
     bind(key .. " + SHIFT + A", "Screenshots and recording", shell("capture"))
     bind(key .. " + SHIFT + V", "Start or stop recording", run(bin .. "record toggle sound"))
 end
+for _, key in ipairs({ "ALT", "SUPER" }) do bind(key .. " + SHIFT + O", "Copy text from the screen", run(bin .. "shot pick text")) end
 bind("MOD + C", "Clipboard history", shell("clipboard"))
 
 -- focus and move

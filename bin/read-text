@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""usage: read-text <picture>          prints the text in it. Everything stays on this computer
+       read-text languages          the installed ones as JSON, and which one is used
+       read-text language <code>    use this one from now on. English is always read along with it
+More languages: install tesseract-data-<code>, for example jpn, hin or ben."""
+import json, os, re, statistics, subprocess, sys, tempfile
+
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "hyprdots", "read-language")
+NAMES = {"eng": "English", "jpn": "Japanese", "jpn_vert": "Japanese, vertical", "hin": "Hindi", "ben": "Bengali", "chi_sim": "Chinese", "chi_tra": "Chinese, traditional", "kor": "Korean", "deu": "German",
+         "fra": "French", "spa": "Spanish", "ita": "Italian", "por": "Portuguese", "rus": "Russian", "ara": "Arabic", "tam": "Tamil", "tel": "Telugu", "mar": "Marathi", "urd": "Urdu", "equ": "Formulas"}
+# these are written without spaces
+CLOSE = re.compile(r"[\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]")
+
+
+def installed():
+    try:
+        out = subprocess.run(["tesseract", "--list-langs"], capture_output=True, text=True).stdout.splitlines()[1:]
+    except FileNotFoundError:
+        return []
+    # tesseract needs any language, so pacman may have picked one by itself, like Afrikaans. That is not a choice
+    try:
+        filler = {l[15:] for l in subprocess.run(["pacman", "-Qqd"], capture_output=True, text=True).stdout.split() if l.startswith("tesseract-data-")} - {"eng"}
+    except FileNotFoundError:
+        filler = set()
+    return sorted((l.strip() for l in out if re.fullmatch(r"\w+", l.strip()) and l.strip() not in filler | {"osd"}), key=lambda l: (l != "eng", l))
+
+
+def chosen(there):
+    try:
+        with open(STATE) as f:
+            code = f.read().strip()
+    except OSError:
+        code = ""
+    return code if code in there else there[0] if there else ""
+
+
+def prepare(picture, to):
+    """black on white, twice as large and with some room around it, that is what tesseract reads best"""
+    def filtered(filters, *more):
+        return subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", picture, "-vf", filters, "-frames:v", "1", *more], capture_output=True, check=True).stdout
+    dark = filtered("scale=1:1:flags=area,format=gray", "-f", "rawvideo", "-")[0] < 110
+    # a large picture has large letters, or takes too long
+    filtered(("format=gray," + ("negate," if dark else "")) + "scale='if(lt(iw*ih,6000000),iw*2,iw)':-1:flags=lanczos,pad=iw+60:ih+60:30:30:color=white", to)
+
+
+def lines_of(tsv):
+    lines, last = [], None
+    for row in tsv.splitlines()[1:]:
+        c = row.split("\t")
+        if len(c) < 12 or c[0] != "5" or not c[11].strip():
+            continue
+        x, y, w, h = map(int, c[6:10])
+        if c[1:5] != last:
+            last = c[1:5]
+            lines.append({"block": c[1], "words": []})
+        lines[-1]["words"].append((x, y, w, h, c[11].strip()))
+    for l in lines:
+        l["left"], l["top"], l["bottom"] = l["words"][0][0], min(w[1] for w in l["words"]), max(w[1] + w[3] for w in l["words"])
+    return lines
+
+
+def assemble(lines):
+    """the text again, with empty lines between paragraphs. Where all letters are equally wide, as in code, the indents and columns too"""
+    if not lines:
+        return ""
+    widths = [w[2] / len(w[4]) for l in lines for w in l["words"] if len(w[4]) > 3] or [w[2] / len(w[4]) for l in lines for w in l["words"]]
+    wide = statistics.median(widths)
+    code = len(widths) > 3 and statistics.median(abs(w - wide) for w in widths) < 0.035 * wide
+    if code:      # from the start of one word to the next, more exact than the words themselves
+        steps = [(b[0] - a[0]) / (len(a[4]) + 1) for l in lines for a, b in zip(l["words"], l["words"][1:]) if b[0] - a[0] - a[2] < 2 * wide]
+        wide = statistics.median(steps) if steps else wide
+    tall = statistics.median(l["bottom"] - l["top"] for l in lines)
+    # next to each other: columns, every one begins at its own edge
+    beside = any(a["block"] != b["block"] and min(a["bottom"], b["bottom"]) - max(a["top"], b["top"]) > tall / 2 for a, b in zip(lines, lines[1:]))
+    edge = lambda l: min(o["left"] for o in lines if not beside or o["block"] == l["block"])
+    out, before = [], None
+    for l in lines:
+        text, end = "", None
+        for x, _, w, _, word in l["words"]:
+            if end is not None and not (CLOSE.match(text[-1]) and CLOSE.match(word[0])):
+                text += " " * (max(1, round((x - end) / wide)) if code and x - end > 2.5 * wide else 1)
+            text, end = text + word, x + w
+        if code:
+            text = " " * round((l["left"] - edge(l)) / wide) + text
+        if before and (l["top"] - before["bottom"] > 0.9 * tall or l["top"] < before["top"] - tall):
+            out.append("")
+        out.append(text)
+        before = l
+    while out and out[-1].strip() in ("", "[", "|", "_", "[]", "[|"):      # the cursor of a terminal
+        out.pop()
+    return "\n".join(out)
+
+
+def main(args):
+    if not args or args[0] in ("-h", "--help"):
+        sys.exit(__doc__)
+    there = installed()
+    if args[0] == "languages":
+        print(json.dumps({"now": chosen(there), "all": [{"value": l, "text": NAMES.get(l, l)} for l in there]}))
+    elif args[0] == "language":
+        if len(args) < 2 or args[1] not in there:
+            sys.exit("This language is not installed")
+        os.makedirs(os.path.dirname(STATE), exist_ok=True)
+        with open(STATE, "w") as f:
+            f.write(args[1] + "\n")
+    else:
+        if not there:
+            sys.exit("Install tesseract-data-eng first")
+        language = chosen(there)
+        with tempfile.TemporaryDirectory() as folder:
+            ready = folder + "/ready.png"
+            try:
+                prepare(args[0], ready)
+            except (subprocess.CalledProcessError, IndexError):
+                sys.exit("This picture cannot be read")
+            out = subprocess.run(["tesseract", ready, "-", "-l", language if language == "eng" or "eng" not in there else language + "+eng", "--psm", "3", "-c", "tessedit_create_tsv=1", "-c", "tessedit_create_txt=0"], capture_output=True, text=True)
+        if out.returncode:
+            sys.exit(out.stderr.strip().splitlines()[-1] if out.stderr.strip() else "That did not work")
+        print(assemble(lines_of(out.stdout)))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

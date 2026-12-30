@@ -12,7 +12,7 @@ Page {
     property bool sure: false
     property bool looking: false
     readonly property var kinds: s.usage?.kinds ?? []
-    readonly property var colours: ({ "Programs": 3, "Your files": 0, "Old packages": 2, "Bin": 4, "Logs": 5, "Other": -1 })
+    readonly property var colours: ({ "Programs": 3, "Your files": 0, "Downloaded packages": 2, "Bin": 4, "Logs": 5, "Other": -1 })
     function colour(name: string): color { const i = colours[name] ?? -1; return i < 0 ? Theme.muted : i === 0 ? Theme.accent : (Theme.t.colours ?? [])[i] ?? Theme.accent2 }
     onVisibleChanged: if (visible) load()
     Component.onCompleted: if (visible) load()
@@ -43,8 +43,8 @@ Page {
                         Row {
                             anchors { right: parent.right; verticalCenter: parent.verticalCenter } spacing: 12
                             Button { visible: kind.modelData.name === "Bin"; filled: true; text: page.sure ? "Delete for good?" : "Empty"; ink: page.sure ? Theme.urgent : Theme.fg; onClicked: if (!page.sure) page.sure = true; else Run.job(["storage", "empty-bin"], "", () => page.load()) }
-                            Button { visible: kind.modelData.name === "Old packages"; filled: true; text: "Clear"
-                                     onClicked: Run.task(["sh", "-c", 'echo "These are kept to go back to older versions. Without them they are downloaded again when needed."; echo; sudo pacman -Sc; printf "\\nEnter closes this window "; read -r _']) }
+                            Button { visible: kind.modelData.name === "Downloaded packages"; filled: true; text: "Clear old"
+                                     onClicked: Run.task(["sh", "-c", 'echo "This removes older versions and programs you no longer have. What is installed now is kept."; echo; sudo pacman -Sc; printf "\\nEnter closes this window "; read -r _']) }
                             Label { width: 80; height: 28; horizontalAlignment: Text.AlignRight; text: System.size(kind.modelData.size); color: Theme.fgDim }
                         }
                     }

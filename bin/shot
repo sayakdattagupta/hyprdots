@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
-# usage: shot [pick | choose | window | screen] [draw] [at=<x>,<y> <w>x<h> | at=<address of a window>]
+# usage: shot [pick | choose | window | screen] [draw | text] [at=<x>,<y> <w>x<h> | at=<address of a window>]
 #   pick: drag an area, or click a window. choose: click a window. window: the one in use. The picture is copied and saved
+#   text: only the text in it is copied, nothing is saved
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
 source "$ROOT/bin/pictures.sh"
 folder=$(folder_of PICTURES Pictures)/Screenshots
 mkdir -p "$folder"
 file="$folder/$(date +%Y-%m-%d_%H-%M-%S).png"
 
-at="" draw=""
-for word in "${@:2}"; do case $word in at=*) at=${word#at=} ;; draw) draw=1 ;; esac; done
+at="" draw="" text=""
+for word in "${@:2}"; do case $word in at=*) at=${word#at=} ;; draw) draw=1 ;; text) text=1 ;; esac; done
+[[ -z $text ]] || file="$RUN/snap-text.png"   # gone again at the end
 # chosen already, with the keyboard
 if [[ $at == 0x* ]]; then at=$(hyprctl clients -j | jq -r --arg a "$at" '.[] | select(.address == $a) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"'); [[ $at ]] || { say "Screenshot" shot "The window is gone"; exit 1; }; fi
 if [[ $at && ! $at =~ ^-?[0-9]+,-?[0-9]+\ [0-9]+x[0-9]+$ ]]; then fail "That is not an area: $at"; fi
@@ -25,12 +27,23 @@ case ${1:-pick} in
     *) sed -n '2,3s/^# //p' "$0" >&2; exit 1 ;;
 esac
 cut_out "$area" "$file" && [[ -s $file ]] || { rm -f "$file"; say "Screenshot" shot "That did not work"; exit 1; }
+# reads the text in a picture and copies it
+copy_text() {
+    local found
+    found=$("$ROOT/bin/read-text" "$1" 2>&1) || { say "Text" shot "${found##*$'\n'}"; return 1; }
+    [[ $found =~ [^[:space:]] ]] || { say "No text found" shot; return 1; }
+    printf %s "$found" | wl-copy
+    found=${found:0:300}; found=${found//&/"&amp;"}; found=${found//</"&lt;"}; found=${found//$'\n'/<br>}
+    say "Text copied" shot "$found"
+}
+if [[ $text ]]; then copy_text "$file"; exit; fi
 wl-copy --type image/png < "$file"
 draw() { satty --filename "$file" --output-filename "${file%.png}-edited.png" --copy-command wl-copy --early-exit --corner-radius 0 --actions-on-enter save-to-clipboard,save-to-file,exit; }
 if [[ $draw ]]; then draw; exit; fi
-case $(notify-send -a hyprdots -h "string:x-hyprdots-file:$file" -i "$file" -A view=View -A edit=Edit -A folder=Folder -A delete=Delete "Screenshot copied" "${file##*/}") in
+case $(notify-send -a hyprdots -h "string:x-hyprdots-file:$file" -i "$file" -A view=View -A edit=Edit -A text="Copy text" -A folder=Folder -A delete=Delete "Screenshot copied" "${file##*/}") in
     view)   open_file "$file" ;;
     edit)   draw ;;
+    text)   copy_text "$file" ;;
     folder) open_file "$folder" ;;
     delete) rm -f "$file" ;;
 esac

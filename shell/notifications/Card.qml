@@ -105,9 +105,9 @@ Panel {
             width: parent.width; height: 6; radius: Theme.round ? 3 : 0; color: Theme.overlay
             Rectangle { height: parent.height; radius: parent.radius; width: parent.width * Math.min(100, Math.max(0, root.note.value)) / 100; color: Theme.accent }
         }
-        Row {
+        Flow {
             visible: root.actions.length > 0
-            topPadding: 6; spacing: 8
+            width: parent.width; topPadding: 6; spacing: 8
             Repeater {
                 id: buttons
                 model: root.actions

@@ -31,8 +31,8 @@ FloatingWindow {
             if (hint) { Settings.point(null, ""); hint = false; if (event.key === Qt.Key_Escape) { event.accepted = true; return } }
             if (event.key === Qt.Key_Escape && root.query && (typing || !writing)) search.text = ""
             else if (typing && root.query && [Qt.Key_Down, Qt.Key_Return, Qt.Key_Enter].includes(event.key)) enter(view, false)
-            // ctrl+tab: the next tab. ctrl+up and down: the next topic
-            else if (ctrl && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)) { search.text = ""; root.go(root.turn(Settings.group.pages, Settings.page, back ? -1 : 1)); enter(view, true) }
+            // tab: the next tab, but in a form the next field. ctrl+tab: always the next tab. ctrl+up and down: the next topic
+            else if ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) && (ctrl || !root.query && Settings.group.pages.length > 1 && (typing || !writing))) { search.text = ""; root.go(root.turn(Settings.group.pages, Settings.page, back ? -1 : 1)); enter(view, true) }
             else if (ctrl && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) { search.text = ""; root.go(Settings.groups.find(g => g.name === root.turn(topics, Settings.group.name, event.key === Qt.Key_Up ? -1 : 1)).pages[0]); enter(view, true) }
             else return
             event.accepted = true
@@ -78,7 +78,7 @@ FloatingWindow {
             x: 16; y: parent.height - height - 16; z: 4
             boxed: parent.height - tall - 28 < side.y + side.height
             readonly property var fans: { const p = power.active; return !!p && !p.fixed && (p.fan_cpu !== "auto" || p.fan_gpu !== "auto") }
-            keys: [...(Settings.group.pages.length > 1 ? [[["Ctrl", "Tab"], "Next tab"]] : []), [["Ctrl", "↓"], "Next topic"], [["?"], "Explain"],
+            keys: [...(Settings.group.pages.length > 1 ? [[["Tab"], "Next tab"]] : []), [["Ctrl", "↓"], "Next topic"], [["?"], "Explain"],
                    ...(["Screen", "Look", "Fonts", "Animations", "Pointer"].includes(Settings.page) || Settings.page === "Power" && fans ? [[["Shift", "→"], "Bigger steps"]] : []),
                    ...(Settings.page === "Power" && fans ? [[["Enter"], "Grab fan point"]] : [])]
         }
