@@ -9,7 +9,7 @@ the text in the boxes comes from the first lines of each script.
 - **answers** go to stdout: json with the word `json`, a sentence for the user otherwise
 - **errors** go to stderr, and the exit code is not 0. the shell shows the last line as it is, so it is written for a person
 - **secrets** (passwords, addresses of calendars) are read from stdin
-- **reading never asks for a password.** what needs root goes through `pkexec` once, or opens a terminal with `sudo`
+- **root**: only what changes the system needs it. it asks once through `pkexec`, or opens a terminal with `sudo`
 - the shell calls them with `Run.job(["wifi", "up", name], stdin, (ok, text) => …)`, see [the shell](shell.md#running-scripts)
 - they find their folder themselves, so a copy in `~/hyprdots/bin` works on the files of `~/hyprdots`
 
@@ -454,7 +454,26 @@ usage: plugged json            phones, sticks and drives that are plugged in
 It asks gvfs, like the file manager does, so both always agree
 ```
 
-common words for phones (gvfs-mtp, gvfs-afc) and usb drives (udisks)
+talks to gvfs, which handles phones (gvfs-mtp, gvfs-afc) and usb drives (udisks)
+
+### devices
+
+```
+usage: devices      what is connected by USB, as JSON. "fixed" ones are part of the laptop
+```
+
+reads `/sys/bus/usb/devices`. drives and phones come from `plugged`, their field `usb` says which entry here is the same thing
+
+### webcam
+
+```
+usage: webcam json                          the cameras, their sizes, and which program uses them
+       webcam preview <device> <w>x<h>      the picture, for the settings: one line per frame, "f " and a jpeg in base64, "i " and JSON for
+                                            the rest. A new frame only comes after a line on stdin, so nothing piles up. Ends after five minutes
+Nothing is stored. HYPRDOTS_CAMERA="testsrc2=size=1280x720:rate=30" is a pretend camera for tests, then no real one is touched
+```
+
+`ffmpeg` makes the pictures, a frame is only sent when the page has drawn the last one
 
 ### search
 
@@ -596,6 +615,7 @@ some scripts look at the environment first, so they can be tried without touchin
 | `HYPRDOTS_MINUTE` | how many seconds a minute has, for `idle` |
 | `HYPRDOTS_CHARGE_FILES`, `HYPRDOTS_CHARGE_SAVED` | the charge limit |
 | `HYPRDOTS_CUPS_PORT` | the port of the print server |
+| `HYPRDOTS_CAMERA` | the real camera, for `webcam`. a source for ffmpeg like `testsrc2=size=1280x720:rate=30` |
 | `HYPRDOTS_RNNOISE` | the plugin for the noise filter |
 | `HYPRDOTS_RECORDER`, `HYPRDOTS_VIDEO`, `HYPRDOTS_DRM`, `HYPRDOTS_KBD`, `HYPRDOTS_UMA`, `HYPRDOTS_MEMINFO` | the recorder, camera, screen, keyboard light and memory |
 

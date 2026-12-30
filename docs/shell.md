@@ -121,7 +121,7 @@ a `MouseArea` is pressed by calling `clicked(null)`. so a handler that reads `mo
 
 shortcuts of a window are listed in its `keys` or `help` and shown by `ctrl+/` (`KeyHelp.qml`). only there, never as text in the window.
 
-two things on purpose: a notification never takes the keyboard by itself, and nothing that asks for your trust (password, pairing from another device) can be confirmed by keys you typed for something else.
+a window that opens by itself (a notification, a pairing request from another device) must not take the keyboard. otherwise somebody who is typing would answer it by accident.
 
 ## talking to hyprland
 
@@ -133,7 +133,7 @@ two things on purpose: a notification never takes the keyboard by itself, and no
 
 ## traps
 
-things that cost time, so you do not have to find them again:
+mistakes that are easy to make and hard to find:
 
 - **one broken file stops the whole shell.** look at the log after every change
 - `//` in the middle of a line swallows the rest of it, also the closing brackets
@@ -246,7 +246,7 @@ the first comment of each file, so you find the right one.
 | `CapturePanel.qml` | picture or video, of what, with which sound. Everything goes with everything, and it remembers the last choice |
 | `EmojiGrid.qml` | emoji and characters in rows, under their groups. The list comes from bin/emoji-list |
 | `MenuRow.qml` | one line of a menu, see MenuWindow for what it can show. { head: "Files" } is a heading |
-| `MenuWindow.qml` | a list to pick from. present({ name, prompt, rows() }) with these for each row: |
+| `MenuWindow.qml` | a list to pick from, opened with `present({ name, prompt, rows() })`. what a row can have is at the top of the file |
 | `Menus.qml` | launcher, window switcher and power menu: all of them are lists in the same window |
 | `SearchPanel.qml` | one search for programs, files, windows, the scratchpad and the clipboard, and it calculates. bin/search does files and sums |
 
@@ -257,9 +257,10 @@ the first comment of each file, so you find the right one.
 | `BatteryPage.qml` | charge, history and health of the battery |
 | `BluetoothPage.qml` | the same list as in the bar. It only looks for new devices when asked, that can disturb the sound of what is connected |
 | `ChargeGraph.qml` | the charge over time. entries: [[time, percent, state]], the oldest first. The pointer shows a moment |
+| `ConnectedPage.qml` | everything that is plugged in or connected |
 | `ControlState.qml` | mouse, touchpad and keyboard. bin/controls changes theme.conf and Hyprland, the new values come back through the theme |
 | `DefaultsPage.qml` | which program opens what |
-| `DrivesPage.qml` | the drives, how full they are and how they feel |
+| `DrivesPage.qml` | drives with their free space, health and temperature |
 | `Editor.qml` | everything a power preset of your own sets |
 | `EqBand.qml` | one band of the equaliser: drag it, or press Enter and use up and down |
 | `FanCurve.qml` | eight points to drag: temperature to the right, fan speed up. The red line is the least the firmware allows |
@@ -283,7 +284,7 @@ the first comment of each file, so you find the right one.
 | `MotionPage.qml` | animations |
 | `NetState.qml` | what the network pages show: the connection, firewall, DNS, VPN and saved networks. bin/network and bin/wifi do the work |
 | `NoticesPage.qml` | quiet hours, and what each program may show |
-| `OverviewPage.qml` | is everything all right with this laptop |
+| `OverviewPage.qml` | what needs attention, updates, battery health, storage, about this laptop |
 | `Page.qml` | a page. shown when `Settings.page` is its name, or when the search finds something on it |
 | `PlanCard.qml` | what going back would change, before anything happens |
 | `PointerPage.qml` | touchpad and mouse |
@@ -305,6 +306,7 @@ the first comment of each file, so you find the right one.
 | `TimePage.qml` | time zone and clock |
 | `UpdatesPage.qml` | what is waiting, and holding packages back |
 | `UsagePage.qml` | what takes the space, and a way through the folders |
+| `WebcamPage.qml` | the picture of the camera. only on while it is asked for |
 | `WifiPage.qml` | the connection, the same list as in the bar, and the options of saved networks. Everything rarer is in NetworkManager's own editor |
 
 ### notifications/

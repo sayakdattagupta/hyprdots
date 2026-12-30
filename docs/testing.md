@@ -3,10 +3,11 @@
 how to try things without breaking the desktop you are sitting in.
 
 - [always](#always)
+- [not tried on real hardware yet](#not-tried-on-real-hardware-yet)
 - [scripts](#scripts)
 - [the shell and hyprland](#the-shell-and-hyprland)
 - [a desktop inside the desktop](#a-desktop-inside-the-desktop)
-- [what may never be tested for real](#what-may-never-be-tested-for-real)
+- [what not to test on your own system](#what-not-to-test-on-your-own-system)
 - [the manual](#the-manual)
 
 ## always
@@ -18,7 +19,14 @@ hyprctl configerrors                                  # empty?
 docs/check.py                                         # is everything described?
 ```
 
-what was tested so far, and what only on a real device can show, is in the [checklist](checklist.md).
+## not tried on real hardware yet
+
+these work with simulated devices and networks. if one does not work for you, that is the first place to look:
+
+- `./setup` on a completely fresh arch
+- hotspot while connected to wi-fi, internet from a phone
+- wi-fi with user names (eduroam), login pages of hotels
+- encrypted dns, openvpn with user name and password
 
 ## scripts
 
@@ -58,13 +66,12 @@ things to know:
 - locking the screen and password windows in there count as failed logins of your account. hide `/run/faillock`
 - find its processes by namespace, a plain `pkill` also hits your own desktop
 
-## what may never be tested for real
+## what not to test on your own system
 
 - `updates run` and `updates back`: they change your packages
-- printing: it costs paper
-- the power helper, the charge limit and the graphics memory: use the stand-ins
-- `backup restore` into your own home
-- your calendars: always with another `XDG_DATA_HOME`
+- power presets, charge limit and graphics memory: they change the hardware. [these variables](scripts.md#for-tests) point the scripts somewhere else
+- `backup restore`: it overwrites your settings. set another `HOME`
+- the calendar: set another `XDG_DATA_HOME`, or you change your own events
 
 ## the manual
 

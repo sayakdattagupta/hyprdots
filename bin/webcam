@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+# usage: webcam json                          the cameras, their sizes, and which program uses them
+#        webcam preview <device> <w>x<h>      the picture, for the settings: one line per frame, "f " and a jpeg in base64, "i " and JSON for
+#                                             the rest. A new frame only comes after a line on stdin, so nothing piles up. Ends after five minutes
+# Nothing is stored. HYPRDOTS_CAMERA="testsrc2=size=1280x720:rate=30" is a pretend camera for tests, then no real one is touched
+import base64, glob, json, os, re, signal, subprocess, sys, threading, time
+
+FAKE = os.environ.get("HYPRDOTS_CAMERA", "")
+LIMIT = 300
+
+
+def run(*words):
+    try: return subprocess.run(words, capture_output=True, text=True, errors="replace", timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired): return ""
+
+
+def users(device):
+    """programs of yours that have it open. A camera only works for one at a time"""
+    found = set()
+    for fd in glob.iglob("/proc/[0-9]*/fd/*"):
+        try:
+            if os.readlink(fd) == device and int(fd.split("/")[2]) != os.getpid():
+                with open(f"/proc/{fd.split('/')[2]}/comm", errors="replace") as f: found.add(f.read().strip())
+        except OSError: pass
+    return sorted(found - {"wireplumber", "pipewire"})
+
+
+def cameras():
+    if FAKE: return [{"device": "/dev/pretend", "name": "Pretend camera", "infrared": False, "sizes": [{"size": "1280x720", "fps": 30, "format": "MJPG"}, {"size": "640x360", "fps": 30, "format": "MJPG"}], "users": []}]
+    out = []
+    for path in sorted(glob.glob("/dev/video*"), key=lambda p: int(re.sub(r"\D", "", p) or 0)):
+        sizes, form, size = {}, "", ""
+        for line in run("v4l2-ctl", "-d", path, "--list-formats-ext").splitlines():
+            if m := re.search(r"\]: '(\w+)'", line): form = m[1]
+            elif m := re.search(r"Size: Discrete (\d+x\d+)", line): size = m[1]
+            elif (m := re.search(r"\(([\d.]+) fps\)", line)) and size:
+                fps, old = float(m[1]), sizes.get(size)
+                if not old or fps > old["fps"]: sizes[size] = {"size": size, "fps": round(fps), "format": form}
+        if not sizes: continue          # its second half, which only has notes about the pictures
+        try:
+            with open(f"/sys/class/video4linux/{os.path.basename(path)}/name") as f: name = f.read().strip()
+        except OSError: name = path
+        first, _, rest = name.partition(": ")
+        infrared = all(s["format"] in ("GREY", "Y16", "Y10") for s in sizes.values())
+        out.append({"device": path, "name": (rest if infrared and rest else first), "infrared": infrared, "users": users(path),
+                    "sizes": sorted(sizes.values(), key=lambda s: -int(s["size"].split("x")[0]) * int(s["size"].split("x")[1]))})
+    return sorted(out, key=lambda c: c["infrared"])
+
+
+def say(kind, text):
+    try: sys.stdout.write(f"{kind} {text}\n"); sys.stdout.flush()
+    except BrokenPipeError: os._exit(0)
+
+
+def preview(device, size):
+    if FAKE: source = ["-re", "-f", "lavfi", "-i", FAKE]
+    else:
+        camera = next((c for c in cameras() if c["device"] == device), None)
+        if not camera: sys.exit("This camera is not there any more")
+        if camera["users"]: sys.exit(f"{camera['users'][0]} is using the camera. It only works for one program at a time")
+        mode = next((s for s in camera["sizes"] if s["size"] == size), None)
+        if not mode: sys.exit("The camera does not have this size")
+        form = {"MJPG": "mjpeg", "YUYV": "yuyv422", "GREY": "gray", "NV12": "nv12"}.get(mode["format"])
+        source = ["-fflags", "nobuffer", "-f", "v4l2", *(["-input_format", form] if form else []), "-framerate", str(mode["fps"]), "-video_size", size, "-i", device]
+    ffmpeg = subprocess.Popen(["ffmpeg", "-hide_banner", "-loglevel", "error", *source, "-an", "-vf", "scale='min(960,iw)':-2", "-q:v", "4", "-f", "mjpeg", "-"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    ready, fresh, count = threading.Condition(), [None], [0]
+
+    def stop(*_): ffmpeg.kill(); os._exit(0)
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(s, stop)
+
+    def read():
+        rest = b""
+        while data := ffmpeg.stdout.read1(1 << 16):
+            rest += data
+            while (end := rest.find(b"\xff\xd9")) >= 0:      # where a jpeg ends
+                with ready: fresh[0], rest = rest[:end + 2], rest[end + 2:]; count[0] += 1; ready.notify()
+        with ready: fresh[0] = b""; ready.notify()
+
+    def measure():
+        while True:
+            before = count[0]; time.sleep(2)
+            say("i", json.dumps({"fps": round((count[0] - before) / 2)}))
+    threading.Thread(target=read, daemon=True).start()
+    threading.Thread(target=measure, daemon=True).start()
+    end = time.time() + LIMIT
+    while time.time() < end:
+        with ready:
+            if not ready.wait_for(lambda: fresh[0] is not None, 10): ffmpeg.kill(); sys.exit("No picture comes from the camera")
+            frame, fresh[0] = fresh[0], None
+        if not frame:
+            why = ffmpeg.stderr.read().decode(errors="replace")
+            sys.exit("Another program is using the camera" if "busy" in why else "The camera is gone" if "No such" in why else "The camera gives no picture in this size")
+        say("f", base64.b64encode(frame).decode())
+        if not sys.stdin.readline(): break
+    ffmpeg.kill()
+    say("i", json.dumps({"over": time.time() >= end}))
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if a == ["json"]: print(json.dumps(cameras()))
+    elif len(a) == 3 and a[0] == "preview" and re.fullmatch(r"\d+x\d+", a[2]): preview(a[1], a[2])
+    else:
+        with open(__file__) as f: sys.exit("".join(line[2:] for line in f.readlines()[1:5]))

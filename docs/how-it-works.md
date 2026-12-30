@@ -1,6 +1,6 @@
 # how it all fits together
 
-a map for repairing things yourself. the diagrams are plain text ([mermaid](https://mermaid.js.org)), github draws them.
+which parts there are, how they talk to each other, and where to find them.
 
 one idea explains most of it: **the shell only shows things, small scripts do the work.** every button in the settings, the bar and the menus runs a script in `bin/`, and you can run the same script in a terminal to see what is wrong.
 
@@ -48,6 +48,16 @@ flowchart LR
     repo["<b>~/hyprdots</b><br/>you change things here"] -- "./install.sh" --> live["<b>~/.config/hyprdots</b><br/>this is what runs"]
     live -- "keeps the old one" --> backup["~/.config/hyprdots-backup-..."]
 ```
+
+| folder | |
+|---|---|
+| `theme/` | theme.conf, apply.sh, palettes, looks, templates |
+| `hypr/` | hyprland config in lua |
+| `shell/` | the quickshell part |
+| `bin/` | scripts |
+| `units/` | systemd user services, they only run with hyprland |
+| `system/` | two helpers that run as root: power presets and charge limit |
+| `wrappers/` | make terminal, neovim and viewers use this theme, only in this session |
 
 ## from login to desktop
 
@@ -142,7 +152,7 @@ flowchart TB
     cache -- yes --> u["sudo pacman -U"]
     cache -- no --> archive["archive.archlinux.org"] --> u
     archive -- "not there either" --> stop["stops, changes nothing"]
-    u --> hold["hold them, so the next<br/>update leaves them alone?"]
+    u --> hold["offers to pause updates, or the<br/>next one brings the new versions back"]
 ```
 
 everything is in one file, `bin/updates`. it needs nothing but python and pacman, so it also works on a text console when the desktop does not start.
@@ -195,6 +205,8 @@ playing on several devices is something else: a `combine-sink` that `bin/outputs
 | settings: pointer, keyboard | `PointerPage.qml`, `KeyboardPage.qml`, `ControlState.qml`, `common/Languages.qml` | `controls`, `pointer` | theme.conf, `hypr/input.lua` |
 | settings: gestures | `GesturesPage.qml`, `ControlState.qml` | `controls`, `hypr/gestures.lua` | hyprland, theme.conf |
 | settings: date and time | `TimePage.qml` | `clock`, `theme-set` | systemd-timedated |
+| settings: connected devices | `ConnectedPage.qml`, `drop/PluggedList.qml` | `devices`, `plugged` | `/sys/bus/usb`, gvfs, bluez |
+| settings: webcam | `WebcamPage.qml` | `webcam` | v4l2, ffmpeg |
 | settings: printing, scanning | `PrintingPage.qml`, `ScanningPage.qml` | `printing`, `scan`, `paper.py` | cups, sane |
 | settings: power, sleep and lid | `SettingsWindow.qml`, `Editor.qml`, `FanCurve.qml` | `presets`, `charge`, `sleep-set` | laptop-power, hypridle |
 | settings: battery | `BatteryPage.qml`, `ChargeGraph.qml` | `battery`, `charge` | upower, `/sys` |

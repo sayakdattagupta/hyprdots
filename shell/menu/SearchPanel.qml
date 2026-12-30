@@ -107,7 +107,7 @@ Overlay {
         })
     }
     function options(): var {
-        const all = [], about = { Printing: "printer paper type size photo glossy plain quality duplex", Scanning: "scanner scan area select preview dpi resolution document" }     // their cards are called like the device
+        const all = [], about = { Printing: "printer paper type size photo glossy plain quality duplex", Connected: "devices usb drive stick eject phone bluetooth", Webcam: "camera test", Scanning: "scanner scan area select preview dpi resolution document" }     // their cards are called like the device
         for (const g of Settings.groups) for (const p of g.pages) all.push({ title: p, page: p, words: g.name + " " + (about[p] ?? ""), icon: g.icon, side: g.pages.length > 1 ? g.name : "", whole: true })
         for (const s of settings) { const g = Settings.groups.find(g => g.pages.includes(s.page)); if (g) all.push({ title: s.title, page: s.page, words: s.words + " " + s.page + " " + g.name, icon: g.icon, side: g.name === s.page ? s.page : g.name + ", " + s.page, whole: false }) }
         return (typed ? pick(all, s => s.title, s => s.words, s => s.whole ? 3 : 0) : all.filter(s => s.whole)).map(s => ({ key: "setting " + s.page + " " + s.title + s.whole, type: "setting", fits: typed ? fit(s.title, s.words) : 0, text: s.title, side: s.side, glyph: Theme.ic["set_" + s.icon] ?? "",

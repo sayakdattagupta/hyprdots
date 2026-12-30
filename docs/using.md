@@ -15,6 +15,7 @@ what everything does and how to reach it. every setting explains itself when the
 - [files and media](#files-and-media)
 - [programs, gestures, keyboard, time](#programs-gestures-keyboard-time)
 - [network](#network)
+- [devices and webcam](#devices-and-webcam)
 - [printing and scanning](#printing-and-scanning)
 - [storage](#storage)
 - [updates and going back](#updates-and-going-back)
@@ -50,13 +51,13 @@ all shortcuts are in [keys](keys.md).
 
 `alt+space` or `super+space` opens one search for everything. type and press `enter`:
 - **programs**, open windows and what is in the **scratchpad**, which comes to the workspace you are on
-- **files** and folders by name, several words in any order. your own files come first, then hidden folders and the system. start with `/` to look through the whole system. `ctrl+enter` opens the folder, `ctrl+c` copies the path. nothing about your files is stored, it looks through the folders each time it opens
+- **files** and folders by name, several words in any order. your own files come first, then hidden folders and the system. start with `/` to look through the whole system. `ctrl+enter` opens the folder, `ctrl+c` copies the path. new files show up at once, there is no index to update
 - **settings**: every single one. `enter` opens its page and shows where it is
 - **keys**: type what you want to do and see its shortcut, `enter` does it right away. or type a shortcut like `alt+m` to see what it does
 - the **clipboard** history, `enter` copies something again, `delete` forgets it
 - **sums**: `(12+8)*3.5`, `15% of 1,240`, `80+15%`, `20% off 80`, `2^10`, `sqrt(2)`, `sin(30°)`, `17 mod 5`, `0xff`. `enter` copies the result
 - **emoji** and characters like `→ ₹ ½ ≈` have a tab of their own, or type `:` first: `:laugh`, `:degree`. `enter` copies it, `ctrl+t` changes the skin tone. for new emoji install `unicode-emoji` and `unicode-cldr-annotations`, then run `bin/emoji-list`
-- **timers**: `timer 10m`, `timer 1h30 pasta`, `timer 18:30 call`. `timer` alone shows the running ones. the time left is in the bar, click it to add a minute or stop. a sleeping laptop does not ring, it tells you when it wakes up
+- **timers**: `timer 10m`, `timer 1h30 pasta`, `timer 18:30 call`. `timer` alone shows the running ones. the time left is in the bar, click it to add a minute or stop. if the laptop sleeps when the time is up, it tells you when it wakes up
 - `tab` switches between everything and only one kind. without typing, files shows the newest ones
 - in a terminal: `~/.config/hyprdots/bin/search`
 
@@ -72,7 +73,7 @@ everything can be used without a mouse. the first arrow key shows a frame around
 - **calendar**: arrows choose the day, `enter` goes to its events, `n` a new one, `m` month, `w` week, `t` today
 - **overview**: `tab` chooses a window, `shift` and an arrow moves it to another workspace, `delete` closes it
 - **screenshots and recording**: set "select with" to keyboard (`k`). windows come as a list. an area is moved with the arrows, sized with `shift`, `ctrl` goes in single steps
-- still for the mouse: picking a colour, drawing on a screenshot. a notification never takes the keyboard by itself
+- only picking a colour and drawing on a screenshot need a mouse
 
 ## hiding windows
 
@@ -95,7 +96,7 @@ everything can be used without a mouse. the first arrow key shows a frame around
 
 - `alt+shift+o` or `super+shift+o`, then drag over any text, also in pictures and videos: it is on the clipboard. or click a window for all of it
 - also as "text" in the capture panel (`alt+shift+a`), there with the keyboard too, and as a button after every screenshot
-- it runs on the laptop itself, only while it reads. indents of code are kept. `l`, `1` and `I` can get mixed up, check them in commands
+- the picture is not sent anywhere. `l`, `1` and `I` can get mixed up, so check commands before you run them
 - **qr codes** too: drag around one and what it says is copied, a link can be opened from the notification. from a wi-fi code only the password is copied, and it stays out of the clipboard history
 - another language: install `tesseract-data-jpn`, `-hin`, `-ben` and so on, then the capture panel lets you choose
 
@@ -105,7 +106,7 @@ everything can be used without a mouse. the first arrow key shows a frame around
 - `mod+t`, `enter` in the small one, or "calendar" in the launcher opens the window with a month and a week view. click an event to change it, double click a day (or click an hour in the week) for a new one. keys: arrows, `page up` and `page down`, `t` today, `n` new, `m` month, `w` week
 - events can repeat, have a place, notes and a reminder. a reminder is a notification, do not disturb holds it back
 - **import**: open an `.ics` file, drop it on the window, or choose it under "add calendar". the `.zip` from google calendar works as it is. importing the same calendar again only adds what is new or changed
-- **subscribe** to an address (`https://` or `webcal://`, like the secret ical address of google calendar) to have a calendar that stays up to date. it is read every three hours and cannot be changed from here, nothing is sent back
+- **subscribe** to an address (`https://` or `webcal://`, like the secret ical address of google calendar) to have a calendar that stays up to date. it is updated every three hours and can only be read, not changed
 - everything is stored as normal `.ics` files in `~/.local/share/hyprdots/calendars`, one for each calendar, so any other program can read them. a removed calendar goes to the bin
 - in a terminal: `~/.config/hyprdots/bin/calendar`
 
@@ -113,7 +114,7 @@ everything can be used without a mouse. the first arrow key shows a frame around
 
 - every program that plays something is listed with the title of the video or song, player buttons, its own volume and a mute button
 - **multiple outputs** sends the sound to more than one output at once, for example two pairs of earbuds, or the speakers and a tv. tick the devices, each keeps its own volume. the slider at the top and the volume keys change all of them together
-- faster devices wait for the slowest one, so they stay together. this uses the delay that a device reports, and some bluetooth devices report too little
+- all devices are kept in step with the slowest one. some bluetooth devices report a wrong delay and stay a little behind
 - a device that disconnects joins again when it comes back. when none is left the sound returns to a normal output
 - in a terminal: `~/.config/hyprdots/bin/outputs set <device> <device>` and `outputs off`
 
@@ -123,9 +124,9 @@ everything can be used without a mouse. the first arrow key shows a frame around
 - pictures (swayimg): arrows for the next one, wheel to zoom, `e` draws on it, `c` copies it, `enter` shows the whole folder, `delete` moves it to the bin
 - videos and music (mpv): `space` pauses, `f` is fullscreen. media keys and the sound menu control it too
 - documents (zathura): `i` makes the pages dark, `/` searches
-- word, excel, powerpoint and opendocument files open in libreoffice, `.csv` too. it follows the theme by itself, the pages stay white like on paper
-- neovim: `y` copies to the clipboard, and so does selecting with the mouse or `ctrl+c` on a selection. your own `init.lua` is not touched
-- which program opens what is in `~/.config/hyprland-mimeapps.list`, it only counts in this session. the copy in the repository is `theme/apps/mimeapps.list`
+- word, excel, powerpoint and opendocument files open in libreoffice, `.csv` too. the pages stay white, whatever the theme
+- neovim: `y` copies to the clipboard, and so does selecting with the mouse or `ctrl+c` on a selection. your own `init.lua` still applies
+- which program opens what is in `~/.config/hyprland-mimeapps.list`, it only applies in this session. to change it, use the settings (`programs`)
 
 ## programs, gestures, keyboard, time
 
@@ -153,10 +154,10 @@ networks with user names (work, eduroam) ask for them in the menu. `automatic` c
 bluetooth: codes are shown in a window and wait for your yes. to pair from a phone, switch on `visible to other devices`, it goes off by itself after three minutes
 
 the tab `security`:
-- **firewall** (firewalld): `public` lets nothing in, `home` lets devices nearby find the laptop. it is remembered for each network. ports and services can be let in one by one. switching it on and changing the rules asks for your password, moving a network between public and home does not
+- **firewall** (firewalld): `public` lets nothing in, `home` lets devices nearby find the laptop. it is remembered for each network. ports and services can be let in one by one. changing the firewall asks for your password
 - **dns**: automatic, cloudflare, quad9, adguard, google or your own, for one network or all saved ones. if no names are found with it, it goes back by itself
-- **encrypted dns** uses systemd-resolved, the switch sets that up once and asks for your password
-- **vpn**: add a wireguard `.conf` or an openvpn `.ovpn`, files in `~/Downloads` are found by themselves. they never connect on their own unless you say so
+- **encrypted dns** hides from the network which sites you look up. it sets up systemd-resolved the first time and asks for your password
+- **vpn**: add a wireguard `.conf` or an openvpn `.ovpn`, files in `~/Downloads` are found by themselves. they only connect automatically if you switch that on
 - in a terminal: `~/.config/hyprdots/bin/network`
 
 the tab `sharing`:
@@ -165,9 +166,15 @@ the tab `sharing`:
 - **cable**: gives internet to another computer or takes it from there
 - in a terminal: `~/.config/hyprdots/bin/sharing`
 
+## devices and webcam
+
+in the settings under `devices`:
+- **connected** shows what is plugged in or connected: drives and phones (open and eject them here too), usb devices, bluetooth devices, external screens, and what is built in
+- **webcam** shows the picture of your camera, to see how you look before a call. choose the camera and the resolution, `mirrored` flips it like a mirror. it also shows the real frame rate, which drops in a dark room. nothing is recorded, and the camera switches off when you leave the page or after five minutes
+
 ## printing and scanning
 
-in the settings under `printing`, or "printers" and "scan a document" in the launcher. rest the pointer on the name of a setting for an explanation:
+in the settings under `devices`, or "printers" and "scan a document" in the launcher. rest the pointer on the name of a setting for an explanation:
 - printers from about the last ten years need no driver, on the network and on usb (airprint, ipp everywhere). they are found by themselves, one click adds them. paper, colour and quality can be set as defaults, waiting documents can be cancelled
 - the **paper type** (plain, glossy photo and what else the printer knows) and size are on the printer itself, everything prints like that until you change it. for one print only, use the print window of the program
 - **scanning**: choose paper, colour and sharpness and scan page after page. with "select" as paper, `preview` shows what is on the glass and you drag a frame around the part you want. type any dpi, not only the ones offered. pages can be turned, moved and removed, then saved together as one pdf or as pictures in `~/Documents/Scans`
@@ -182,15 +189,15 @@ in the settings under `storage`: all drives with their health and temperature, u
 ## updates and going back
 
 in the settings under `updates`:
-- **updates**: what is waiting, looked up once a day without touching the system's own lists, and the news from arch since your last update. "update" opens a terminal with `pacman -Syu`. packages can be held at their version
+- **updates**: which updates there are, looked up once a day, and the news from arch since your last one. "update" opens a terminal with `pacman -Syu`. packages can be held at their version
 - **history**: every update, installation and removal pacman ever logged. any of them can be taken back: everything since then, only that one, or a single package. old versions come from pacman's cache or from [archive.archlinux.org](https://archive.archlinux.org)
 - **restore points**: a list of all package versions under a name you choose. one is made by itself before each update from here
 - how going back works:
-  1. pacman writes every change to `/var/log/pacman.log`. starting from what is installed now, every change since the chosen moment is taken back on paper. a restore point is simpler, a text file with one `name version` per line in `~/.local/state/hyprdots/restore-points`
+  1. pacman writes every change to `/var/log/pacman.log`. from that it works out which versions were installed at the chosen moment. a restore point is simpler: a text file with one `name version` per line in `~/.local/state/hyprdots/restore-points`
   2. that list is compared with what is installed, and you see the difference before anything happens
   3. the old packages come from `/var/cache/pacman/pkg`, or from the archive. if one is in neither, it stops and changes nothing
-  4. `sudo pacman -U` installs them in a terminal, like a normal update but backwards. what you installed since then stays
-  5. the next update brings the new versions back, all of them together. so it offers to **pause** updates: they then ask before they start, until you say yes. after going back with a single package it offers to hold that one instead, better not for long. both only count for updates from the settings, `pacman -Syu` in a terminal does not know about it
+  4. `sudo pacman -U` installs them in a terminal. programs you added since then stay
+  5. the next update would bring the new versions back. so you can **pause** updates, or, after going back with a single package, hold just that one (not for long, arch expects packages to match). both only apply to updates from the settings, not to `pacman -Syu` in a terminal
   6. packages from the aur are in no archive. if there is a file of the old version (also in the cache of yay or paru) they go back too, otherwise they stay as they are and it says so
 - the last 15 automatic points are kept, your own until you delete them. `archlinux-keyring` never goes back, or new packages would be refused
 - only packages go back, not your files, settings or what programs saved. arch expects all packages to be from the same time, so going back to a whole point is safer than single packages
@@ -204,10 +211,8 @@ in the settings under `updates`:
 - **battery**: charge over the last day or week, how long a full charge lasts, its health and the charge limit
 - **sleep and lid**: screen off, sleep and what shutting the lid does, separately for plugged in and on battery
 - **graphics memory**: how much ram an amd apu reserves for graphics. it asks for your password and works after a reboot. shut windows down fully before changing it, not hibernated
-- the left side has the main topics, most have tabs
-- **monitor**: graphs of processor, memory, graphics, power, fans, temperature, network and disk for the last minute, and the programs that use the most. it only measures while it is open
-- these are kept in `~/.config/laptop-sleep.conf`, `~/.config/laptop-presets` and `~/.local/state/laptop-*`
-- `power-profiles-daemon` would overwrite the presets, `laptop-power-install` replaces it
+- **monitor**: graphs of processor, memory, graphics, power, fans, temperature, network and disk for the last minute, and the programs that use the most
+- if your presets do not stay set, `power-profiles-daemon` is probably running. `./setup laptop` switches it off
 
 ## theming
 
@@ -218,4 +223,4 @@ in the settings under `updates`:
 - **fonts** have their own tab next to the look: desktop, bar, programs, terminal and code, lock screen and subtitles, each with a font and a size, or the same as the desktop. a new font goes into `~/.local/share/fonts`. fonts are not part of a look, so changing the look keeps them
 - `alt+shift+w` cycles through the wallpapers in `~/.config/hyprdots/walls`
 - animations have a style, a curve and a speed for each kind: windows, workspaces, menus, overview
-- blur has eleven variants. the last four (aurora, drops, heat, jar) move all the time and cost battery, the settings say so too
+- blur has eleven variants. the last four (aurora, drops, heat, jar) move all the time and use more battery

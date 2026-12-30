@@ -13,6 +13,7 @@ Singleton {
     property string busy: ""       // what is being opened or ejected
     property string status: ""
     property bool bad: false
+    signal listed()                // looked again, something may have been plugged in
     property bool looking: false
     property bool again: false
 
@@ -22,6 +23,7 @@ Singleton {
         Run.job(["plugged", "json"], "", (ok, text) => {
             looking = false
             if (ok) try { list = JSON.parse(text) } catch (e) {}
+            listed()
             if (again) { again = false; load() }
         })
     }

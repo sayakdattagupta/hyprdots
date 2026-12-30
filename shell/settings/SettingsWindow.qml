@@ -167,6 +167,8 @@ FloatingWindow {
                 DefaultsPage { query: root.query }
                 StartupPage { query: root.query }
                 NoticesPage { query: root.query }
+                ConnectedPage { query: root.query }
+                WebcamPage { query: root.query }
                 PrintingPage { query: root.query }
                 ScanningPage { query: root.query }
 

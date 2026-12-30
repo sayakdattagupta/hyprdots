@@ -1,6 +1,6 @@
 # the manual
 
-for using it, understanding it, repairing it and building on it. you do not need to have worked with hyprland or quickshell before.
+how to use it, how it works, and how to change it. you do not need to know hyprland or quickshell.
 
 | | |
 |---|---|
@@ -18,7 +18,6 @@ for using it, understanding it, repairing it and building on it. you do not need
 | [debugging](debugging.md) | something is broken. by symptom, and step by step |
 | [adding features](adding.md) | rules, recipes, and a complete example |
 | [testing](testing.md) | without breaking your own desktop |
-| [checklist](checklist.md) | what was tested, and what is still open |
 
 ## i want to…
 
@@ -45,3 +44,5 @@ for using it, understanding it, repairing it and building on it. you do not need
 | layer | something that is not a window, like the bar |
 | unit | something systemd starts, in `units/` |
 | generated | written by `apply.sh`, never changed by hand |
+
+who made the wallpapers in the screenshots: [credits](images/credits.md)

@@ -21,7 +21,7 @@ git clone https://github.com/sayakdattagupta/hyprdots.git ~/hyprdots
 cd ~/hyprdots && ./setup
 ```
 
-then restart and choose "Hyprland" on the login screen. it asks for your password. `./setup --show` only lists what it would do.
+it asks for your password. then restart and choose "Hyprland" on the login screen. to see first what it would do, run `./setup --show`.
 
 ## only the desktop
 
@@ -44,7 +44,7 @@ your `theme.conf`, looks, palettes and wallpapers are kept, settings that are ne
 
 ## optional packages
 
-everything in `packages` is needed. these are not, the settings say so where one is missing:
+everything in `packages` is needed. these only add something, the settings tell you when one is missing:
 
 | package | for |
 |---|---|
@@ -83,7 +83,7 @@ everything in `packages` is needed. these are not, the settings say so where one
 | `~/.config/hyprland-mimeapps.list` | which program opens what |
 | `~/.local/share/themes`, `icons`, `applications` | gtk theme, folders, a few launcher entries |
 
-then it checks the hyprland config in an empty environment, restarts the shell, and looks whether the bar shows up.
+then it checks the hyprland config, restarts the shell, and tells you if the bar does not show up.
 
 ## moving to a new system
 
@@ -101,7 +101,6 @@ not in it: documents, browser profiles, settings of other programs.
 
 - power presets, fan curves and the charge limit only show up if the laptop has them
 - `SCALE` in theme.conf fits a sharp 14 inch screen. for a normal one use 1
-- the keyboard light, graphics memory and the camera's mains frequency are looked up, nothing is fixed to one model
 - `power-profiles-daemon` would overwrite the power presets, `setup laptop` switches it off
 
 ## removing it

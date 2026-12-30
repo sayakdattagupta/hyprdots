@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+# usage: devices      what is connected by USB, as JSON. "fixed" ones are part of the laptop
+import glob, json, os, re, subprocess
+
+KINDS = {"08": "storage", "0e": "camera", "07": "printer", "06": "phone", "01": "sound", "e0": "wireless", "02": "network", "0a": "network", "0b": "card", "09": "hub"}
+
+
+def read(path):
+    try:
+        with open(path, errors="replace") as f: return " ".join(f.read().split())
+    except OSError: return ""
+def from_list(path):
+    """the name from the system's list, for devices that do not say one"""
+    try: out = subprocess.run(["udevadm", "info", "-q", "property", "-p", path], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired): return "", ""
+    get = lambda key: (re.search(rf"^{key}=(.*)$", out, re.M) or ["", ""])[1]
+    return get("ID_VENDOR_FROM_DATABASE"), get("ID_MODEL_FROM_DATABASE")
+def kind_of(parts):
+    classes = [c for c, _, _ in parts]
+    if any(name == "MTP" for _, _, name in parts): return "phone"
+    for c in ("0e", "08", "07", "06", "01", "e0", "02", "0a", "0b"):
+        if c in classes: return KINDS[c]
+    if "03" in classes:
+        protocols = {p for c, p, _ in parts if c == "03"}
+        return "keyboard" if "01" in protocols else "mouse" if "02" in protocols else "input"
+    return "hub" if "09" in classes else "other"
+
+
+out = []
+for d in sorted(glob.glob("/sys/bus/usb/devices/*-*"), key=lambda p: [int(n) for n in re.findall(r"\d+", os.path.basename(p))]):
+    if ":" in d or not os.path.exists(d + "/idVendor"): continue
+    parts = [(read(i + "/bInterfaceClass"), read(i + "/bInterfaceProtocol"), read(i + "/interface")) for i in glob.glob(d + "/*:*")]
+    maker, name = read(d + "/manufacturer"), read(d + "/product")
+    if not name or not maker:
+        a, b = from_list(d); maker, name = maker or a, name or b
+    name = name.replace("_", " ") or "Unknown device"
+    if maker and maker.lower().split()[0] not in name.lower(): name = f"{maker} {name}"
+    out.append({"id": os.path.basename(d), "name": name, "kind": kind_of(parts), "fixed": read(d + "/removable") == "fixed", "speed": int(float(read(d + "/speed") or 0)), "at": f"{int(read(d + '/busnum') or 0)}/{int(read(d + '/devnum') or 0)}"})
+print(json.dumps(out, ensure_ascii=False))

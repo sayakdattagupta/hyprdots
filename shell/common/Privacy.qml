@@ -25,9 +25,10 @@ Singleton {
 
     // --- camera: programs that open it themselves, and programs that get it through PipeWire
     property var holders: []
+    property bool testing: false      // the picture in the settings, ffmpeg opens it
     readonly property var viaPipewire: links.filter(l => live(l) && /^(v4l2|libcamera)_input/.test(l.source.name ?? "")).map(l => program(l.target))
     readonly property var cameras: [...new Set([...holders.filter(n => !/^(pipewire|wireplumber)$/.test(n)).map(nice), ...viaPipewire])]
-    function nice(name: string): string { return /^gpu-screen-rec/.test(name) ? "Your recording" : DesktopEntries.heuristicLookup(name)?.name ?? name }
+    function nice(name: string): string { return testing && name === "ffmpeg" ? "Webcam test" : /^gpu-screen-rec/.test(name) ? "Your recording" : DesktopEntries.heuristicLookup(name)?.name ?? name }
 
     // --- screen: shared through the portal, or copied by a program all the time
     readonly property var viaPortal: links.filter(l => live(l) && /xdph|xdg-desktop-portal/.test((l.source.name ?? "") + (l.source.description ?? ""))).map(l => program(l.target)).filter(n => !/Your recording|gsr/i.test(n))   // our own recording has its own sign

@@ -67,8 +67,8 @@ something does not work. this is the way from what you see to the line that is w
 | no sound, or on the wrong device | `wpctl status` shows with `*` what is chosen. switch the equaliser off to see if it is that |
 | the microphone is bad on earbuds | bluetooth can do good sound or a microphone, not both |
 | screen sharing shows nothing | `systemctl --user restart xdg-desktop-portal-hyprland xdg-desktop-portal` |
-| the webcam picture has bands | lamps. `v4l2-ctl -d /dev/video0 --get-ctrl power_line_frequency` should fit your mains (1 is 50 hz) |
-| it asks for a password again and again | a page may never do that. find the script that calls `pkexec` or `sudo` while reading |
+| the webcam picture has dark bands | flicker of the lamps. `v4l2-ctl -d /dev/video0 --get-ctrl power_line_frequency` has to fit the power grid of your country (1 is 50 hz, 2 is 60 hz) |
+| it keeps asking for a password | `journalctl -b -g polkit` shows which program asks and what for |
 | the laptop does not sleep | sound is playing, or "keep awake" is on. `systemd-inhibit --list` |
 | the battery empties fast | `bin/power-test` measures it. moving blur variants cost the most |
 | after an update everything crashes | quickshell may have to be built again for a new qt, its log says so. go back in settings, updates, until it is |

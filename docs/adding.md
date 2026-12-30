@@ -14,9 +14,9 @@ how to change or add something, from a single key to a whole feature. read [how 
 1. **change `~/hyprdots`, never `~/.config/hyprdots`.** `./install.sh` replaces the installed copy. `generated/` is written by `theme/apply.sh`, change the template instead
 2. **the shell shows, a script works.** everything that touches the system is a script in `bin/`, usable in a terminal. qml only calls it
 3. **a script answers in json, and explains itself when it fails.** the last line it writes to stderr is what the user reads
-4. **looking at a page never asks for a password.** reading has to work without one. changing something may ask, once
+4. **only ask for a password to change something.** a page that is only opened must load without one, and a change asks once, not for every step
 5. **secrets go through stdin,** never as an argument, because every program can read the arguments of others
-6. **what can lock you out goes back by itself.** screen scale, dns and fixed addresses are tried first and undone when they do not work
+6. **undo a risky change if nobody confirms it.** a wrong screen scale can make the screen unreadable, a wrong dns server cuts the connection. `bin/screen-try` and `bin/network` show how to try such a value and put the old one back
 7. **nothing runs without a reason.** no loops that look every second: wait for an event, or only look while the page is visible
 8. **everything works with the keyboard** (it does by itself, if you use the parts from `shell/common`) and is drawn with the colours from `Theme`
 9. **do not touch what other desktops on the same system use**: `~/.config/gtk-*`, `~/.Xresources`, `~/.config/alacritty`, `~/.config/nvim`. use a wrapper, see [theme](theme.md#programs-that-follow-the-theme)
@@ -58,7 +58,7 @@ esac
 
 ## a complete feature: a note in the bar
 
-one line of text that stays in the bar, set in the settings, cleared with a key. it is small, but goes through every layer. this example is tested as it stands here.
+one line of text that stays in the bar, set in the settings, cleared with a key. it is small, but uses every part: a script, the bar, the settings and a key.
 
 ```mermaid
 flowchart LR

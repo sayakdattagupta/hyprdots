@@ -3,7 +3,7 @@
 #        plugged open <id>       makes its files available and prints where they are, for the file manager
 #        plugged eject <id>      so that it can be unplugged
 # It asks gvfs, like the file manager does, so both always agree
-import glob, json, os, subprocess, sys
+import glob, json, os, re, subprocess, sys
 import gi
 gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib
@@ -26,6 +26,13 @@ def mount_of(volume):
 def type_of(device):
     try: return subprocess.run(["lsblk", "-dno", "FSTYPE", device], capture_output=True, text=True, timeout=5).stdout.strip()
     except (OSError, subprocess.TimeoutExpired): return ""
+
+
+def usb_of(device):
+    """its place on the bus, so other lists can tell it is the same: "3-2", or bus and number"""
+    if m := re.fullmatch(r"/dev/bus/usb/(\d+)/(\d+)", device or ""): return f"{int(m[1])}/{int(m[2])}"
+    found = re.findall(r"/(\d+-[\d.]+)(?=/)", os.path.realpath(f"/sys/class/block/{os.path.basename(device or '')}") + "/")
+    return found[-1] if found else ""
 
 
 def phones(monitor):
@@ -64,8 +71,8 @@ def drives(monitor):
 def show(monitor):
     out = []
     for p in phones(monitor):
-        out.append({"id": p["id"], "kind": p["kind"], "name": p["name"], "eject": bool(mount_of(p["volume"])), "parts": [{"id": p["id"], "name": p["name"], "mounted": bool(mount_of(p["volume"]))}]})
-    out += [dict(p, eject=False, parts=[]) for p in unknown_phones(out)]
+        out.append({"id": p["id"], "kind": p["kind"], "name": p["name"], "eject": bool(mount_of(p["volume"])), "usb": usb_of(p["volume"].get_identifier("unix-device")), "parts": [{"id": p["id"], "name": p["name"], "mounted": bool(mount_of(p["volume"]))}]})
+    out += [dict(p, eject=False, usb=os.path.basename(p["id"]), parts=[]) for p in unknown_phones(out)]
     for d in drives(monitor):
         parts = []
         for v in d["drive"].get_volumes():
@@ -77,7 +84,7 @@ def show(monitor):
                 except OSError: pass
             elif type_of(device) in ("crypto_LUKS", "BitLocker"): part["locked"] = True
             parts.append(part)
-        out.append({"id": d["id"], "kind": d["kind"], "name": parts[0]["name"] if len(parts) == 1 else d["name"], "eject": True, "parts": parts})
+        out.append({"id": d["id"], "kind": d["kind"], "name": parts[0]["name"] if len(parts) == 1 else d["name"], "eject": True, "usb": usb_of(d["id"]), "parts": parts})
     return out
 
 
