@@ -1,6 +1,6 @@
 # hyprdots
 
-a dark, square desktop for [hyprland](https://hypr.land) on arch, with its own bar, menus and settings, made with [quickshell](https://quickshell.org). nearly everything can be changed in its settings window, so you rarely have to open a config file.
+my personal desktop for [hyprland](https://hypr.land) on arch, made using [quickshell](https://quickshell.org)
 
 ![a desktop with three windows](docs/images/desktop.jpg)
 
