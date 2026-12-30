@@ -25,7 +25,10 @@ source "$THEME_DIR/theme.conf"
 palette_file="$THEME_DIR/palettes/$PALETTE.palette"
 [[ -f $palette_file ]] || die "palette '$PALETTE' not found"
 source "$palette_file"
-for v in SCALE FONT_SIZE TERM_FONT_SIZE GAPS_INNER GAPS_OUTER BORDER RADIUS ROUNDNESS SHADOW_SIZE OPACITY_ACTIVE OPACITY_INACTIVE \
+TERM_FONT=${TERM_FONT:-} BAR_FONT=${BAR_FONT:-} APP_FONT=${APP_FONT:-} LOCK_FONT=${LOCK_FONT:-} SUB_FONT=${SUB_FONT:-}
+BAR_FONT_SIZE=${BAR_FONT_SIZE:-0} APP_FONT_SIZE=${APP_FONT_SIZE:-0} LOCK_CLOCK_SIZE=${LOCK_CLOCK_SIZE:-76} SUB_FONT_SIZE=${SUB_FONT_SIZE:-38}
+for v in FONT TERM_FONT BAR_FONT APP_FONT LOCK_FONT SUB_FONT; do [[ ${!v} != *[\"\'\\{}]* ]] || die "$v cannot contain quotes or brackets"; done
+for v in SCALE FONT_SIZE TERM_FONT_SIZE BAR_FONT_SIZE APP_FONT_SIZE LOCK_CLOCK_SIZE SUB_FONT_SIZE GAPS_INNER GAPS_OUTER BORDER RADIUS ROUNDNESS SHADOW_SIZE OPACITY_ACTIVE OPACITY_INACTIVE \
          TERM_OPACITY BAR_OPACITY POPUP_OPACITY INACTIVE_DIM BLUR_SIZE BLUR_PASSES ANIM_SPEED BAR_HEIGHT BAR_BORDER TOUCHPAD_SPEED MOUSE_SPEED; do num "$v"; done
 color() { [[ ${!1} =~ ^(accent|accent2|blend|overlay|muted|none|#[0-9a-fA-F]{6})$ ]] || die "$1 must be accent, accent2, blend, overlay, muted, none or #rrggbb"; }
 color BORDER_COLOR; color BORDER_IDLE
@@ -49,20 +52,26 @@ if [[ $effects == false ]]; then BLUR=off OVERVIEW_BLUR=off SHADOWS=off TERM_OPA
 families=$(fc-list : family | tr ',' '\n')
 has_font() { grep -qxF -- "$1" <<< "$families"; }
 if ! has_font "$FONT"; then
+    for v in "$FONT_FALLBACK" "JetBrainsMono Nerd Font" "Noto Sans Mono" "Liberation Mono" monospace; do ! has_font "$v" || break; done; FONT_FALLBACK=$v
     warn "font '$FONT' is not installed, using '$FONT_FALLBACK'"
-    [[ $TERM_FONT == "$FONT" ]] && TERM_FONT=$FONT_FALLBACK
+    [[ $TERM_FONT == "$FONT" ]] && TERM_FONT=""
     FONT=$FONT_FALLBACK
 fi
-has_font "$TERM_FONT" || TERM_FONT=$FONT
-nerd=0; [[ $FONT == *"Nerd Font"* ]] && has_font "$FONT" && nerd=1
-has_font "Symbols Nerd Font" || has_font "Symbols Nerd Font Mono" && nerd=1
+for v in TERM_FONT BAR_FONT APP_FONT LOCK_FONT SUB_FONT; do
+    [[ -z ${!v} ]] || has_font "${!v}" || { warn "font '${!v}' is not installed, using '$FONT'"; printf -v "$v" ""; }
+    [[ ${!v} ]] || printf -v "$v" %s "$FONT"
+done
+nerd=0; grep -q "Nerd Font" <<< "$families" && nerd=1   # any of them will do, signs that a font lacks come from another one
 if [[ $ICONS == auto ]]; then (( nerd )) && ICONS=nerd || ICONS=text
 elif [[ $ICONS == nerd ]] && (( ! nerd )); then warn "no Nerd Font is installed, icons will show as boxes"; fi
 source "$THEME_DIR/icons/$ICONS.sh"
 
 # --- values for the templates
 root=$ROOT scale=$SCALE font=$FONT term_font=$TERM_FONT font_size=$FONT_SIZE term_font_size=$TERM_FONT_SIZE
-font_px=$(awk -v s="$FONT_SIZE" 'BEGIN { printf "%d", s * 96 / 72 + 0.5 }')
+px() { awk -v s="$1" 'BEGIN { printf "%d", s * 96 / 72 + 0.5 }'; }
+font_px=$(px "$FONT_SIZE") bar_font=$BAR_FONT app_font=$APP_FONT lock_font=$LOCK_FONT lock_clock_size=$LOCK_CLOCK_SIZE sub_font=$SUB_FONT sub_font_size=$SUB_FONT_SIZE
+[[ $BAR_FONT_SIZE == 0 ]] && bar_font_px=$(( font_px - 1 )) || bar_font_px=$(px "$BAR_FONT_SIZE")   # the bar is a little smaller by itself
+[[ $APP_FONT_SIZE == 0 ]] && app_font_size=$FONT_SIZE || app_font_size=$APP_FONT_SIZE
 gaps_inner=$GAPS_INNER gaps_outer=$GAPS_OUTER border=$BORDER radius=$RADIUS
 roundness=$ROUNDNESS shadow_size=$SHADOW_SIZE shadows=$SHADOWS border_color=$BORDER_COLOR border_idle=$BORDER_IDLE popup_border=$POPUP_BORDER
 opacity_active=$OPACITY_ACTIVE opacity_inactive=$OPACITY_INACTIVE popup_opacity=$POPUP_OPACITY opacity_solid=$OPACITY_SOLID inactive_dim=$INACTIVE_DIM
@@ -108,7 +117,7 @@ for v in "${colors[@]}"; do printf -v "${v}_hex" %s "${!v#\#}"; done
 rgb_of() { printf "%d,%d,%d" "0x${1:1:2}" "0x${1:3:2}" "0x${1:5:2}"; }
 accent_rgb=$(rgb_of "$accent") accent2_rgb=$(rgb_of "$accent2")
 view_text=$(awk -v p="$font_px" -v s="$SCALE" 'BEGIN { printf "%d", p * s * 0.9 }')
-vars=(root scale font term_font font_size term_font_size font_px gaps_inner gaps_outer border radius roundness smart_gaps shadows shadow_size
+vars=(bar_font bar_font_px app_font app_font_size lock_font lock_clock_size sub_font sub_font_size root scale font term_font font_size term_font_size font_px gaps_inner gaps_outer border radius roundness smart_gaps shadows shadow_size
       border_color border_idle popup_border popup_px popup_border_hex popup_alpha opacity_active opacity_inactive popup_opacity opacity_solid inactive_dim
       blur blur_size blur_passes blur_variant wobble motion_blur effects animations anim_speed anim_open anim_close anim_move anim_workspace anim_layers anim_fade
       term_opacity bar_style bar_position bar_height bar_border bar_opacity bar_modules ws_style is_dark tearing lock_picture lock_border
@@ -135,6 +144,7 @@ render hyprtoolkit.conf hyprtoolkit.conf
 render hyprlock.conf    hyprlock.conf
 render fastfetch.jsonc  fastfetch.jsonc
 render nvim-colors.lua  nvim/colors/palette.lua
+render nvim-copy.lua    nvim/plugin/copy.lua
 render Xresources       Xresources
 render session.env      session.env
 render swayimg.lua       swayimg.lua
@@ -183,14 +193,14 @@ fi
 # Firefox: its fonts follow GTK, only code on web pages needs setting. Both sessions share its profile, so this stays out
 # as long as i3 uses the same fonts. If not, the theme that was applied last wins, after a restart of Firefox
 i3_conf="${XDG_CONFIG_HOME:-$HOME/.config}/theme/theme.conf"
-same=$( [[ -f $i3_conf ]] && ( set +u; source "$i3_conf"; [[ "$TERM_FONT $FONT_SIZE" == "$term_font $font_size" ]] ) && echo yes || true)
+same=$( [[ -f $i3_conf ]] && ( set +u; source "$i3_conf"; [[ "$TERM_FONT $FONT_SIZE" == "$term_font $app_font_size" ]] ) && echo yes || true)
 for prefs in "$HOME"/.config/mozilla/firefox/*/prefs.js "$HOME"/.mozilla/firefox/*/prefs.js; do
     [[ -f $prefs ]] || continue
     userjs="${prefs%/*}/user.js"
     if [[ $same ]]; then [[ ! -f $userjs ]] || ! grep -q '^// >>> hyprdots' "$userjs" || sed -i '/^\/\/ >>> hyprdots/,/^\/\/ <<< hyprdots/d' "$userjs"; continue; fi
     touch "$userjs"; sed -i '/^\/\/ >>> hyprdots/,/^\/\/ <<< hyprdots/d' "$userjs"
     printf '// >>> hyprdots (theme/apply.sh)\nuser_pref("font.name.monospace.x-western", "%s");\nuser_pref("font.size.monospace.x-western", %s);\n// <<< hyprdots\n' \
-        "$term_font" "$(awk -v s="$font_size" 'BEGIN { printf "%d", s * 7 / 6 + 0.5 }')" >> "$userjs"
+        "$term_font" "$(awk -v s="$app_font_size" 'BEGIN { printf "%d", s * 7 / 6 + 0.5 }')" >> "$userjs"
 done
 if touched session.env || touched Xresources || touched gtk/gtk-3.0/gtk.css || touched icons/scalable/places/folder.svg; then "$ROOT/bin/session" theme || warn "could not set the GTK and X11 settings"; fi
 shown=$(cat "$OUT/.wallpaper" 2>/dev/null || true)

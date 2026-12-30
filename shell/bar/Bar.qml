@@ -34,6 +34,7 @@ PanelWindow {
         Island {
             id: left
             Workspaces { screenName: bar.screen?.name ?? "" }
+            Hidden {}
             Title { room: clock.x - left.x - x - 40 }
         }
         Island { id: clock; anchors.horizontalCenter: parent.horizontalCenter; Clock {} }

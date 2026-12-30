@@ -102,8 +102,14 @@ encrypt() {
 }
 
 # --- firewall
-fw()      { busctl --system --json=short call $FW /org/fedoraproject/FirewallD1 "$@" 2>/dev/null; }
+# never asks for a password: reading must not open a window
+fw()      { busctl --system --json=short --allow-interactive-authorization=no call $FW /org/fedoraproject/FirewallD1 "$@" 2>/dev/null; }
 zone_of() { local z; z=$(get "$1" connection.zone); echo "${z:-$(fw $FW getDefaultZone | jq -r '.data[0]')}"; }
+# what a zone lets in, from its file. firewalld itself wants a password even for reading. "rule" changes both at once, so they are the same
+let_in()  {
+    local f; for f in "/etc/firewalld/zones/$1.xml" "/usr/lib/firewalld/zones/$1.xml"; do [[ -r $f ]] && break; done
+    grep -oE '<(service|port) [^>]*>' "$f" 2>/dev/null | sed -nE 's/.*<service name="([^"]+)".*/\1/p; s/.*port="([^"]+)" protocol="([^"]+)".*/\1\/\2/p; s/.*protocol="([^"]+)" port="([^"]+)".*/\2\/\1/p' | jq -Rnc '[inputs]'
+}
 as_root() { pkexec /bin/sh -c "$1" sh "${@:2}" >/dev/null 2>&1 || fail "Nothing was changed"; }
 firewall() {
     case $1 in
@@ -187,8 +193,7 @@ json() {
         wall='{"installed":true,"on":false}'
         if systemctl is-active -q firewalld; then
             zone=$(zone_of "$uuid")
-            wall=$(jq -nc --arg zone "$zone" --argjson services "$(fw $FW.zone getServices s "$zone" | jq -c '.data[0] // []')" --argjson ports "$(fw $FW.zone getPorts s "$zone" | jq -c '[.data[0][]? | join("/")]')" \
-                '{ installed: true, on: true, $zone, allowed: ($services + $ports) }')
+            wall=$(jq -nc --arg zone "$zone" --argjson allowed "$(let_in "$zone")" '{ installed: true, on: true, $zone, $allowed }')
         fi
     fi
     jq -nc --argjson net "$info" --argjson vpns "${vpns:-[]}" --argjson files "${files:-[]}" --argjson firewall "$wall" --argjson resolved "$(resolved && echo true || echo false)" \

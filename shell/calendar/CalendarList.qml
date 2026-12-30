@@ -44,4 +44,9 @@ Column {
             }
         }
     }
+    Item {
+        width: parent.width; height: 40
+        Label { height: parent.height; text: "Week starts"; color: Theme.fgDim }
+        Choices { anchors { right: parent.right; verticalCenter: parent.verticalCenter } options: [{ value: true, text: "Mon" }, { value: false, text: "Sun" }]; value: Dates.mondays; onChosen: v => Dates.act(["week", v ? "monday" : "sunday"], "", null) }
+    }
 }

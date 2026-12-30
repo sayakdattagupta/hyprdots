@@ -94,11 +94,7 @@ Overlay {
         return (typed ? pick(list, w => w.title || kind(w), kind, w => 0) : list).map(w => {
             const id = "address:0x" + w.address.replace(/^0x/, ""), focus = 'hl.dsp.focus({ window = "' + id + '" })'
             return { key: "window " + id, type: scratch ? "scratch" : "window", fits: typed ? fit(w.title || kind(w), kind(w)) : 0, text: w.title || kind(w), side: scratch ? "scratchpad" : "workspace " + w.workspace.name, icon: DesktopEntries.heuristicLookup(kind(w))?.icon ?? "",
-                     run: () => {
-                         if (scratch) Hyprland.dispatch('hl.dsp.window.move({ workspace = ' + (Hyprland.focusedWorkspace?.id ?? 1) + ', follow = false, window = "' + id + '" })')
-                         Hyprland.dispatch(focus)
-                         if (scratch) for (const what of ['center({ window = "' + id + '" })', 'alter_zorder({ mode = "top", window = "' + id + '" })']) Hyprland.dispatch("hl.dsp.window." + what)
-                     } }
+                     run: () => { if (scratch) Windows.bring(w); else Hyprland.dispatch(focus) } }
         })
     }
     function copied(): var {
@@ -205,7 +201,7 @@ Overlay {
         }
         Label {
             visible: root.rows.length === 0; leftPadding: 12; height: 30; color: Theme.fgDim
-            text: root.pending ? "…" : root.typed ? "Nothing found" : root.kind === "scratch" ? "Empty. Alt+Shift+- puts a window in here" : root.kind === "clips" ? "Nothing copied yet" : ""
+            text: root.pending ? "…" : root.typed ? "Nothing found" : root.kind === "scratch" ? "Empty. Alt+M hides a window, and it waits here" : root.kind === "clips" ? "Nothing copied yet" : ""
         }
         Label {
             leftPadding: 12; height: 18; color: Theme.muted; font.pixelSize: Theme.smallPx

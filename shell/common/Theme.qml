@@ -28,6 +28,8 @@ Singleton {
     readonly property string font: t.font ?? "monospace"
     readonly property int fontPx: t.font_px ?? 16
     readonly property int smallPx: fontPx - 3
+    readonly property string barFont: t.bar_font || font
+    readonly property int barPx: t.bar_font_px ?? fontPx - 1
     readonly property var ic: t.ic ?? ({})
 
     // --- shape

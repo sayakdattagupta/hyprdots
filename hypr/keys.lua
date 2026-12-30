@@ -161,6 +161,12 @@ local function has_tag(w, tag)
     return false
 end
 local function stash(w) go(hl.dsp.window.move({ workspace = "special:scratch", follow = false, window = "address:" .. w.address })) end
+-- hidden windows wait in the scratchpad too, but come back the way they were
+local function hidden(w) return has_tag(w, "scratch") or (w.workspace and w.workspace.name == "special:scratch") end
+section("Windows")
+for _, key in ipairs({ "ALT", "SUPER" }) do
+    bind(key .. " + M", "Hide this window. The bar brings it back", function() local w = hl.get_active_window(); if w then stash(w) end end)
+end
 section("Scratchpad")
 bind("MOD + SHIFT + minus", "Send to the scratchpad", function()
     local w, screen = hl.get_active_window(), hl.get_active_monitor()
@@ -178,7 +184,7 @@ bind("MOD + minus", "Show or hide the scratchpad", function()
     if now and has_tag(now, "scratch") then return stash(now) end
     local best
     for _, w in ipairs(hl.get_windows()) do
-        if has_tag(w, "scratch") then
+        if hidden(w) then
             -- already on screen: go there. Otherwise the one that has waited longest
             if w.workspace and ws and w.workspace.id == ws.id then best = w; break end
             if not best or w.focus_history_id > best.focus_history_id then best = w end
@@ -188,8 +194,10 @@ bind("MOD + minus", "Show or hide the scratchpad", function()
     local id = "address:" .. best.address
     go(hl.dsp.window.move({ workspace = ws.id, follow = false, window = id }))
     go(hl.dsp.focus({ window = id }))
-    go(hl.dsp.window.center({ window = id }))
-    go(hl.dsp.window.alter_zorder({ mode = "top", window = id }))
+    if best.floating then
+        go(hl.dsp.window.center({ window = id }))
+        go(hl.dsp.window.alter_zorder({ mode = "top", window = id }))
+    end
 end)
 
 -- gaps on this workspace

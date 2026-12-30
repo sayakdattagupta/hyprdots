@@ -74,3 +74,6 @@ Done and tested in a sandbox unless noted. "real" means it still has to be tried
 - [x] one search for programs, files, windows, scratchpad and clipboard, with a calculator
 - [x] printers: find, add, defaults, waiting documents (tested with a pretend printer, on paper: real)
 - [x] scanning: several pages, turn, move, remove, pdf and pictures (tested with a pretend scanner: real)
+- [x] hiding windows with a key and from the bar, corner buttons in settings and calendar, both also beside other windows
+- [x] the network page reads the firewall without asking for a password
+- [x] fonts tab: font and size for desktop, bar, programs, terminal, lock screen and subtitles

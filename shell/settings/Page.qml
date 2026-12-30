@@ -15,6 +15,6 @@ Column {
         const words = (name + " " + text).toLowerCase().split(/[\s+,.:;()"\/-]+/)
         return query.toLowerCase().split(/[\s+]+/).every(q => !q || words.some(w => w.startsWith(q)))
     }
-    Label { visible: root.query !== "" || !Settings.tabs   // the tabs say it already
+    Label { visible: root.query !== ""   // the tabs say it already
             text: root.name; color: Theme.accent; font { bold: true; pixelSize: Theme.fontPx + 4 } height: 38 }
 }

@@ -34,6 +34,7 @@ optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot), usbmuxd (internet 
 - or edit `~/.config/hyprdots/theme/theme.conf` and run `~/.config/hyprdots/theme/apply.sh`
 - a **look** is everything except the wallpaper: palette, gaps, borders, shadows, transparency, blur, bar and animations. `ink` is the default, `glass` is see-through, `flat` has no effects and `classic` looks like i3dots. change anything and save it as your own
 - palettes are in `theme/palettes`, copy one and change the colours to make your own. gtk 3 and 4 apps, folder icons, the terminal, neovim and the viewers all follow them
+- **fonts** have their own tab next to the look: desktop, bar, programs, terminal and code, lock screen and subtitles, each with a font and a size, or like the desktop. a new font goes into `~/.local/share/fonts`. fonts are not part of a look, so changing the look keeps them
 - `alt+shift+w` cycles through the wallpapers in `~/.config/hyprdots/walls`
 - animations have a style, a curve and a speed for each kind: windows, workspaces, menus, overview
 - blur has eleven variants. the last four (aurora, drops, heat, jar) move all the time and cost battery, the settings say so too
@@ -65,6 +66,10 @@ optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot), usbmuxd (internet 
 - everything is stored as normal `.ics` files in `~/.local/share/hyprdots/calendars`, one for each calendar, so any other program can read them. a removed calendar goes to the bin
 - in a terminal: `~/.config/hyprdots/bin/calendar`
 
+### hiding windows
+- `alt+m` (or `super+m`) hides any window, also dialogs. a sign next to the workspaces shows how many are hidden, a click brings one back as it was, or shows the list when there are more. `mod+minus` and the search bring them back too
+- the settings and the calendar have buttons in the corner: hide, beside the other windows or on top of them (it is remembered), and close. their shortcut also brings them back when they are hidden or on another workspace
+
 ### sound
 - every program that plays something is listed with the title of the video or song, player buttons, its own volume and a mute button
 - **play on several devices** sends the sound to more than one output at once, for example two pairs of earbuds, or the speakers and a tv. tick the devices, each keeps its own volume. the slider at the top and the volume keys change all of them together
@@ -85,6 +90,7 @@ optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot), usbmuxd (internet 
 - videos and music (mpv): `space` pauses, `f` is fullscreen. media keys and the sound menu control it too
 - documents (zathura): `i` makes the pages dark, `/` searches
 - word, excel, powerpoint and opendocument files open in libreoffice, `.csv` too. it follows the theme by itself, the pages stay white like on paper
+- neovim: `y` copies to the clipboard, and so does selecting with the mouse or `ctrl+c` on a selection. your own `init.lua` is not touched
 - which program opens what is in `~/.config/hyprland-mimeapps.list`, it only counts in this session. the copy in the repository is `theme/apps/mimeapps.list`
 
 ### network
@@ -115,7 +121,7 @@ in the settings under `printing`, or "printers" and "scan a document" in the lau
 - **power**: presets with asus mode, cpu limits and fan curves, and the battery charge limit. a preset can also switch blur, shadows and animations off, battery saver does
 - **sleep and lid**: screen off, sleep and what shutting the lid does, separately for plugged in and on battery
 - **graphics memory**: how much ram an amd apu reserves for graphics. it asks for your password and works after a reboot. shut windows down fully before changing it, not hibernated
-- the left side has the main topics, some have tabs: power (sleep and lid), performance (monitor, graphics memory), theme (look, animations) and controls (pointer, keybinds)
+- the left side has the main topics, some have tabs: power (sleep and lid), performance (monitor, graphics memory), theme (look, fonts, animations) and controls (pointer, keybinds)
 - **monitor**: graphs of processor, memory, graphics, power, network and disk for the last minute, and the programs that use the most. it only measures while it is open
 - these are shared with i3dots: `~/.config/laptop-sleep.conf`, `~/.config/laptop-presets` and `~/.local/state/laptop-*`
 - `power-profiles-daemon` would overwrite the presets, `laptop-power-install` replaces it
@@ -133,7 +139,7 @@ mod is alt. `mod+/` or `mod+f1` shows all of them, the most important ones:<br>
 `mod+shift+q` close, `mod+f` fullscreen, `mod+shift+space` float, `mod+ctrl+space` focus between floating and tiled<br>
 `mod+w` tabs, `mod+s` stack, `mod+e` back to normal<br>
 `mod+r` resize mode<br>
-`mod+minus` scratchpad<br>
+`mod+m` hide this window, `mod+minus` brings it back (scratchpad)<br>
 `mod+shift+s` screenshot<br>
 `mod+shift+v` start or stop recording<br>
 `mod+shift+a` everything about capturing<br>

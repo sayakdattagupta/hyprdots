@@ -29,8 +29,8 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         height: parent.height
         spacing: 7
-        Label { visible: text !== ""; text: root.glyph; color: root.glyphColor; height: parent.height }
-        Label { visible: text !== ""; text: root.text; color: root.textColor; height: parent.height; font.pixelSize: Theme.fontPx - 1 }
+        BarLabel { visible: text !== ""; text: root.glyph; color: root.glyphColor; height: parent.height; font.pixelSize: Theme.barPx + 1 }
+        BarLabel { visible: text !== ""; text: root.text; color: root.textColor; height: parent.height }
     }
     MouseArea {
         id: area

@@ -17,7 +17,12 @@ Page {
     readonly property var net: s.net ?? null
     readonly property var wall: s.firewall ?? ({})
 
-    function load(): void { Run.job(["network", "json"], "", (ok, text) => { if (ok) try { s = JSON.parse(text) } catch (e) {} }) }
+    property bool loading: false
+    function load(): void {
+        if (loading) return
+        loading = true
+        Run.job(["network", "json"], "", (ok, text) => { loading = false; if (ok) try { s = JSON.parse(text) } catch (e) {} })
+    }
     onWantedChanged: if (wanted) load()
     Component.onCompleted: if (wanted) load()
     function run(card: string, what: string, words: var, input: string, then: var): void {

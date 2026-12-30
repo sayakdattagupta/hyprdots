@@ -24,15 +24,17 @@ Item {
         width: parent.width - 2 * root.pad
         spacing: 8
         Item {
-            width: parent.width; height: Math.max(text.implicitHeight, side.implicitHeight, 28)
+            id: line
+            readonly property bool tight: side.implicitWidth > 0 && width - side.implicitWidth < 170   // no room for the text: the controls go below it
+            width: parent.width; height: tight ? text.implicitHeight + 8 + side.implicitHeight : Math.max(text.implicitHeight, side.implicitHeight, 28)
             Column {
                 id: text
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - side.implicitWidth - 20
+                y: line.tight ? 0 : Math.round((line.height - implicitHeight) / 2)
+                width: line.tight ? parent.width : parent.width - side.implicitWidth - 20
                 Label { width: parent.width; text: root.title; elide: Text.ElideRight }
                 Label { width: parent.width; visible: root.about !== ""; text: root.about; color: Theme.fgDim; font.pixelSize: Theme.smallPx; wrapMode: Text.Wrap }
             }
-            Row { id: side; anchors { right: parent.right; verticalCenter: parent.verticalCenter } spacing: 10 }
+            Row { id: side; anchors.right: parent.right; y: line.tight ? line.height - implicitHeight : Math.round((line.height - implicitHeight) / 2); spacing: 10 }
         }
         Column { id: under; width: parent.width; spacing: 8 }
     }

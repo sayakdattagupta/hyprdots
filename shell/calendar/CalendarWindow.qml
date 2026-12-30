@@ -4,14 +4,15 @@ import qs.common
 
 FloatingWindow {
     id: root
-    title: "hyprdots calendar"
+    title: Windows.title("calendar")
     visible: true
     onVisibleChanged: if (!visible) Dates.open = false
     Component.onDestruction: Dates.leave()
     implicitWidth: 1100; implicitHeight: 760
-    minimumSize: Qt.size(860, 520)
+    minimumSize: Qt.size(700, 520)
     color: Theme.popup
     readonly property bool week: Dates.view === "week"
+    readonly property bool narrow: width < 980   // beside another window
     property bool picking: false
     function pick(on: bool): void { picking = on; if (on) months.start(); else keys.forceActiveFocus() }
     function step(n: int): void { Dates.day = week ? Dates.add(Dates.day, 7 * n) : Dates.addMonths(Dates.day, n) }
@@ -39,7 +40,7 @@ FloatingWindow {
         // --- left: the chosen day, an event, or adding calendars
         Flickable {
             id: side
-            x: 16; y: 16; width: 336; height: parent.height - 32
+            x: 16; y: 16; width: root.narrow && Dates.page === "day" ? 226 : 336; height: parent.height - 32
             contentHeight: stack.height; clip: true; boundsBehavior: Flickable.StopAtBounds
             Column {
                 id: stack
@@ -52,7 +53,7 @@ FloatingWindow {
                     Button { width: parent.width; filled: true; text: "New event"; onClicked: Dates.fresh(Dates.day, -1) }
                     Item { width: 1; height: 10 }
                     CalendarList { width: parent.width }
-                    Button { width: parent.width; filled: true; text: "Import or follow a calendar"; onClicked: { Dates.error = ""; Dates.page = "add" } }
+                    Button { width: parent.width; filled: true; text: root.narrow ? "Import or follow" : "Import or follow a calendar"; onClicked: { Dates.error = ""; Dates.page = "add" } }
                     Label { visible: text !== ""; width: parent.width; wrapMode: Text.Wrap; text: Dates.error; color: Theme.urgent; font.pixelSize: Theme.smallPx }
                 }
                 Loader { active: Dates.page === "event"; visible: active; width: parent.width; sourceComponent: EventForm { width: stack.width } }
@@ -69,13 +70,13 @@ FloatingWindow {
                 Button { width: 32; anchors.verticalCenter: parent.verticalCenter; text: "‹"; onClicked: root.step(-1) }
                 Button { width: 32; anchors.verticalCenter: parent.verticalCenter; text: "›"; onClicked: root.step(1) }
                 MonthTitle { id: name; size: Theme.fontPx + 4; open: root.picking; onClicked: root.pick(!root.picking)
-                             text: Dates.day ? Qt.formatDate(Dates.dated(Dates.day), "MMMM yyyy") + (root.week ? "   week " + Dates.weekNumber(Dates.day) : "") : "" }
+                             text: Dates.day ? Qt.formatDate(Dates.dated(Dates.day), root.narrow ? "MMM yyyy" : "MMMM yyyy") + (root.week && !root.narrow ? "   week " + Dates.weekNumber(Dates.day) : "") : "" }
             }
             Row {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter } spacing: 12
-                Button { visible: Dates.day !== Dates.today; text: "Today"; ink: Theme.fgDim; onClicked: Dates.day = Dates.today }
-                Choices { options: [{ value: true, text: "Mon" }, { value: false, text: "Sun" }]; value: Dates.mondays; onChosen: v => Dates.act(["week", v ? "monday" : "sunday"], "", null) }
+                Button { visible: Dates.day !== Dates.today && !(root.narrow && Dates.page !== "day"); text: "Today"; ink: Theme.fgDim; onClicked: Dates.day = Dates.today }
                 Choices { options: [{ value: "month", text: "Month" }, { value: "week", text: "Week" }]; value: Dates.view; onChosen: v => Dates.view = v }
+                WindowButtons { name: "calendar"; fullWidth: 1100; fullHeight: 760; onClosed: Dates.open = false }
             }
         }
         Loader {

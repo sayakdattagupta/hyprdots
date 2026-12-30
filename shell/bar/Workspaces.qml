@@ -31,11 +31,11 @@ Row {
                 color: item.modelData.urgent ? Theme.urgent : item.here && !root.dots ? Theme.accent : area.containsMouse ? Theme.hover : "transparent"
                 Behavior on color { ColorAnimation { duration: Theme.fade } }
             }
-            Label {
+            BarLabel {
                 id: number
                 anchors.centerIn: parent
                 text: root.dots ? (item.here ? Theme.ic.ws_active : Theme.ic.ws_occupied) : item.modelData.name
-                font { pixelSize: Theme.fontPx - 1; bold: item.here && !root.dots }
+                font.bold: item.here && !root.dots
                 color: item.modelData.urgent ? Theme.onAccent : item.here ? (root.dots ? Theme.accent : Theme.onAccent) : Theme.fgDim
             }
             MouseArea {
@@ -51,6 +51,6 @@ Row {
         visible: root.mode !== ""
         height: root.height; width: modeText.implicitWidth + 20
         Rectangle { anchors { fill: parent; topMargin: root.inset; bottomMargin: root.inset } radius: Math.min(Theme.radius, height / 2); color: Theme.warn }
-        Label { id: modeText; anchors.centerIn: parent; text: root.mode; color: Theme.onAccent; font.pixelSize: Theme.fontPx - 1 }
+        BarLabel { id: modeText; anchors.centerIn: parent; text: root.mode; color: Theme.onAccent }
     }
 }

@@ -115,7 +115,7 @@ Singleton {
         Drops.close()
         if (!day) day = today
         else load()
-        if (open) Hyprland.dispatch('hl.dsp.focus({ window = "title:^(hyprdots calendar)$" })')
+        if (open) Windows.bring(Windows.ours("calendar"))
         open = true
     }
     function fresh(k: string, start: int): void {
@@ -128,7 +128,7 @@ Singleton {
     function edit(e: var, k: string): void { page = "event"; draft = e; show(); if (k) day = k }
     function leave(): void { page = "day"; draft = null; incoming = ""; error = "" }
 
-    GlobalShortcut { appid: "hyprdots"; name: "calendar"; description: "Calendar"; onPressed: { if (root.open) root.open = false; else { root.leave(); root.day = root.today; root.show() } } }
+    GlobalShortcut { appid: "hyprdots"; name: "calendar"; description: "Calendar"; onPressed: { if (root.open && Hyprland.activeToplevel !== Windows.ours("calendar")) root.show(); else if (root.open) root.open = false; else { root.leave(); root.day = root.today; root.show() } } }
     IpcHandler {
         target: "calendar"
         function open(what: string): void {

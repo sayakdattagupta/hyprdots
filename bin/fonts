@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# usage: fonts [json]   the installed fonts that have latin letters, as JSON with whether every letter is as wide as the others
+fc-list :lang=en family spacing | awk -F: '
+    { split($1, names, ","); name = names[1]; gsub(/\\/, "", name) }
+    # emoji and single signs are no text, and names with these signs cannot be written into the configs
+    name == "" || name ~ /[Ee]moji|^Symbols|["$`{}]/ || name ~ / (Vertical|Rotated)$/ { next }
+    { mono[name] = mono[name] || /spacing=(90|100|110)/ || name ~ /(Mono|Code|Console|Courier|Terminal)( |$)/ }
+    END { for (n in mono) print (mono[n] ? "1" : "0") "\t" n }' | sort -t$'\t' -k2f | jq -Rnc '[inputs | split("\t") | { name: .[1], mono: (.[0] == "1") }]'

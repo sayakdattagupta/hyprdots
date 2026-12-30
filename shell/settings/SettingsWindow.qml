@@ -7,12 +7,12 @@ import qs.drop
 
 FloatingWindow {
     id: root
-    title: "hyprdots settings"
+    title: Windows.title("settings")
     visible: true
     onVisibleChanged: if (!visible) Settings.open = false
     Component.onCompleted: { search.grab(); LookState.load() }
     implicitWidth: 1020; implicitHeight: 720
-    minimumSize: Qt.size(760, 480)
+    minimumSize: Qt.size(700, 480)
     color: Theme.popup
     readonly property var s: Laptop.s
     readonly property string query: search.text.trim()
@@ -52,7 +52,7 @@ FloatingWindow {
         Row {
             id: tabs
             x: 256; y: 19; height: 38; spacing: 26
-            visible: Settings.tabs && !root.query
+            visible: !root.query
             Repeater {
                 model: Settings.group.pages
                 Item {
@@ -66,9 +66,11 @@ FloatingWindow {
                 }
             }
         }
+        Label { visible: !tabs.visible; x: 256; y: 19; height: 32; text: "Found"; color: Theme.fgDim; font.pixelSize: Theme.fontPx + 4 }
+        WindowButtons { anchors { top: parent.top; right: parent.right; topMargin: 14; rightMargin: 14 } name: "settings"; fullWidth: 1020; fullHeight: 720; onClosed: Settings.open = false }
         Flickable {
             id: view
-            anchors { fill: parent; leftMargin: 256; rightMargin: 24; topMargin: tabs.visible ? 66 : 16; bottomMargin: 12 }
+            anchors { fill: parent; leftMargin: 256; rightMargin: 24; topMargin: 66; bottomMargin: 12 }
             contentHeight: body.height
             boundsBehavior: Flickable.StopAtBounds
             clip: true
@@ -264,12 +266,13 @@ FloatingWindow {
                             }
                         }
                     }
-                    Setting { title: "Everything else"; about: "Fonts, the modules of the bar and the clock are in theme.conf"; words: "font bar modules clock edit"
+                    Setting { title: "Everything else"; about: "The modules of the bar and the clock are in theme.conf"; words: "bar modules clock edit"
                           Button { filled: true; text: "Edit theme.conf"; onClicked: Run.terminal(["sh", "-c", '${EDITOR:-nano} "$1"; "$2" || read -r _', "sh", Run.root + "/theme/theme.conf", Run.root + "/theme/apply.sh"], "") } }
                 }
 
                 // ---------------------------------------------------------------- look and animations, in their own files
                 LookPage { query: root.query }
+                FontsPage { query: root.query }
                 MotionPage { query: root.query }
                 KeysPage { query: root.query }
 
