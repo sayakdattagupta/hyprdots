@@ -11,7 +11,7 @@ Column {
     readonly property var audio: node?.audio ?? null
     readonly property string app: node ? Media.app(node) : player?.identity ?? ""
     readonly property string title: node ? Media.title(node) : player?.trackTitle ?? ""
-    readonly property string about: node ? Media.about(node) : [player?.trackArtist, player?.identity].filter(t => t).join("  ·  ")
+    readonly property string about: node ? Media.about(node) : [player?.trackArtist, player?.identity].filter(t => t).join(", ")
     readonly property string icon: Quickshell.iconPath(DesktopEntries.heuristicLookup(node?.properties["application.process.binary"] ?? player?.desktopEntry ?? app)?.icon ?? "", true)
                                    || Quickshell.iconPath(node?.properties["application.icon-name"] ?? "", true)
     width: parent?.width ?? 0

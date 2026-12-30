@@ -112,7 +112,10 @@ if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
     "$DEST/bin/session" theme || true
     systemctl --user restart hyprdots-{shell,idle,lid}.service
     systemctl --user start hyprland-session.target   # services that are new since the last time
-    echo "Installed and running."
+    # "active" only means that the shell runs, not that it shows something
+    for (( i = 0; i < 40; i++ )); do hyprctl layers | grep -q 'namespace: hyprdots-bar' && break; sleep 0.2; done
+    if (( i < 40 )); then echo "Installed and running."
+    else echo "install: installed, but the bar does not show. The one from before is in ${BACKUP}, the reason in: journalctl --user -u hyprdots-shell -b" >&2; exit 1; fi
 else
     echo "Installed. Log out, choose \"Hyprland\" at the bottom of the login screen and log in."
 fi

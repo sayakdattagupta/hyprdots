@@ -40,6 +40,12 @@ Singleton {
     function clear(): void { history = []; unread = 0 }
 
     function seconds(urgency: int): int { return urgency === NotificationUrgency.Critical ? 0 : urgency === NotificationUrgency.Low ? 4 : 8 }
+    // expireTimeout is in milliseconds. 0 means "until it is closed", which only important ones and ones with buttons get: the others are kept in the list anyway
+    function stay(n: var): real {
+        if (n.urgency === NotificationUrgency.Critical) return 0
+        if (n.expireTimeout > 0) return Math.max(2, Math.min(20, n.expireTimeout / 1000))
+        return n.expireTimeout === 0 && n.actions.length ? 0 : seconds(n.urgency)
+    }
     function tag(n: var): string { return n.hints["x-canonical-private-synchronous"] ?? n.hints["x-dunst-stack-tag"] ?? "" }
 
     function add(entry: var): void {
@@ -58,7 +64,7 @@ Singleton {
         if (popups.length > 5) drop(popups[popups.length - 1], true)
     }
     function local(title: string, body: string): void {
-        add({ key: nextKey++, notification: null, app: "hyprdots", tag: title, title, body, icon: "", image: "", urgency: 1, count: 1, value: -1, seconds: 8, time: Date.now(), actions: false })
+        add({ key: nextKey++, notification: null, app: "hyprdots", tag: title, title, body, icon: "", image: "", urgency: 1, count: 1, value: -1, seconds: 4, time: Date.now(), actions: false })
     }
     function drop(entry: var, keep: bool): void {
         if (!popups.some(p => p.key === entry.key)) return
@@ -86,7 +92,7 @@ Singleton {
             const entry = {
                 key: root.nextKey++, notification: n, time: Date.now(), actions: n.actions.length > 0, file: n.appName === "hyprdots" ? n.hints["x-hyprdots-file"] ?? "" : "", app: n.appName, tag: root.tag(n), title: n.summary, body: n.body,
                 icon: n.appIcon, image: n.image, urgency: n.urgency, count: 1, value: n.hints["value"] ?? -1,
-                seconds: n.expireTimeout > 0 ? n.expireTimeout : n.expireTimeout === 0 ? 0 : root.seconds(n.urgency)
+                seconds: root.stay(n)
             }
             // the program took it back, or sent a new version of it
             n.closed.connect(() => { entry.notification = null; root.drop(entry, true) })

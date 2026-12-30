@@ -43,15 +43,13 @@ Overlay {
     PwObjectTracker { objects: [Pipewire.defaultAudioSource] }
     readonly property var mic: Pipewire.defaultAudioSource
     readonly property string about: ({
-        picture: { screen: "Everything on this screen", window: "Click the window", area: "Drag, or click a window" },
-        video: { screen: "Everything on this screen", window: "Click it. Works out of sight too", area: "Drag. It stays in that place", camera: camera || "There is none" }
-    })[now.mode][what]
+        picture: {},
+        video: { camera: camera || "Not found" }
+    })[now.mode][what] ?? ""
     readonly property string summary: {
-        if (stops) return "Stop the recording   " + Privacy.clock()
-        const thing = { screen: "the screen", window: "a window", area: "an area", camera: "the webcam" }[what]
-        if (!video) return "Take a picture of " + thing + (now.draw ? " and draw on it" : "")
-        const extra = [now[key("sound")] ? "sound" : "", now[key("voice")] ? "microphone" : "", now.face && !webcam ? "webcam" : ""].filter(t => t).join(", ").replace(/, ([^,]*)$/, " and $1")
-        return "Record " + thing + (extra ? " with " + extra : " without sound")
+        if (stops) return "Stop recording   " + Privacy.clock()
+        if (!video) return "Take screenshot"
+        return "Start recording"
     }
 
     function present(): void { at = 0; Run.job(["record", "which-camera"], "", (ok, text) => camera = ok ? text.trim().split("\t")[1] || "Webcam" : ""); show(); keys.forceActiveFocus() }
@@ -122,17 +120,17 @@ Overlay {
             }
         }
         Line { key: "mode"; title: "Capture"; Choices { options: root.modes; value: root.now.mode; onChosen: v => root.put("mode", v) } }
-        Line { key: "what"; title: "What"; note: root.about; Choices { options: root.targets; value: root.what; onChosen: v => root.put(root.now.mode, v) } }
-        Switch { key: "draw"; title: "Draw on it"; note: "Arrows, text, blur, before it is copied" }
-        Switch { key: "sound"; title: "Laptop sound"; note: "Everything that is playing" }
+        Line { key: "what"; title: "Source"; note: root.about; Choices { options: root.targets; value: root.what; onChosen: v => root.put(root.now.mode, v) } }
+        Switch { key: "draw"; title: "Edit before copying" }
+        Switch { key: "sound"; title: "System sound" }
         Switch { key: "voice"; title: "Microphone"
                  readonly property bool silent: root.now[root.key("voice")] === true && (root.mic?.audio?.muted ?? false)
-                 note: !root.mic ? "There is none" : silent ? "It is muted right now" : root.mic.description || root.mic.name
+                 note: !root.mic ? "Not found" : silent ? "Muted" : root.mic.description || root.mic.name
                  noteInk: silent ? Theme.warn : Theme.fgDim }
         Switch { key: "pointer"; title: "Mouse pointer" }
         Switch { key: "face"; title: "Webcam in the corner"
                  readonly property bool taken: Privacy.cameras.length > 0
-                 note: !root.camera ? "There is none" : taken ? "In use by " + Privacy.cameras.join(", ") : "Bottom right, a quarter of the width"; noteInk: taken && root.camera ? Theme.warn : Theme.fgDim }
+                 note: !root.camera ? "Not found" : taken ? "In use by " + Privacy.cameras.join(", ") : ""; noteInk: taken && root.camera ? Theme.warn : Theme.fgDim }
         Item { width: 1; height: 6 }
         Rectangle {
             width: parent.width; height: 42
@@ -143,7 +141,6 @@ Overlay {
         }
         Item {
             width: parent.width; height: 30
-            Label { anchors { left: parent.left; verticalCenter: parent.verticalCenter } color: Theme.muted; font.pixelSize: Theme.smallPx; text: root.stops ? "Enter stops it" : "Enter starts  ·  arrows change" }
             Button { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: (Theme.ic.pipette ?? "") + "  Pick a colour"; ink: Theme.fgDim; onClicked: root.later("pick-color") }
         }
     }

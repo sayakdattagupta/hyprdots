@@ -12,7 +12,7 @@ Overlay {
     id: root
     WlrLayershell.namespace: "hyprdots-menu"
     boxWidth: 760
-    readonly property var kinds: [{ value: "all", text: "All" }, { value: "apps", text: "Programs" }, { value: "files", text: "Files" }, { value: "settings", text: "Settings" }, { value: "keys", text: "Keys" }, { value: "clips", text: "Clipboard" }, { value: "scratch", text: "Scratchpad" }]
+    readonly property var kinds: [{ value: "all", text: "All" }, { value: "apps", text: "Apps" }, { value: "files", text: "Files" }, { value: "settings", text: "Settings" }, { value: "keys", text: "Shortcuts" }, { value: "clips", text: "Clipboard" }, { value: "scratch", text: "Scratchpad" }]
     property string kind: "all"
     readonly property string typed: field.text.trim()
     property var clips: []
@@ -112,7 +112,7 @@ Overlay {
     }
     function shortcuts(): var {
         const all = []
-        const also = { "Power menu": "reboot restart shut down shutdown turn off log out suspend sleep", "Lock": "screen", "Hide this window. The bar brings it back": "minimise minimize", "Files": "file manager folders", "Everything about capturing": "record video webcam screenshot" }
+        const also = { "Power menu": "reboot restart shut down shutdown turn off log out suspend sleep", "Lock": "screen", "Hide window": "minimise minimize", "Files": "file manager folders", "Screenshots and recording": "record video webcam screenshot" }
         for (const g of keys) for (const k of g.rows) all.push({ about: k.about, run: k.run, also: also[k.about] ?? "", words: (also[k.about] ?? "") + " " + g.name + " shortcut key " + k.keys.map(c => c.join("+") + " " + c.join(" ")).join(" "), keys: k.keys.map(c => c.join("+")).join("  ") })
         // "reboot" means the power menu, not a file with that name
         const meant = k => { const names = k.also.split(" "); return k.also !== "" && typed.toLowerCase().split(/\s+/).every(w => w.length > 2 && names.some(n => n.startsWith(w)) || names.includes(w)) }
@@ -143,11 +143,11 @@ Overlay {
         const out = [], add = (head, list) => { if (list.length) out.push({ head: head, key: "" }, ...list) }
         if (found.sum && !pending) out.push({ key: "sum", type: "sum", text: "= " + found.sum.text, side: "", glyph: Theme.ic.calc ?? "", run: () => Run.script("clip", "text", found.sum.value) })
         if (!typed) {
-            add("Programs", programs().slice(0, 4)); add("Scratchpad", windows(true).slice(0, 4)); add("Clipboard", copied().slice(0, 3))
+            add("Apps", programs().slice(0, 4)); add("Scratchpad", windows(true).slice(0, 4)); add("Clipboard", copied().slice(0, 3))
             return out
         }
         // the kind with the best result comes first, otherwise in this order
-        const kinds = [["Programs", programs(), 5], ["Scratchpad", windows(true), 4], ["Open windows", windows(false), 4], ["Keys", shortcuts(), 4], ["Settings", options(), 4], ["Files", typed.length > 1 ? files() : [], 6], ["Clipboard", copied(), 4]]
+        const kinds = [["Apps", programs(), 5], ["Scratchpad", windows(true), 4], ["Open windows", windows(false), 4], ["Shortcuts", shortcuts(), 4], ["Settings", options(), 4], ["Files", typed.length > 1 ? files() : [], 6], ["Clipboard", copied(), 4]]
             .map(([head, list, most], i) => ({ head, nth: i, list: list.slice(0, most), points: head === "Clipboard" || !list.length ? 0 : list[0].fits - i * 2 }))
         kinds.sort((a, b) => b.points - a.points || a.nth - b.nth)
         for (const k of kinds) add(k.head, k.list)
@@ -214,7 +214,7 @@ Overlay {
                     }
                     event.accepted = true
                 }
-                Label { visible: field.text === ""; text: "Search, or calculate…"; color: Theme.muted; height: parent.height }
+                Label { visible: field.text === ""; text: "Search"; color: Theme.muted; height: parent.height }
             }
         }
         Choices { options: root.kinds; value: root.kind; onChosen: v => { root.kind = v; field.forceActiveFocus() } }
@@ -229,12 +229,7 @@ Overlay {
         }
         Label {
             visible: root.rows.length === 0; leftPadding: 12; height: 30; color: Theme.fgDim
-            text: root.pending ? "…" : root.typed ? "Nothing found" : root.kind === "scratch" ? "Empty. Alt+M hides a window, and it waits here" : root.kind === "clips" ? "Nothing copied yet" : ""
-        }
-        Label {
-            leftPadding: 12; height: 18; color: Theme.muted; font.pixelSize: Theme.smallPx
-            text: ({ sum: "Enter copies the result", setting: "Enter opens it", key: "Enter does it now", look: "Enter shows all keys", app: "Enter starts it", window: "Enter goes there", scratch: "Enter brings it here", clip: "Enter copies it   Delete forgets it", file: "Enter opens it   Ctrl+Enter its folder   Ctrl+C copies the path" })[root.row?.type] ?? ""
-            Label { visible: root.kind === "all"; x: root.boxWidth - 40 - width; height: parent.height; text: "Tab: only one kind"; color: Theme.muted; font.pixelSize: Theme.smallPx }
+            text: root.pending ? "…" : root.typed ? "No results" : root.kind === "scratch" ? "No hidden windows" : root.kind === "clips" ? "Clipboard is empty" : ""
         }
     }
 }

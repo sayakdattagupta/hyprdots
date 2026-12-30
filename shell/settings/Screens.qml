@@ -20,7 +20,7 @@ Column {
             required property var modelData
             readonly property var saved: modelData.saved
             title: modelData.desc
-            about: modelData.name + (modelData.disabled ? ", off" : ", " + modelData.size + " at " + modelData.rate + " Hz") + ". Remembered for this screen"
+            about: modelData.name + (modelData.disabled ? ", off" : ", " + modelData.size + " at " + modelData.rate + " Hz")
             words: "external monitor display hdmi mirror second position"
             component Line: Item {
                 property string text
@@ -30,7 +30,7 @@ Column {
                 Row { id: side; anchors.right: parent.right; spacing: 8 }
             }
             below: [
-                Line { text: "Where"; Choices { options: [["left", "Left"], ["right", "Right"], ["up", "Above"], ["down", "Below"], ["mirror", "Same picture"], ["off", "Off"]].map(o => ({ value: o[0], text: o[1] }))
+                Line { text: "Position"; Choices { options: [["left", "Left"], ["right", "Right"], ["up", "Above"], ["down", "Below"], ["mirror", "Same picture"], ["off", "Off"]].map(o => ({ value: o[0], text: o[1] }))
                                                 value: one.saved.place ?? "right"; onChosen: v => root.set(one.modelData.desc, "place", v) } },
                 Line { text: "Picture"; Choices { options: [["preferred", "Its own"], ["highres", "Sharpest"], ["highrr", "Fastest"]].map(o => ({ value: o[0], text: o[1] }))
                                                   value: one.saved.mode ?? "preferred"; onChosen: v => root.set(one.modelData.desc, "mode", v) } },

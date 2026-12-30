@@ -32,7 +32,7 @@ Column {
         Line { visible: root.s.light !== null; text: "Brightness"; note: Math.round(light.shown) + "%" }
         Slider { id: light; visible: root.s.light !== null; width: parent.width; from: 5; value: root.s.light ?? 5; onMoved: v => Laptop.setLight(v) }
         NightControls { width: parent.width; compact: true }
-        Line { visible: !!root.s.presets; text: "Power preset"; note: root.s.presets?.changed ? "changed by Fn key" : "" }
+        Line { visible: !!root.s.presets; text: "Power preset"; note: root.s.presets?.changed ? "Fn key" : "" }
         Column {
             width: parent.width; visible: !!root.s.presets
             Repeater {

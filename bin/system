@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+# usage: system json | dismiss <id> | about      what the overview shows: things that need attention, battery, this laptop
+import glob, json, os, platform, re, subprocess, sys, time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "hyprdots")
+HIDDEN = os.path.join(STATE, "dismissed.json")
+# after an update of these the old ones keep running until a restart
+CORE = re.compile(r"linux(-lts|-zen|-hardened)?|linux-firmware.*|amd-ucode|intel-ucode|systemd(-libs)?|glibc|mesa|dbus|nvidia.*")
+
+
+def run(*words, timeout=15):
+    try:
+        return subprocess.run(words, capture_output=True, text=True, errors="replace", timeout=timeout, env=dict(os.environ, LC_ALL="C.UTF-8")).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def read(path):
+    try:
+        with open(path, errors="replace") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def from_script(*words):
+    try:
+        return json.loads(run(os.path.join(HERE, words[0]), *words[1:]))
+    except ValueError:
+        return {}
+
+
+def dismissed():
+    try:
+        with open(HIDDEN) as f:
+            return {k: v for k, v in json.load(f).items() if v > time.time()}
+    except (OSError, ValueError):
+        return {}
+
+
+def booted():
+    m = re.search(r"^btime (\d+)", read("/proc/stat"), re.M)
+    return int(m[1]) if m else 0
+
+
+def attention():
+    """[{id, text, action, button}], only what is worth doing something about"""
+    out = []
+    release = platform.release()
+    fresh = [c[1] for t in from_script("updates", "history").get("transactions", []) if t["time"] > booted() for c in t["changes"] if c[0] in ("upgraded", "downgraded") and CORE.fullmatch(c[1])]
+    if not os.path.isdir(f"/usr/lib/modules/{release}") or fresh:
+        out.append({"id": f"restart {booted()}", "text": "Restart to finish the last update", "action": "restart", "button": "Restart"})
+    for scope in ([], ["--user"]):
+        for line in run("systemctl", *scope, "--failed", "--no-legend", "--plain").splitlines():
+            unit = line.split()[0] if line.split() else ""
+            if unit:
+                out.append({"id": "failed " + unit, "text": f"{unit.removesuffix('.service')} has failed", "action": "log" + (" user " if scope else " system ") + unit, "button": "Show log"})
+    s = os.statvfs("/")
+    full = 100 - s.f_bavail * 100 // max(1, s.f_blocks - s.f_bfree + s.f_bavail)
+    if full >= 90:
+        out.append({"id": f"full {full // 5}", "text": f"The drive is {full}% full", "action": "page Usage", "button": "Show"})
+    net = from_script("network", "json")
+    wall, now = net.get("firewall") or {}, net.get("net") or {}
+    if wall.get("installed") and not wall.get("on") and now and run("nmcli", "-g", "connection.zone", "connection", "show", now.get("name", "")) != "home":
+        out.append({"id": "firewall " + now.get("name", ""), "text": f"The firewall is off on {now.get('name', 'this network')}", "action": "page Network", "button": "Show"})
+    last = read(os.path.join(STATE, "last-backup"))
+    if not last.isdigit():
+        out.append({"id": "backup never", "text": "No backup of your settings yet", "action": "backup", "button": "Back up"})
+    elif time.time() - int(last) > 60 * 86400:
+        out.append({"id": f"backup {last}", "text": f"Last backup of your settings: {int((time.time() - int(last)) / 86400)} days ago", "action": "backup", "button": "Back up"})
+    b = battery()
+    if b and b["health"] and b["health"] < 70:
+        out.append({"id": "battery", "text": f"The battery holds {b['health']}% of what it did when new", "action": "", "button": ""})
+    hidden = dismissed()
+    return [o for o in out if o["id"] not in hidden]
+
+
+def battery():
+    for d in glob.glob("/sys/class/power_supply/BAT*"):
+        for kind in ("charge", "energy"):
+            full, new = read(f"{d}/{kind}_full"), read(f"{d}/{kind}_full_design")
+            if full.isdigit() and new.isdigit() and int(new):
+                cycles = read(f"{d}/cycle_count")
+                return {"health": min(100, round(int(full) * 100 / int(new))), "cycles": int(cycles) if cycles.isdigit() else 0}
+    return None
+
+
+def about():
+    cpu = re.search(r"^model name\s*: (.*)", read("/proc/cpuinfo"), re.M)
+    memory = re.search(r"^MemTotal:\s+(\d+)", read("/proc/meminfo"), re.M)
+    graphics = [re.sub(r"\s*\[Radeon Graphics.*", " Radeon", re.sub(r".*?: (?:Advanced Micro Devices, Inc\. )?(?:\[AMD/ATI\] )?", "", line).split(" (rev")[0]) for line in run("lspci").splitlines() if re.search(r"VGA|3D|Display", line)]
+    version = re.search(r"Hyprland (\S+)", run("hyprctl", "version") or run("Hyprland", "--version"))
+    maker, model = read("/sys/class/dmi/id/sys_vendor").replace("ASUSTeK COMPUTER INC.", "ASUS"), read("/sys/class/dmi/id/product_name")
+    system = re.search(r'^PRETTY_NAME="?([^"\n]*)', read("/etc/os-release"), re.M)
+    return [["Laptop", f"{maker} {model}".strip()], ["Processor", re.sub(r"\s+w/.*|\(R\)|\(TM\)| CPU| Processor", "", cpu[1]).strip() if cpu else ""], ["Graphics", ", ".join(graphics)],
+            ["Memory", f"{round(int(memory[1]) / 1024 / 1024)} GB" if memory else ""], ["System", system[1] if system else ""], ["Kernel", platform.release()], ["Hyprland", version[1] if version else ""],
+            ["BIOS", f"{read('/sys/class/dmi/id/bios_version')}, {read('/sys/class/dmi/id/bios_date')}".strip(", ")]]
+
+
+def main(args):
+    if args == ["json"]:
+        s = os.statvfs("/")
+        print(json.dumps({"attention": attention(), "battery": battery(), "about": [a for a in about() if a[1]], "disk": [(s.f_blocks - s.f_bfree) * s.f_frsize, s.f_blocks * s.f_frsize, s.f_bavail * s.f_frsize], "up": int(time.time()) - booted()}, ensure_ascii=False))
+    elif args == ["about"]:
+        print("\n".join(f"{k}: {v}" for k, v in about() if v))
+    elif len(args) == 2 and args[0] == "dismiss":
+        os.makedirs(STATE, exist_ok=True)
+        with open(HIDDEN, "w") as f:
+            json.dump(dismissed() | {args[1]: int(time.time()) + 30 * 86400}, f)
+    else:
+        sys.exit("usage: system json | dismiss <id> | about")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

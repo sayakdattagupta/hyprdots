@@ -78,3 +78,6 @@ Done and tested in a sandbox unless noted. "real" means it still has to be tried
 - [x] the network page reads the firewall without asking for a password
 - [x] fonts tab: font and size for desktop, bar, programs, terminal, lock screen and subtitles
 - [x] settings and shortcuts in the search, shortcuts can be run from there
+- [x] overview: what needs attention, updates, battery health, storage, about this laptop
+- [x] storage: drives with health, usage, folders by size, largest files and packages (ejecting a usb drive: real)
+- [x] updates, history and restore points. Going back was tested with the real pacman in a small system of its own (on this laptop: real)

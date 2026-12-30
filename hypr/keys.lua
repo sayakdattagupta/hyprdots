@@ -35,29 +35,29 @@ section("Programs")
 bind("MOD + Return", "Terminal", run(terminal))
 bind("MOD + SHIFT + Return", "Files", run("thunar"))
 -- with both keys, some keyboards swap them
-for _, key in ipairs({ "ALT", "SUPER" }) do bind(key .. " + space", "Search everything: programs, files, settings, keys, clipboard, sums", shell("search", bin .. "fuzzel")) end
+for _, key in ipairs({ "ALT", "SUPER" }) do bind(key .. " + space", "Search", shell("search", bin .. "fuzzel")) end
 bind("MOD + D", "Launcher", shell("launcher", bin .. "fuzzel"))
-bind("MOD + SHIFT + D", "Plain launcher, works without the shell", run(bin .. "fuzzel"))
+bind("MOD + SHIFT + D", "Plain launcher", run(bin .. "fuzzel"))
 bind("MOD + Tab", "Window switcher", shell("windows"))
 bind("MOD + T", "Calendar", shell("calendar"))
-bind("MOD + O", "Overview of all workspaces", shell("overview"))
+bind("MOD + O", "Overview", shell("overview"))
 section("Session")
 bind("MOD + Escape", "Power menu", shell("power", bin .. "power-menu"))
 bind("MOD + SHIFT + E", "Power menu", shell("power", bin .. "power-menu"))
 bind("MOD + SHIFT + X", "Lock", run(bin .. "lock"))
 section("Settings")
 bind("MOD + SHIFT + T", "Theme", shell("theme"))
-bind("MOD + F1", "This list of keys", shell("keys"))
-bind("ALT + slash", "This list of keys", shell("keys"))
-bind("SUPER + slash", "This list of keys", shell("keys"))
+bind("MOD + F1", "Keyboard shortcuts", shell("keys"))
+bind("ALT + slash", "Keyboard shortcuts", shell("keys"))
+bind("SUPER + slash", "Keyboard shortcuts", shell("keys"))
 bind("MOD + SHIFT + W", "Next wallpaper", run(bin .. "wallpaper next"))
-bind("MOD + SHIFT + P", "Laptop settings", shell("settings"))
-bind("XF86Launch1", "Laptop settings", shell("settings"))
+bind("MOD + SHIFT + P", "Settings", shell("settings"))
+bind("XF86Launch1", "Settings", shell("settings"))
 bind("MOD + SHIFT + N", "Night light", shell("night"))
 section("Notifications")
-bind("MOD + N", "Notifications so far", shell("notifications"))
+bind("MOD + N", "Notifications", shell("notifications"))
 bind("MOD + SHIFT + M", "Close all notifications", shell("notifications-close"))
-bind("MOD + grave", "Show the last notification again", shell("notifications-last"))
+bind("MOD + grave", "Show last notification", shell("notifications-last"))
 
 -- volume and brightness, also on the lock screen. The shell shows the new value
 section("Sound and brightness")
@@ -82,16 +82,16 @@ bind("XF86AudioPrev", "Previous track", shell("media-previous"), options(once))
 
 -- pictures, recordings, clipboard
 section("Capture and clipboard")
-bind("Print", "Screenshot: drag an area or click a window", run(bin .. "shot pick"))
-bind("MOD + SHIFT + S", "Screenshot: drag an area or click a window", run(bin .. "shot pick"))
-bind("SUPER + SHIFT + S", "Screenshot: drag an area or click a window", run(bin .. "shot pick"))
+bind("Print", "Screenshot of an area or window", run(bin .. "shot pick"))
+bind("MOD + SHIFT + S", "Screenshot of an area or window", run(bin .. "shot pick"))
+bind("SUPER + SHIFT + S", "Screenshot of an area or window", run(bin .. "shot pick"))
 bind("SHIFT + Print", "Screenshot of the whole screen", run(bin .. "shot screen"))
 bind("CTRL + Print", "Screenshot of this window", run(bin .. "shot window"))
-bind("MOD + Print", "Everything about capturing", shell("capture"))
+bind("MOD + Print", "Screenshots and recording", shell("capture"))
 -- the same for small keyboards, which have no Print key. Some of them swap Alt and Super, so both work
 for _, key in ipairs({ "ALT", "SUPER" }) do
-    bind(key .. " + SHIFT + A", "Everything about capturing", shell("capture"))
-    bind(key .. " + SHIFT + V", "Start or stop recording the screen, with sound", run(bin .. "record toggle sound"))
+    bind(key .. " + SHIFT + A", "Screenshots and recording", shell("capture"))
+    bind(key .. " + SHIFT + V", "Start or stop recording", run(bin .. "record toggle sound"))
 end
 bind("MOD + C", "Clipboard history", shell("clipboard"))
 
@@ -129,8 +129,8 @@ bind("MOD + mouse:273", "Resize with the mouse", hl.dsp.window.resize(), { mouse
 -- layout
 section("Windows")
 bind("MOD + SHIFT + Q", "Close window", hl.dsp.window.close())
-bind("MOD + H", "Next window opens to the right", hl.dsp.layout("preselect r"))
-bind("MOD + V", "Next window opens below", hl.dsp.layout("preselect d"))
+bind("MOD + H", "Split right", hl.dsp.layout("preselect r"))
+bind("MOD + V", "Split below", hl.dsp.layout("preselect d"))
 bind("MOD + F", "Fullscreen", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
 local function grouped(stacked)   -- the first press makes a group of the window, more windows join it. Again: other look
     return function()
@@ -142,7 +142,7 @@ local function grouped(stacked)   -- the first press makes a group of the window
 end
 bind("MOD + S", "Stacked group", grouped(true))
 bind("MOD + W", "Tabbed group", grouped(false))
-bind("MOD + E", "Dissolve the group, or turn the split", function()
+bind("MOD + E", "Ungroup, or rotate split", function()
     local w = hl.get_active_window()
     if w and w.group then go(hl.dsp.group.toggle()) else go(hl.dsp.layout("togglesplit")) end
 end)
@@ -172,7 +172,7 @@ local function stash(w) go(hl.dsp.window.move({ workspace = "special:scratch", f
 local function hidden(w) return has_tag(w, "scratch") or (w.workspace and w.workspace.name == "special:scratch") end
 section("Windows")
 for _, key in ipairs({ "ALT", "SUPER" }) do
-    bind(key .. " + M", "Hide this window. The bar brings it back", function() local w = hl.get_active_window(); if w then stash(w) end end)
+    bind(key .. " + M", "Hide window", function() local w = hl.get_active_window(); if w then stash(w) end end)
 end
 section("Scratchpad")
 bind("MOD + SHIFT + minus", "Send to the scratchpad", function()
@@ -249,6 +249,6 @@ end)
 
 -- session
 section("Session")
-bind("MOD + SHIFT + C", "Reload the settings", run("hyprctl reload"))
-bind("MOD + SHIFT + R", "Reload the settings and restart the shell", run("hyprctl reload; systemctl --user restart hyprdots-shell.service"))
-bind("MOD + CTRL + SHIFT + E", "Log out at once, works without the shell", hl.dsp.exit())
+bind("MOD + SHIFT + C", "Reload config", run("hyprctl reload"))
+bind("MOD + SHIFT + R", "Reload config and restart shell", run("hyprctl reload; systemctl --user restart hyprdots-shell.service"))
+bind("MOD + CTRL + SHIFT + E", "Log out immediately", hl.dsp.exit())

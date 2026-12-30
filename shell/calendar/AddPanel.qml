@@ -31,10 +31,9 @@ Column {
     }
     component Hint: Label { width: root.width; wrapMode: Text.Wrap; color: Theme.fgDim; font.pixelSize: Theme.smallPx }
 
-    Label { height: 28; text: "Import a file"; color: Theme.accent; font.bold: true }
+    Label { height: 28; text: "Import"; color: Theme.accent; font.bold: true }
     Column {
         visible: root.found === null; width: parent.width; spacing: 6
-        Hint { text: "An .ics file, or the .zip that Google Calendar exports. Drop it on this window, or choose one:" }
         Repeater {
             model: FolderListModel { folder: "file://" + Quickshell.env("HOME") + "/Downloads"; nameFilters: ["*.ics", "*.ical", "*.ical.zip", "*.ics.zip"]; showDirs: false; caseSensitive: false; sortField: FolderListModel.Time }
             Button { required property string fileName; required property string filePath; width: root.width; stretch: true; filled: true; text: fileName; onClicked: root.look(filePath) }
@@ -54,8 +53,8 @@ Column {
             }
         }
         Pick {
-            label: "Put it in"; value: root.into; onChosen: v => root.into = v
-            options: [{ value: "auto", text: (root.found?.calendars ?? []).some(c => c.into !== "new") ? "Where it fits" : "A new calendar" }].concat((root.found?.calendars ?? []).some(c => c.into !== "new") ? [{ value: "new", text: "A new calendar" }] : [])
+            label: "Calendar"; value: root.into; onChosen: v => root.into = v
+            options: [{ value: "auto", text: (root.found?.calendars ?? []).some(c => c.into !== "new") ? "Automatic" : "New calendar" }].concat((root.found?.calendars ?? []).some(c => c.into !== "new") ? [{ value: "new", text: "New calendar" }] : [])
                 .concat(Dates.calendars.filter(c => c.kind !== "web").map(c => ({ value: c.id, text: c.name })))
         }
         Row {
@@ -67,10 +66,10 @@ Column {
         }
     }
     Item { width: 1; height: 6 }
-    Label { height: 28; text: "Follow an address"; color: Theme.accent; font.bold: true }
-    Hint { text: "Stays up to date by itself and is only read. In Google Calendar: Settings, your calendar, “Secret address in iCal format”. In Outlook: Settings, Shared calendars, Publish, ICS." }
-    Field { id: address; width: parent.width; hint: "https:// or webcal://"; onAccepted: follow.clicked() }
-    Button { id: follow; filled: true; enabled: !Dates.busy; text: Dates.busy ? "…" : "Follow"
+    Label { height: 28; text: "Subscribe"; color: Theme.accent; font.bold: true }
+    Hint { text: "Google Calendar: Settings, your calendar, Secret address in iCal format" }
+    Field { id: address; width: parent.width; hint: "Calendar address"; onAccepted: follow.clicked() }
+    Button { id: follow; filled: true; enabled: !Dates.busy; text: Dates.busy ? "…" : "Subscribe"
              onClicked: { if (!address.text.trim()) return; root.said = ""; Dates.act(["subscribe"], address.text.trim(), (ok, text) => { if (ok) { address.text = ""; root.said = text.trim() } }) } }
     Label { visible: text !== ""; width: parent.width; wrapMode: Text.Wrap; text: Dates.error || root.said; color: Dates.error ? Theme.urgent : Theme.fg; font.pixelSize: Theme.smallPx }
     Item { width: 1; height: 6 }

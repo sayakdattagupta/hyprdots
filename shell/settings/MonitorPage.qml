@@ -30,7 +30,7 @@ Page {
     function size(bytes) { return bytes >= 1073741824 ? gb(bytes) + " GB" : Math.round(bytes / 1048576) + " MB" }
     function rate(bytes) { const b = bytes ?? 0; return b >= 1048576 ? (b / 1048576).toFixed(1) + " MB/s" : Math.round(b / 1024) + " KB/s" }
     function round(v, unit) { return v === null || v === undefined ? "" : Math.round(v) + unit }
-    function join(...parts) { return parts.filter(p => p).join("  ·  ") }
+    function join(...parts) { return parts.filter(p => p).join("   ") }
 
     component Card: Rectangle {
         id: card
@@ -49,8 +49,8 @@ Page {
     component Foot: Label { width: parent?.width ?? 0; elide: Text.ElideRight; color: Theme.fgDim; font.pixelSize: Theme.smallPx }
 
     Setting {
-        title: "Right now"; words: "cpu processor gpu graphics memory ram network disk storage temperature fan watts usage speed stats task manager performance"
-        about: page.ready ? "Up for " + (Math.floor(page.s.uptime / 86400) ? Math.floor(page.s.uptime / 86400) + " days " : "") + Math.floor(page.s.uptime % 86400 / 3600) + " h " + Math.floor(page.s.uptime % 3600 / 60) + " min. The graphs show the last minute" : "Measuring…"
+        title: "Uptime"; words: "cpu processor gpu graphics memory ram network disk storage temperature fan watts usage speed stats task manager performance"
+        about: page.ready ? "Up for " + (Math.floor(page.s.uptime / 86400) ? Math.floor(page.s.uptime / 86400) + " days " : "") + Math.floor(page.s.uptime % 86400 / 3600) + " h " + Math.floor(page.s.uptime % 3600 / 60) + " min" : ""
         below: Flow {
             width: parent.width; spacing: 10; opacity: page.ready ? 1 : 0.3
             Card {
@@ -103,7 +103,7 @@ Page {
         }
     }
     Setting {
-        title: "Programs"; about: "The ones that use the most, with all their processes"; words: "process task manager cpu memory usage"
+        title: "Programs"; tip: "The ones that use the most, with all their processes"; words: "process task manager cpu memory usage"
         Choices { options: [{ value: "cpu", text: "Processor" }, { value: "mem", text: "Memory" }]; value: page.by; onChosen: v => page.by = v }
         below: Column {
             width: parent.width; spacing: 4

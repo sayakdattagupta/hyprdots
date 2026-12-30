@@ -87,7 +87,7 @@ Column {
     }
     Head {
         visible: root.sinks.length > 1 || Outputs.several
-        text: "Play on several devices"; hasSwitch: true; on: Outputs.several
+        text: "Multiple outputs"; hasSwitch: true; on: Outputs.several
         onToggled: on => {
             if (!on) return Outputs.stop()
             // with two devices there is nothing to choose

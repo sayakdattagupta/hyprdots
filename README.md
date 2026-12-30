@@ -34,7 +34,7 @@ optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot), usbmuxd (internet 
 - or edit `~/.config/hyprdots/theme/theme.conf` and run `~/.config/hyprdots/theme/apply.sh`
 - a **look** is everything except the wallpaper: palette, gaps, borders, shadows, transparency, blur, bar and animations. `ink` is the default, `glass` is see-through, `flat` has no effects and `classic` looks like i3dots. change anything and save it as your own
 - palettes are in `theme/palettes`, copy one and change the colours to make your own. gtk 3 and 4 apps, folder icons, the terminal, neovim and the viewers all follow them
-- **fonts** have their own tab next to the look: desktop, bar, programs, terminal and code, lock screen and subtitles, each with a font and a size, or like the desktop. a new font goes into `~/.local/share/fonts`. fonts are not part of a look, so changing the look keeps them
+- **fonts** have their own tab next to the look: desktop, bar, programs, terminal and code, lock screen and subtitles, each with a font and a size, or the same as the desktop. a new font goes into `~/.local/share/fonts`. fonts are not part of a look, so changing the look keeps them
 - `alt+shift+w` cycles through the wallpapers in `~/.config/hyprdots/walls`
 - animations have a style, a curve and a speed for each kind: windows, workspaces, menus, overview
 - blur has eleven variants. the last four (aurora, drops, heat, jar) move all the time and cost battery, the settings say so too
@@ -63,8 +63,8 @@ optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot), usbmuxd (internet 
 - click the clock for the month: arrows change the day, the wheel changes the month, and a click on the name of the month lets you jump to any month and year. type `15:00 dentist` or `3pm-4pm call` in the line below to add something to the chosen day, without a time it takes the whole day
 - `mod+t`, `enter` in the small one, or "calendar" in the launcher opens the window with a month and a week view. click an event to change it, double click a day (or click an hour in the week) for a new one. keys: arrows, `page up` and `page down`, `t` today, `n` new, `m` month, `w` week
 - events can repeat, have a place, notes and a reminder. a reminder is a notification, do not disturb holds it back
-- **import**: open an `.ics` file, drop it on the window, or choose it under "import or follow a calendar". the `.zip` from google calendar works as it is. importing the same calendar again only adds what is new or changed
-- **follow** an address (`https://` or `webcal://`, like the secret ical address of google calendar) to have a calendar that stays up to date. it is read every three hours and cannot be changed from here, nothing is sent back
+- **import**: open an `.ics` file, drop it on the window, or choose it under "add calendar". the `.zip` from google calendar works as it is. importing the same calendar again only adds what is new or changed
+- **subscribe** to an address (`https://` or `webcal://`, like the secret ical address of google calendar) to have a calendar that stays up to date. it is read every three hours and cannot be changed from here, nothing is sent back
 - everything is stored as normal `.ics` files in `~/.local/share/hyprdots/calendars`, one for each calendar, so any other program can read them. a removed calendar goes to the bin
 - in a terminal: `~/.config/hyprdots/bin/calendar`
 
@@ -74,7 +74,7 @@ optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot), usbmuxd (internet 
 
 ### sound
 - every program that plays something is listed with the title of the video or song, player buttons, its own volume and a mute button
-- **play on several devices** sends the sound to more than one output at once, for example two pairs of earbuds, or the speakers and a tv. tick the devices, each keeps its own volume. the slider at the top and the volume keys change all of them together
+- **multiple outputs** sends the sound to more than one output at once, for example two pairs of earbuds, or the speakers and a tv. tick the devices, each keeps its own volume. the slider at the top and the volume keys change all of them together
 - faster devices wait for the slowest one, so they stay together. this uses the delay that a device reports, and some bluetooth devices report too little
 - a device that disconnects joins again when it comes back. when none is left the sound returns to a normal output
 - in a terminal: `~/.config/hyprdots/bin/outputs set <device> <device>` and `outputs off`
@@ -109,8 +109,26 @@ the tab `sharing`:
 - **cable**: gives internet to another computer or takes it from there
 - in a terminal: `~/.config/hyprdots/bin/sharing`
 
+### updates and going back
+in the settings under `updates`:
+- **updates**: what is waiting, looked up once a day without touching the system's own lists, and the news from arch since your last update. "update" opens a terminal with `pacman -Syu`. packages can be held at their version
+- **history**: every update, installation and removal pacman ever logged. any of them can be taken back: everything since then, only that one, or a single package. old versions come from pacman's cache or from [archive.archlinux.org](https://archive.archlinux.org)
+- **restore points**: a list of all package versions under a name you choose. one is made by itself before each update from here
+- how going back works:
+  1. pacman writes every change to `/var/log/pacman.log`. starting from what is installed now, every change since the chosen moment is taken back on paper. a restore point is simpler, a text file with one `name version` per line in `~/.local/state/hyprdots/restore-points`
+  2. that list is compared with what is installed, and you see the difference before anything happens
+  3. the old packages come from `/var/cache/pacman/pkg`, or from the archive. if one is in neither, it stops and changes nothing
+  4. `sudo pacman -U` installs them in a terminal, like a normal update but backwards. what you installed since then stays
+  5. it asks whether to hold them, or the next update would bring the new versions right back. this only counts for updates from the settings, `pacman -Syu` in a terminal does not know about it
+- the last 15 automatic points are kept, your own until you delete them. `archlinux-keyring` never goes back, or new packages would be refused
+- only packages go back, not your files, settings or what programs saved. arch expects all packages to be from the same time, so going back to a whole point is safer than single packages
+- without a desktop: `ctrl+alt+f3`, log in, and run `~/.config/hyprdots/bin/updates`. it lists the last changes and asks for a number. if the laptop does not start at all, choose another kernel (like `linux-lts`) in the boot menu first
+
+### storage
+in the settings under `storage`: all drives with their health and temperature, usb drives can be ejected. `usage` shows what takes the space, lets you walk through the folders by size, and lists the largest files and packages
+
 ### printing and scanning
-in the settings under `printing`, or "printers" and "scan a document" in the launcher:
+in the settings under `printing`, or "printers" and "scan a document" in the launcher. rest the pointer on the name of a setting for an explanation:
 - printers from about the last ten years need no driver, on the network and on usb (airprint, ipp everywhere). they are found by themselves, one click adds them. paper, colour and quality can be set as defaults, waiting documents can be cancelled
 - **scanning**: choose paper, colour and sharpness and scan page after page. pages can be turned, moved and removed, then saved together as one pdf or as pictures in `~/Documents/Scans`
 - the firewall hides printers on networks marked as public
@@ -118,7 +136,7 @@ in the settings under `printing`, or "printers" and "scan a document" in the lau
 - in a terminal: `~/.config/hyprdots/bin/printing` and `~/.config/hyprdots/bin/scan`
 
 ### laptop settings
-- `alt+shift+p` or the armoury crate key. the first page shows battery, processor, memory, storage, fans and power use
+- `alt+shift+p` or the armoury crate key. the first page shows what needs attention (a restart after an update, a service that failed, a full drive, an old backup), updates, battery health, storage and what is in this laptop
 - **screen**: brightness, refresh rate, scale, night light with its warmth and hours. an external screen can go left, right, above or below or show the same picture, and is remembered by its name. a new scale or refresh rate goes back after 15 seconds if you don't confirm it
 - **power**: presets with asus mode, cpu limits and fan curves, and the battery charge limit. a preset can also switch blur, shadows and animations off, battery saver does
 - **sleep and lid**: screen off, sleep and what shutting the lid does, separately for plugged in and on battery
@@ -152,6 +170,33 @@ mod is alt. `mod+/` or `mod+f1` shows all of them, the most important ones:<br>
 `mod+shift+x` lock, `mod+escape` power menu
 
 ### how it is built
+the shell only shows things, the scripts in `bin/` do the work. **[docs/how-it-works.md](docs/how-it-works.md)** has more diagrams, a table of which file does what, and how to repair things.
+
+```mermaid
+flowchart TB
+    you(["you"])
+    hypr["<b>hyprland</b><br/>windows and keys<br/>hypr/*.lua"]
+    shell["<b>the shell</b> (quickshell)<br/>bar, menus, settings, notifications<br/>shell/"]
+    units["<b>systemd</b><br/>starts the parts, restarts them<br/>units/"]
+    bin["<b>scripts</b><br/>do the work<br/>bin/"]
+    system["<b>the system</b><br/>networkmanager, bluez, pipewire,<br/>cups, firewalld, pacman, /sys"]
+    look["<b>theme</b><br/>theme.conf, apply.sh<br/>writes generated/"]
+    apps["<b>programs</b><br/>alacritty, neovim, gtk, mpv"]
+
+    you -- "keys" --> hypr
+    you -- "clicks" --> shell
+    hypr -- "opens menus" --> shell
+    hypr -- "at login" --> units
+    units --> shell
+    units --> bin
+    shell -- "runs" --> bin
+    bin -- "answers in json" --> shell
+    bin --> system
+    bin -- "changes the look" --> look
+    look -.-> apps
+    look -. "colours, fonts, sizes for<br/>hyprland and the shell too" .-> shell
+```
+
 `theme/` theme.conf, apply.sh, palettes, looks and templates<br>
 `hypr/` hyprland config in lua, every part on its own so a mistake in one does not take the keys away<br>
 `shell/` the quickshell part: bar, menus, notifications, overview, settings<br>

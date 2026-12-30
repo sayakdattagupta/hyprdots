@@ -31,6 +31,7 @@ save)
     (( ${#mine[@]} )) || { echo "There is nothing to save, hyprdots is not installed here" >&2; exit 1; }
     tar -czf "$file.part" -C "$HOME" "${mine[@]}" -C "$stage" "$EXTRA"
     tar -tzf "$file.part" >/dev/null && mv "$file.part" "$file"
+    mkdir -p .local/state/hyprdots; date +%s > .local/state/hyprdots/last-backup   # the overview reminds you when it gets old
     echo "Saved: $file ($(du -h "$file" | cut -f1)). Copy it to another drive"
     [[ -z $network && ! -d .local/share/hyprdots/calendars ]] || echo "Keep it private: it holds your calendars${network:+ and your Wi-Fi passwords}"
     ;;

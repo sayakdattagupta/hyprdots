@@ -29,6 +29,8 @@ PanelWindow {
         height: Math.min(parent.height - 2 * Theme.gap, (content.item?.implicitHeight ?? 0) + 2 * inset)
         x: Math.round(Math.max(Theme.gap, Math.min(parent.width - width - Theme.gap, Drops.at - width / 2)))
         y: Theme.barBottom ? parent.height - height - Theme.gap : Theme.gap
+        Binding { target: Drops; property: "left"; value: box.x }
+        Binding { target: Drops; property: "right"; value: box.x + box.width }
         Behavior on height { enabled: box.opacity === 1; NumberAnimation { duration: Theme.fade; easing.type: Easing.OutCubic } }
 
         Flickable {

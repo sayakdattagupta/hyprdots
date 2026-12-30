@@ -227,8 +227,6 @@ PanelWindow {
             color: Theme.alpha(Theme.bg, 0.7); border { width: 2; color: Theme.accent }
             Label { anchors { fill: parent; margins: 8 } text: root.held?.title ?? ""; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; font.pixelSize: Theme.smallPx }
         }
-        Label { opacity: root.p; anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 18 } color: Theme.muted; font.pixelSize: Theme.smallPx
-                text: "Click to go there  ·  drag a window to another workspace  ·  middle click closes it" }
     }
     Timer { id: refresh; interval: 120; onTriggered: { Hyprland.refreshToplevels(); Hyprland.refreshWorkspaces(); later.restart() } }
     Timer { id: later; interval: 60; onTriggered: { if (!root.open) return; const at = root.chosen; root.collect(); root.chosen = Math.min(at, root.spaces.length - 1) } }

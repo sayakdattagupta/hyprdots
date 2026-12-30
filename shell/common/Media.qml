@@ -51,7 +51,7 @@ Singleton {
     }
     function about(node: var): string {
         const p = player(node)
-        return [p?.trackArtist, title(node) === app(node) ? "" : app(node)].filter(t => t).join("  ·  ")
+        return [p?.trackArtist, title(node) === app(node) ? "" : app(node)].filter(t => t).join(", ")
     }
     // players that are paused or have no sound of their own right now
     readonly property var silent: players.filter(p => p.trackTitle && !streams.some(s => player(s) === p))

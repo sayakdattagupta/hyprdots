@@ -43,9 +43,9 @@ Page {
     component Wrong: Hint { property string card; visible: text !== ""; text: page.errors[card] ?? ""; color: Theme.urgent }
 
     Setting {
-        title: "Printing is not installed yet"; words: "printer cups"; available: page.lacking
-        about: "It needs " + (page.s.missing ?? []).join(", ") + ". This opens a terminal that installs them and asks for your password"
-        Button { filled: true; color: Theme.accent; ink: Theme.onAccent; text: "Install"; onClicked: Run.terminal([Run.root + "/bin/printing", "install"], "") }
+        title: "Printing is not installed"; words: "printer cups"; available: page.lacking
+        about: "Needs " + (page.s.missing ?? []).join(", ")
+        Button { filled: true; color: Theme.accent; ink: Theme.onAccent; text: "Install"; onClicked: Run.task([Run.root + "/bin/printing", "install"]) }
     }
     Repeater {
         model: page.printers.map(p => p.name)   // names, so an open list survives when something else changes
@@ -55,9 +55,9 @@ Page {
             readonly property var p: page.printers.find(o => o.name === modelData) ?? ({ jobs: [], options: [] })
             readonly property bool opened: page.open === modelData
             title: p.title ?? ""; words: "printer paper colour duplex quality ink job queue default"
-            about: [p.state === "stopped" ? "Paused" : p.state === "printing" ? "Printing" : "Ready", p.alert, p.default && page.printers.length > 1 ? "used unless you choose another" : ""].filter(t => t).join(".  ")
-            Button { visible: card.p.state === "stopped"; filled: true; text: "Continue"; onClicked: page.run(card.modelData, "resume", ["resume", card.modelData], null) }
-            Button { filled: true; text: page.busy === "test " + card.modelData ? "…" : page.sure === "test " + card.modelData ? "Print one page?" : "Test page"   // paper and ink: asked once more
+            about: [p.state === "stopped" ? "Paused" : p.state === "printing" ? "Printing" : "", p.alert, p.default && page.printers.length > 1 ? "Default" : ""].filter(t => t).join(".  ")
+            Button { visible: card.p.state === "stopped"; filled: true; text: "Resume"; onClicked: page.run(card.modelData, "resume", ["resume", card.modelData], null) }
+            Button { filled: true; text: page.busy === "test " + card.modelData ? "…" : page.sure === "test " + card.modelData ? "Print it?" : "Test page"   // paper and ink: asked once more
                      onClicked: { if (page.sure !== "test " + card.modelData) { page.sure = "test " + card.modelData; return } page.sure = ""; page.run(card.modelData, "test " + card.modelData, ["test", card.modelData], text => page.said = card.modelData + "\n" + text) } }
             Button { filled: true; text: card.opened ? "Close" : "Options"; onClicked: { page.sure = ""; page.open = card.opened ? "" : card.modelData } }
             below: [
@@ -78,7 +78,6 @@ Page {
                 },
                 Column {
                     width: Math.min(parent.width, 460); spacing: 6; visible: card.opened; height: visible ? implicitHeight : 0
-                    Hint { text: "What programs start with. You can still change it for each print" }
                     Repeater {
                         model: card.opened ? card.p.options.length : 0
                         Pick {
@@ -90,7 +89,7 @@ Page {
                     }
                     Row {
                         spacing: 8; topPadding: 4
-                        Button { visible: !card.p.default; filled: true; text: "Use as default"; onClicked: page.run(card.modelData, "default", ["default", card.modelData], null) }
+                        Button { visible: !card.p.default; filled: true; text: "Set as default"; onClicked: page.run(card.modelData, "default", ["default", card.modelData], null) }
                         Button { filled: true; ink: Theme.urgent; text: page.sure === card.modelData ? "Really?" : "Remove"
                                  onClicked: if (page.sure !== card.modelData) page.sure = card.modelData; else page.run(card.modelData, "remove", ["remove", card.modelData], () => { page.open = ""; page.look() }) }
                     }
@@ -102,9 +101,10 @@ Page {
         id: more
         title: page.printers.length ? "Add another printer" : "Add a printer"; words: "find search network usb wifi airprint ipp"; available: page.s.ready ?? false
         readonly property var fresh: page.near.filter(n => !n.added)
-        about: page.looking ? "Looking on the network and on USB…" : fresh.length ? "Found nearby" : page.near.length ? "Everything nearby is added already"
-             : "Nothing found. The printer has to be switched on and in the same network. On networks marked as Public the firewall hides it, see Network"
-        Button { filled: true; enabled: !page.looking; text: page.looking ? "…" : "Look again"; onClicked: page.look() }
+        about: page.looking ? "Searching…" : page.near.length ? ""
+             : "No printer found"
+        tip: "The printer has to be on and in the same network. The firewall hides it on public networks"
+        Button { filled: true; enabled: !page.looking; text: page.looking ? "…" : "Refresh"; onClicked: page.look() }
         below: [
             Wrong { card: "add" },
             Column {
@@ -127,7 +127,7 @@ Page {
             },
             Row {
                 spacing: 8
-                Field { id: address; width: 300; hint: "or its address, 192.168.1.20"; onAccepted: byHand.clicked() }
+                Field { id: address; width: 300; hint: "IP address"; onAccepted: byHand.clicked() }
                 Button { id: byHand; filled: true; anchors.verticalCenter: address.verticalCenter; enabled: !page.busy; text: page.busy === "add by hand" ? "…" : "Add"
                          onClicked: { const t = address.text.trim(); if (t) page.run("add", "add by hand", ["add", t], () => { address.text = ""; page.look() }) } }
             }

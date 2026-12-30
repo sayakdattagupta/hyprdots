@@ -26,7 +26,7 @@ Column {
             Button { visible: line.action !== ""; filled: true; text: line.action; onClicked: line.acted() }
         }
     }
-    Head { text: "In use right now" }
+    Head { text: "In use" }
     Line { visible: Privacy.recording !== null; glyph: Theme.ic.record ?? ""; ink: Theme.urgent; text: "Recording " + ({ window: "a window", area: "an area", camera: "the webcam" }[Privacy.recording?.what] ?? "the screen"); note: Privacy.clock(); action: "Stop"; onActed: { Drops.close(); Run.script("record", "stop") } }
     Repeater { model: Privacy.shared ? Privacy.viewers : []; Line { required property string modelData; glyph: Theme.ic.share ?? ""; ink: Theme.urgent; text: modelData; note: "sees the screen" } }
     Repeater { model: Privacy.cameras; Line { required property string modelData; glyph: Theme.ic.camera ?? ""; ink: Theme.ok; text: modelData; note: "camera" } }

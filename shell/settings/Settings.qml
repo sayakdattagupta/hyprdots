@@ -13,6 +13,7 @@ Singleton {
     readonly property var groups: [
         { name: "Overview", icon: "overview", pages: ["Overview"] }, { name: "Network", icon: "network", pages: ["Network", "Sharing"] }, { name: "Screen", icon: "screen", pages: ["Screen"] }, { name: "Printing", icon: "print", pages: ["Printing", "Scanning"] },
         { name: "Power", icon: "power", pages: ["Power", "Sleep and lid"] }, { name: "Performance", icon: "memory", pages: ["Monitor", "Graphics memory"] },
+        { name: "Storage", icon: "storage", pages: ["Drives", "Usage"] }, { name: "Updates", icon: "updates", pages: ["Updates", "History", "Restore points"] },
         { name: "Theme", icon: "theme", pages: ["Theme", "Look", "Fonts", "Animations"] },
         { name: "Controls", icon: "keys", pages: ["Pointer", "Keybinds"] }]
     readonly property var group: groups.find(g => g.pages.includes(page)) ?? groups[0]
@@ -25,6 +26,9 @@ Singleton {
         target: "settings"
         function open(name: string): void { if (root.groups.some(g => g.pages.includes(name))) root.show(name) }
     }
+    property var tipAt: null           // the title under the pointer, and what to say about it
+    property string tip: ""
+    function point(item: var, text: string): void { tipAt = item; if (item) tip = text }
     property string wanted: ""         // the setting to scroll to
     function reveal(name: string, title: string): void { wanted = ""; show(name); wanted = title }
     function toggle(name: string): void { if (open && page === name && Hyprland.activeToplevel === Windows.ours("settings")) open = false; else show(name) }

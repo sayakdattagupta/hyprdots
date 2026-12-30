@@ -80,11 +80,11 @@ Column {
         width: parent.width; spacing: 4
         Repeater { model: root.list.slice(0, 5); EventLine { required property var modelData; event: modelData; day: Dates.day; onClicked: { Drops.close(); Dates.edit(modelData, Dates.day) } } }
         Button { visible: root.list.length > 5; width: parent.width; stretch: true; ink: Theme.fgDim; text: "and " + (root.list.length - 5) + " more"; onClicked: root.window() }
-        Label { visible: root.list.length === 0; height: 28; text: "Nothing planned"; color: Theme.muted }
+        Label { visible: root.list.length === 0; height: 28; text: "No events"; color: Theme.muted }
     }
     Field {
         id: line
-        width: parent.width; hint: "15:00 Dentist"
+        width: parent.width; hint: "Add event"
         onAccepted: text => { if (text.trim() && !Dates.busy) Dates.act(["quick", Dates.day], text, ok => { if (ok) { line.text = ""; root.forceActiveFocus() } }) }
     }
     Label { visible: text !== ""; width: parent.width; wrapMode: Text.Wrap; text: Dates.error; color: Theme.urgent; font.pixelSize: Theme.smallPx }

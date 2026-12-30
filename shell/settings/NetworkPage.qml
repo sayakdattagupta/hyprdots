@@ -49,7 +49,7 @@ Page {
     // --- this connection
     Setting {
         title: page.net?.name ?? "Not connected"; words: "connection ip address router status lan ethernet"
-        about: page.net ? [page.net.address?.replace(/\/.*/, ""), page.net.router ? "router " + page.net.router : "", "DNS " + (page.net.used || "none").split(" ").slice(0, 2).join(", ")].filter(t => t).join("  ·  ") : "No network"
+        about: page.net ? [page.net.address?.replace(/\/.*/, ""), page.net.router ? "router " + page.net.router : "", "DNS " + (page.net.used || "none").split(" ").slice(0, 2).join(", ")].filter(t => t).join("   ") : "No network"
         Button { filled: true; text: "Edit connections"; onClicked: Run.command(["nm-connection-editor"], "") }
     }
     // --- Wi-Fi and Bluetooth, the same lists as in the bar. They only exist while they can be seen, because they search
@@ -75,7 +75,7 @@ Page {
     Setting {
         id: fire
         title: "Firewall"; words: "security ports protection block allow incoming public home zone"
-        about: !page.wall.installed ? "Not installed. Run:  sudo pacman -S firewalld" : page.wall.on ? "On. Nothing gets in from outside, except what is listed here" : "Off. Every device on the network can try to reach this laptop"
+        about: page.wall.installed === false ? "Not installed. Run:  sudo pacman -S firewalld" : ""; tip: "Blocks connections from other devices, except the ones allowed here"
         Button { visible: !page.wall.installed; filled: true; text: "Copy"; onClicked: Quickshell.clipboardText = "sudo pacman -S firewalld" }
         Toggle { visible: page.wall.installed ?? false; on: page.wall.on ?? false; enabled: page.busy !== "firewall"; onToggled: on => page.run("firewall", "firewall", ["firewall", on ? "on" : "off"], "", null) }
         below: [
@@ -85,14 +85,13 @@ Page {
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
                     Label { text: "This network" }
-                    Hint { width: 440; text: page.wall.zone === "home" ? "Devices you trust, they can find this laptop" : "Cafés, hotels, everywhere else" }
                 }
                 Choices { anchors { right: parent.right; verticalCenter: parent.verticalCenter } options: [{ value: "public", text: "Public" }, { value: "home", text: "Home" }]; value: page.wall.zone
                           onChosen: v => page.run("firewall", "place", ["place", v], "", null) }
             },
             Column {
                 width: parent.width; visible: page.wall.on ?? false; topPadding: 6; spacing: 2
-                Hint { text: "Let in on " + (page.wall.zone === "home" ? "home networks" : "public networks") + (rules.count ? "" : ": nothing") }
+                Hint { text: rules.count ? "Allowed" : "Nothing allowed" }
                 Repeater {
                     id: rules
                     model: (page.wall.allowed ?? []).filter(r => r !== "dhcpv6-client")   // part of getting an address
@@ -106,8 +105,8 @@ Page {
                 }
                 Row {
                     spacing: 8; topPadding: 4
-                    Field { id: port; width: 260; hint: "8080/tcp or kdeconnect"; onAccepted: add.clicked() }
-                    Button { id: add; filled: true; anchors.verticalCenter: port.verticalCenter; text: page.busy === "add" ? "…" : "Let in"
+                    Field { id: port; width: 260; hint: "Port or service"; onAccepted: add.clicked() }
+                    Button { id: add; filled: true; anchors.verticalCenter: port.verticalCenter; text: page.busy === "add" ? "…" : "Allow"
                              onClicked: { const t = port.text.trim().toLowerCase(); if (t) page.run("firewall", "add", ["allow", t], "", () => port.text = "") } }
                 }
             }
@@ -128,7 +127,7 @@ Page {
         property string picked: ""      // "own" was clicked and still needs an address
         property bool all: false
         readonly property string now: picked || (page.net?.provider ?? "auto")
-        about: "Finds the address behind a name. " + (page.services.find(o => o.id === now)?.about ?? "")
+        tip: page.services.find(o => o.id === now)?.about ?? ""
         function use(id, addresses) { page.run("dns", "dns:" + id, id === "own" ? ["dns", "own", addresses, ...(all ? ["all"] : [])] : ["dns", id, ...(all ? ["all"] : [])], "", () => dns.picked = "") }
         below: [
             Flow {
@@ -146,13 +145,13 @@ Page {
             },
             Row {
                 spacing: 8; visible: dns.now === "own"
-                Field { id: own; width: 360; hint: "9.9.9.9, more with a space between"; text: page.net?.provider === "own" ? page.net.own : ""; onAccepted: useOwn.clicked() }
+                Field { id: own; width: 360; hint: "Server addresses"; text: page.net?.provider === "own" ? page.net.own : ""; onAccepted: useOwn.clicked() }
                 Button { id: useOwn; filled: true; anchors.verticalCenter: own.verticalCenter; text: "Use"; onClicked: if (own.text.trim()) dns.use("own", own.text.trim()) }
             },
             Wrong { card: "dns" },
             Item {
                 width: parent.width; height: 30
-                Label { height: parent.height; text: "For all saved networks, not only this one" }
+                Label { height: parent.height; text: "Use for all networks" }
                 Toggle { anchors { right: parent.right; verticalCenter: parent.verticalCenter } on: dns.all; onToggled: on => { dns.all = on; if (on && page.net.provider !== "own") dns.use(page.net.provider, "") } }
             },
             Item {
@@ -175,7 +174,7 @@ Page {
     Setting {
         id: vpn
         title: "VPN"; words: "wireguard openvpn tunnel import proton mullvad privacy"
-        about: (page.s.vpns ?? []).length ? "" : "Get a WireGuard or OpenVPN file from your provider, work or home router, and add it here"
+        tip: "Add a WireGuard or OpenVPN file from your provider, work or router"
         property string open: ""
         below: [
             Column {
@@ -211,7 +210,6 @@ Page {
                 }
             },
             Wrong { card: "vpn" },
-            Hint { visible: page.files.length > 0; text: "Found in your folders" },
             Column {
                 width: parent.width
                 Repeater {

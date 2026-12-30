@@ -35,10 +35,10 @@ Column {
                 }
             }
             Label { visible: text !== ""; width: parent.width; wrapMode: Text.Wrap; color: entry.modelData.failed ? Theme.urgent : Theme.fgDim; font.pixelSize: Theme.smallPx
-                    text: entry.modelData.kind !== "web" ? "" : (entry.modelData.failed ? entry.modelData.failed + ". " : "") + "Read " + root.ago(entry.modelData.updated ?? 0) }
+                    text: entry.modelData.kind !== "web" ? "" : (entry.modelData.failed ? entry.modelData.failed + ". " : "") + "Updated " + root.ago(entry.modelData.updated ?? 0) }
             Row {
                 spacing: 8
-                Button { visible: entry.modelData.kind === "web"; filled: true; enabled: !Dates.busy; text: Dates.busy ? "…" : "Read again"; onClicked: Dates.act(["refresh", "all"], "", null) }
+                Button { visible: entry.modelData.kind === "web"; filled: true; enabled: !Dates.busy; text: Dates.busy ? "…" : "Refresh"; onClicked: Dates.act(["refresh", "all"], "", null) }
                 Button { filled: true; ink: root.sure ? Theme.urgent : Theme.fg; text: root.sure ? "Really?" : "Remove"
                          onClicked: { if (!root.sure) root.sure = true; else { root.open = ""; Dates.act(["remove", entry.modelData.id], "", null) } } }
             }

@@ -49,11 +49,11 @@ FloatingWindow {
                     visible: Dates.page === "day"; width: parent.width; spacing: 6
                     Label { width: parent.width; height: 30; text: Dates.day ? Dates.nice(Dates.day) : ""; elide: Text.ElideRight; color: Theme.accent; font.bold: true }
                     Repeater { model: Dates.of(Dates.day); EventLine { required property var modelData; event: modelData; day: Dates.day; onClicked: Dates.edit(modelData, "") } }
-                    Label { visible: Dates.of(Dates.day).length === 0; height: 30; text: "Nothing planned"; color: Theme.muted }
+                    Label { visible: Dates.of(Dates.day).length === 0; height: 30; text: "No events"; color: Theme.muted }
                     Button { width: parent.width; filled: true; text: "New event"; onClicked: Dates.fresh(Dates.day, -1) }
                     Item { width: 1; height: 10 }
                     CalendarList { width: parent.width }
-                    Button { width: parent.width; filled: true; text: root.narrow ? "Import or follow" : "Import or follow a calendar"; onClicked: { Dates.error = ""; Dates.page = "add" } }
+                    Button { width: parent.width; filled: true; text: "Add calendar"; onClicked: { Dates.error = ""; Dates.page = "add" } }
                     Label { visible: text !== ""; width: parent.width; wrapMode: Text.Wrap; text: Dates.error; color: Theme.urgent; font.pixelSize: Theme.smallPx }
                 }
                 Loader { active: Dates.page === "event"; visible: active; width: parent.width; sourceComponent: EventForm { width: stack.width } }
@@ -104,6 +104,6 @@ FloatingWindow {
             onDropped: drop => { if (drop.hasUrls) { Dates.leave(); Dates.page = "add"; Dates.incoming = String(drop.urls[0]) } }
         }
         Rectangle { anchors.fill: parent; visible: area.containsDrag; color: Theme.alpha(Theme.bg, 0.85); border { width: 2; color: Theme.accent }
-                    Label { anchors.centerIn: parent; text: "Drop it to import"; font.pixelSize: Theme.fontPx + 4 } }
+                    Label { anchors.centerIn: parent; text: "Drop to import"; font.pixelSize: Theme.fontPx + 4 } }
     }
 }

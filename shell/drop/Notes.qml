@@ -49,6 +49,6 @@ Column {
             Button { anchors { right: parent.right; rightMargin: 6 } y: 7; width: 26; text: Theme.ic.close || "x"; ink: Theme.fgDim; onClicked: Notices.remove(note.modelData.key) }
         }
     }
-    Label { visible: Notices.history.length === 0; height: 34; text: "Nothing new"; color: Theme.fgDim }
+    Label { visible: Notices.history.length === 0; height: 34; text: "No notifications"; color: Theme.fgDim }
     Button { visible: Notices.history.length > 0; width: parent.width; stretch: true; ink: Theme.fgDim; text: "Clear all"; onClicked: Notices.clear() }
 }

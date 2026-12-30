@@ -15,7 +15,7 @@ Page {
 
     Setting {
         title: "Animations"; words: "off snappy smooth bouncy movement preset"
-        about: page.current ? "" : "Your own mix"
+        about: page.current ? "" : ""
         Choices { options: ["Off", "Snappy", "Smooth", "Bouncy"].map(t => ({ value: t, text: t })); value: page.current
                   onChosen: v => LookState.set(v === "Off" ? { ANIMATIONS: "off" } : page.presets[v]) }
     }
@@ -46,8 +46,8 @@ Page {
     Kind { title: "Menus and notifications"; key: "ANIM_LAYERS"; styles: [["off", "Off"], ["fade", "Fade"], ["popin", "Grow"], ["slide", "Slide"]] }
     Kind { title: "Overview"; key: "ANIM_OVERVIEW"; styles: [["off", "Off"], ["fade", "Fade"], ["zoom", "Zoom"]] }
     Kind { title: "Fading"; key: "ANIM_FADE"; styles: [["off", "Off"], ["on", "On"]] }
-    Setting { title: "Wobbly windows"; about: "Windows bend while you move them"; words: "wobble compiz"; available: page.on
+    Setting { title: "Wobbly windows"; tip: "Windows bend while you move them"; words: "wobble compiz"; available: page.on
               Toggle { on: LookState.on("WOBBLE"); onToggled: on => LookState.set({ WOBBLE: on ? "on" : "off" }) } }
-    Setting { title: "Motion blur"; about: "Smears windows that move fast"; available: page.on
+    Setting { title: "Motion blur"; tip: "Smears windows that move fast"; available: page.on
               Toggle { on: LookState.on("MOTION_BLUR"); onToggled: on => LookState.set({ MOTION_BLUR: on ? "on" : "off" }) } }
 }

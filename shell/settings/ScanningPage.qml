@@ -82,25 +82,25 @@ Page {
         id: main
         readonly property bool lacking: /not installed/.test(page.error)
         title: page.devices.find(d => d.id === page.device)?.title ?? "Scanner"; words: "scan scanner document pdf photo copy paper"
-        about: lacking ? "Scanning is not installed yet. This opens a terminal that installs it together with printing, and asks for your password"
-             : page.looking ? "Looking on the network and on USB…" : page.devices.length ? (page.can ? "Ready" : page.error ? "" : "Asking what it can do…")
-             : "No scanner found. It has to be switched on and in the same network. On networks marked as Public the firewall hides it, see Network"
-        Button { visible: main.lacking; filled: true; color: Theme.accent; ink: Theme.onAccent; text: "Install"; onClicked: Run.terminal([Run.root + "/bin/printing", "install"], "") }
-        Button { filled: true; enabled: !page.looking && !scanner.running; text: page.looking ? "…" : "Look again"; onClicked: page.look() }
+        about: lacking ? "Not installed"
+             : page.looking ? "Searching…" : page.devices.length ? (page.can || page.error ? "" : "Connecting…")
+             : "No scanner found"
+        tip: "The scanner has to be on and in the same network. The firewall hides it on public networks"
+        Button { visible: main.lacking; filled: true; color: Theme.accent; ink: Theme.onAccent; text: "Install"; onClicked: Run.task([Run.root + "/bin/printing", "install"]) }
+        Button { filled: true; enabled: !page.looking && !scanner.running; text: page.looking ? "…" : "Refresh"; onClicked: page.look() }
         below: [
             Pick { visible: page.devices.length > 1; width: Math.min(460, parent.width); label: "Scanner"; options: page.devices.map(d => ({ value: d.id, text: d.title + (d.where === "USB" ? " (USB)" : "") })); value: page.device
                    onChosen: v => { page.like("device", page.devices.find(d => d.id === v).title); page.choose(v) } },
             Column {
                 width: parent.width; visible: page.can !== null; height: visible ? implicitHeight : 0
-                Line { text: "Paper"; Choices { options: (page.can?.sizes ?? []).map(v => ({ value: v, text: ({ photo: "10 x 15", all: "All of the glass" })[v] ?? v })); value: page.now?.size; onChosen: v => page.like("size", v) } }
+                Line { text: "Paper"; Choices { options: (page.can?.sizes ?? []).map(v => ({ value: v, text: ({ photo: "10 x 15", all: "Full area" })[v] ?? v })); value: page.now?.size; onChosen: v => page.like("size", v) } }
                 Line { text: "Colour"; Choices { options: (page.can?.modes ?? []).map(v => ({ value: v, text: ({ Color: "Colour", Gray: "Grey", Lineart: "Black and white" })[v] ?? v })); value: page.now?.mode; onChosen: v => page.like("mode", v) } }
-                Line { text: "Sharpness"; Choices { options: (page.can?.dpi ?? []).map(v => ({ value: v, text: String(v) })); value: page.now?.dpi; onChosen: v => page.like("dpi", v) } }
-                Line { text: "From"; visible: (page.can?.sources ?? []).length > 1; Choices { options: (page.can?.sources ?? []).map(v => ({ value: v, text: ({ Flatbed: "Glass", ADF: "Feeder", "ADF Duplex": "Feeder, both sides" })[v] ?? v })); value: page.now?.source; onChosen: v => page.like("source", v) } }
-                Hint { text: "200 is enough for text, 300 looks better, 600 is for photos and takes longer" }
+                Line { text: "Resolution"; Choices { options: (page.can?.dpi ?? []).map(v => ({ value: v, text: String(v) })); value: page.now?.dpi; onChosen: v => page.like("dpi", v) } }
+                Line { text: "Source"; visible: (page.can?.sources ?? []).length > 1; Choices { options: (page.can?.sources ?? []).map(v => ({ value: v, text: ({ Flatbed: "Glass", ADF: "Feeder", "ADF Duplex": "Feeder, both sides" })[v] ?? v })); value: page.now?.source; onChosen: v => page.like("source", v) } }
                 Item { width: 1; height: 8 }
                 Row {
                     spacing: 12
-                    Button { filled: true; color: Theme.accent; ink: Theme.onAccent; enabled: !scanner.running && !page.working && page.now !== null; text: scanner.running ? "Scanning…" : page.pages.length ? "Scan the next page" : "Scan"; onClicked: page.scan() }
+                    Button { filled: true; color: Theme.accent; ink: Theme.onAccent; enabled: !scanner.running && !page.working && page.now !== null; text: scanner.running ? "Scanning…" : page.pages.length ? "Scan next page" : "Scan"; onClicked: page.scan() }
                     Button { visible: scanner.running; filled: true; text: "Stop"; onClicked: scanner.running = false }
                     Label { visible: scanner.running; height: 28; text: page.progress; color: Theme.fgDim }
                 }
@@ -110,8 +110,7 @@ Page {
     }
     Setting {
         title: page.pages.length === 1 ? "1 page" : page.pages.length + " pages"; words: "scan save pdf picture"; available: page.pages.length > 0
-        about: "Not saved yet"
-        Button { filled: true; enabled: !page.working && !scanner.running; text: "Start over"; onClicked: page.run(["clear"], null) }
+        Button { filled: true; enabled: !page.working && !scanner.running; text: "Discard"; onClicked: page.run(["clear"], null) }
         below: [
             Flow {
                 width: parent.width; spacing: 10
@@ -138,7 +137,7 @@ Page {
                 spacing: 8
                 Field { id: title; width: 280; hint: "Scan " + Qt.formatDate(new Date(), "yyyy-MM-dd"); onAccepted: asPdf.clicked() }
                 Button { id: asPdf; anchors.verticalCenter: title.verticalCenter; filled: true; color: Theme.accent; ink: Theme.onAccent; enabled: !page.working && !scanner.running; text: page.working ? "…" : "Save as PDF"; onClicked: page.run(["save", "pdf", title.text], text => { page.saved = text; title.text = "" }) }
-                Button { anchors.verticalCenter: title.verticalCenter; filled: true; enabled: !page.working && !scanner.running; text: page.pages.length > 1 ? "As pictures" : "As a picture"; onClicked: page.run(["save", "png", title.text], text => { page.saved = text; title.text = "" }) }
+                Button { anchors.verticalCenter: title.verticalCenter; filled: true; enabled: !page.working && !scanner.running; text: page.pages.length > 1 ? "Save as images" : "Save as image"; onClicked: page.run(["save", "png", title.text], text => { page.saved = text; title.text = "" }) }
             }
         ]
     }

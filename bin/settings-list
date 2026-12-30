@@ -5,7 +5,7 @@ import glob, json, os, re
 here = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "shell", "settings")
 TEXT = r'"((?:[^"\\]|\\.)*)"'
 found, seen = [], set()
-NOT = {"Printing is not installed yet", "Saved", "Effects are off right now", "Right now"}   # only there sometimes
+NOT = {"Printing is not installed", "Saved", "Effects are off", "Uptime"}   # only there sometimes
 for path in sorted(glob.glob(os.path.join(here, "*.qml"))):
     with open(path) as f:
         text = f.read()
@@ -19,5 +19,5 @@ for path in sorted(glob.glob(os.path.join(here, "*.qml"))):
         seen.add((page, m[1]))
         part = text[m.end():min(titles[i + 1].start() if i + 1 < len(titles) else len(text), m.end() + 1500)]
         get = lambda key: (re.search(r"(?<![\w.])" + key + ": " + TEXT, part) or [0, ""])[1]
-        found.append({"page": page, "title": m[1], "words": f"{get('words')} {get('about')}".strip()})
+        found.append({"page": page, "title": m[1], "words": f"{get('words')} {get('tip')} {get('about')}".strip()})
 print(json.dumps(found, ensure_ascii=False))

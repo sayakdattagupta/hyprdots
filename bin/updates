@@ -1,0 +1,428 @@
+#!/usr/bin/env python3
+# usage: updates                       in a terminal: what was updated lately, and going back to before one of them. Works on a text console too
+#        updates run                   installs all updates, and keeps a restore point first
+#        updates check [daily] | json | history | plan <where> | back <where>
+#        updates save [<name>] | delete <point> | hold|unhold <package> | daily <on|off>
+# <where> is before:<number from history>, only:<number>[:<package>] or point:<name of the file>
+# Restore points are lists of package versions, nothing else. Old versions come from pacman's cache or from archive.archlinux.org.
+import concurrent.futures, glob, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
+from datetime import datetime
+from xml.etree import ElementTree
+
+BASE = os.environ.get("HYPRDOTS_PACMAN_ROOT", "")          # the tests use a small system of their own
+PACMAN = ["pacman"] + (["--root", BASE, "--dbpath", BASE + "/var/lib/pacman", "--config", BASE + "/etc/pacman.conf"] if BASE else [])
+LOG, CACHE = BASE + "/var/log/pacman.log", BASE + "/var/cache/pacman/pkg"
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "hyprdots")
+POINTS = os.path.join(STATE, "restore-points")
+SAVED = os.path.join(STATE, "updates.json")
+SYNC = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "hyprdots", "pacman")
+ARCHIVE = os.environ.get("HYPRDOTS_ARCHIVE", "https://archive.archlinux.org/packages")
+NEVER = {"archlinux-keyring"}     # with an old one, new packages are refused
+
+
+class Problem(Exception):
+    """something to tell the user"""
+
+
+def run(*words, check=False, env=None):
+    done = subprocess.run(words, capture_output=True, text=True, env=dict(env or os.environ, LC_ALL="C.UTF-8"), errors="replace")
+    if check and done.returncode:
+        said = [line for line in (done.stderr or done.stdout).splitlines() if line.strip()]
+        raise Problem(re.sub(r"^error: ", "", said[-1]) if said else "That did not work")
+    return done.stdout
+
+
+def load():
+    try:
+        with open(SAVED) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def keep(data):
+    os.makedirs(STATE, exist_ok=True)
+    with open(SAVED + ".new", "w") as f:
+        json.dump(data, f)
+    os.replace(SAVED + ".new", SAVED)
+
+
+def installed():
+    return dict(line.split() for line in run(*PACMAN, "-Q").splitlines())
+
+
+# ---------------------------------------------------------------- what happened, from pacman's log
+def history():
+    """[{id, time, command, changes: [(what, name, old, new)]}], the oldest first. id is the time and stays the same"""
+    out, now, command = [], None, ""
+    try:
+        with open(LOG, errors="replace") as f:
+            lines = f.readlines()
+    except OSError:
+        raise Problem("pacman's log cannot be read")
+    for line in lines:
+        m = re.match(r"\[([^\]]+)\] \[(\w[\w-]*)\] (.*)", line)
+        if not m:
+            continue
+        when, who, text = m.groups()
+        if who == "PACMAN" and text.startswith("Running '"):
+            command = text[9:].rstrip("'")
+        elif who == "ALPM" and text == "transaction started":
+            now = {"id": when, "command": command, "changes": []}
+        elif who == "ALPM" and text in ("transaction completed", "transaction interrupted", "transaction failed"):
+            if now and now["changes"]:
+                out.append(now)
+            now = None
+        elif who == "ALPM" and now is not None:
+            c = re.match(r"(upgraded|downgraded|installed|removed|reinstalled) (\S+) \((\S+)(?: -> (\S+))?\)", text)
+            if c and c[1] != "reinstalled":
+                now["changes"].append((c[1], c[2], c[3] if c[1] != "installed" else "", c[4] or (c[3] if c[1] == "installed" else "")))
+    if now and now["changes"]:
+        out.append(now)      # interrupted by a crash
+    seen = {}
+    for t in out:            # two in one second
+        seen[t["id"]] = seen.get(t["id"], 0) + 1
+        if seen[t["id"]] > 1:
+            t["id"] += f"#{seen[t['id']]}"
+        t["time"] = int(datetime.fromisoformat(re.sub(r"([+-]\d\d)(\d\d)$", r"\1:\2", t["id"].split("#")[0])).timestamp())
+    return out
+
+
+def before(transactions, which):
+    """the packages as they were before this transaction: today's, with everything since then taken back"""
+    state = installed()
+    for t in reversed(transactions):
+        for what, name, old, new in reversed(t["changes"]):
+            if what == "installed":
+                state.pop(name, None)
+            else:
+                state[name] = old
+        if t["id"] == which:
+            return state
+    raise Problem("This is not in the history any more")
+
+
+# ---------------------------------------------------------------- restore points
+def points():
+    out = []
+    for path in glob.glob(os.path.join(POINTS, "*.txt")):
+        try:
+            with open(path) as f:
+                head = f.readline()
+                count = sum(1 for _ in f)
+            m = re.match(r"# (\d+) (auto|own) (.*)", head)
+            out.append({"id": os.path.basename(path)[:-4], "time": int(m[1]), "auto": m[2] == "auto", "name": m[3], "packages": count})
+        except (OSError, TypeError):
+            pass
+    return sorted(out, key=lambda p: -p["time"])
+
+
+def save(name, auto=False):
+    os.makedirs(POINTS, exist_ok=True)
+    now = int(time.time())
+    name = re.sub(r"[\x00-\x1f]", " ", name).strip()[:80] or time.strftime("%d %B %Y, %H:%M")
+    new = base = time.strftime("%Y-%m-%d-%H%M%S", time.localtime(now))
+    n = 1
+    while os.path.exists(os.path.join(POINTS, new + ".txt")):      # never over another one
+        n += 1
+        new = f"{base}-{n}"
+    with open(os.path.join(POINTS, new + ".txt"), "w") as f:
+        f.write(f"# {now} {'auto' if auto else 'own'} {name}\n" + "".join(f"{n} {v}\n" for n, v in sorted(installed().items())))
+    for old in [p for p in points() if p["auto"]][15:]:      # the own ones stay
+        os.unlink(os.path.join(POINTS, old["id"] + ".txt"))
+    return new
+
+
+def point(which):
+    path = os.path.join(POINTS, which + ".txt")
+    if "/" in which or not os.path.isfile(path):
+        raise Problem("This restore point is not there any more")
+    with open(path) as f:
+        return dict(line.split() for line in f if not line.startswith("#"))
+
+
+# ---------------------------------------------------------------- going back
+def architecture(name):
+    for path in glob.glob(f"{BASE}/var/lib/pacman/local/{glob.escape(name)}-*/desc"):
+        with open(path, errors="replace") as f:
+            text = f.read()
+        if f"%NAME%\n{name}\n" in text:
+            m = re.search(r"%ARCH%\n(\S+)", text)
+            return m[1] if m else "x86_64"
+    return ""
+
+
+def cached(name, version):
+    for arch in ("x86_64", "any"):
+        for path in glob.glob(f"{CACHE}/{glob.escape(f'{name}-{version}-{arch}')}.pkg.tar.*"):
+            if not path.endswith((".sig", ".part")):
+                return path
+    return ""
+
+
+def newer(a, b):
+    return int(run("vercmp", a, b).strip() or 0) > 0
+
+
+def plan(where):
+    kind, _, rest = where.partition(":")
+    now, transactions = installed(), history()
+    if kind == "before":
+        want = before(transactions, rest)
+    elif kind == "point":
+        want = point(rest)
+    elif kind == "only":
+        which, name = rest, ""
+        t = next((t for t in transactions if t["id"] == rest), None)
+        if not t:       # a package at the end, after a time that has colons itself
+            which, _, name = rest.rpartition(":")
+            t = next((t for t in transactions if t["id"] == which), None)
+        if not t:
+            raise Problem("This is not in the history any more")
+        want = dict(now)
+        for what, package, old, new in t["changes"]:
+            if what in ("upgraded", "downgraded") and name in ("", package) and package in now:
+                want[package] = old
+            elif what == "removed" and name in ("", package) and package not in now:
+                want[package] = old
+    else:
+        raise Problem("Where to?")
+    change = [{"name": n, "now": now.get(n, ""), "to": v, "cached": bool(cached(n, v))} for n, v in sorted(want.items()) if now.get(n) != v and n not in NEVER]
+    return {"where": where, "change": change, "added": sorted(set(now) - set(want)) if kind != "only" else [], "single": kind == "only"}
+
+
+def sources(change):
+    """the file or address of every package. All or nothing: half of an update is worse than all of it"""
+    def find(c):
+        path = cached(c["name"], c["to"])
+        if path:
+            return path
+        for arch in dict.fromkeys([architecture(c["name"]) or "x86_64", "x86_64", "any"]):
+            address = f"{ARCHIVE}/{c['name'][0]}/{c['name']}/{urllib.parse.quote(f'{c['name']}-{c['to']}-{arch}.pkg.tar.zst', safe=':+~')}"
+            try:
+                with urllib.request.urlopen(urllib.request.Request(address, method="HEAD", headers={"User-Agent": "pacman"}), timeout=20):
+                    return address
+            except OSError:
+                pass
+        return ""
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        found = list(pool.map(find, change))
+    missing = [f"{c['name']} {c['to']}" for c, f in zip(change, found) if not f]
+    if missing:
+        raise Problem("Nothing was changed. These versions are neither in the cache nor in the archive: " + ", ".join(missing[:8]) + (f" and {len(missing) - 8} more" if len(missing) > 8 else ""))
+    return found
+
+
+def sudo(*words):
+    print("\n$ sudo " + " ".join(words[:6]) + (" …" if len(words) > 6 else ""), flush=True)
+    return subprocess.run(["sudo", *words]).returncode
+
+
+def back(where):
+    p = plan(where)
+    if not p["change"]:
+        print("Nothing to do, these versions are installed.")
+        return
+    width = max(len(c["name"]) for c in p["change"])
+    for c in p["change"]:
+        print(f"  {c['name']:{width}}  {c['now'] or 'not installed'} -> {c['to']}{'' if c['cached'] else '   (download)'}")
+    if p["added"]:
+        print(f"\nInstalled since then, these stay: {', '.join(p['added'][:12])}{' …' if len(p['added']) > 12 else ''}")
+    if p["single"]:
+        print("\nOnly these go back. Arch expects all packages to be from the same time, so if something else breaks, go back to a whole point instead.")
+    if any(re.fullmatch(r"linux(-lts|-zen|-hardened)?", c["name"]) for c in p["change"]):
+        print("\nThe kernel is one of them, so restart afterwards.")
+    files = sources(p["change"])
+    save("Before going back", auto=True)
+    if sudo(*PACMAN, "-U", *files):
+        raise Problem("Nothing was changed.")
+    names = [c["name"] for c in p["change"] if c["now"] and newer(c["now"], c["to"])]
+    if names and ask(f"\nKeep {'it' if len(names) == 1 else 'these'} at this version, so the next update does not bring the new one back? [y/N] "):
+        data = load()
+        data["held"] = sorted(set(data.get("held", [])) | set(names))
+        keep(data)
+        print("Held. Release them under Settings, Updates.")
+    print("\nDone.")
+
+
+def ask(question):
+    try:
+        return input(question).strip().lower().startswith("y")
+    except EOFError:
+        return False
+
+
+# ---------------------------------------------------------------- updates
+def check():
+    """a private copy of the package lists, so the system's own are not touched: pacman must never be half refreshed"""
+    os.makedirs(SYNC, exist_ok=True)
+    local = os.path.join(SYNC, "local")
+    if not os.path.islink(local):
+        os.symlink(BASE + "/var/lib/pacman/local", local)
+    lock = os.path.join(SYNC, "db.lck")
+    if os.path.exists(lock) and time.time() - os.stat(lock).st_mtime > 300:
+        os.unlink(lock)
+    config = ["--config", BASE + "/etc/pacman.conf"] if BASE else []
+    done = subprocess.run(["unshare", "-r", "pacman", "-Sy", "--dbpath", SYNC, "--logfile", "/dev/null", "--disable-sandbox", *config], capture_output=True, text=True, env=dict(os.environ, LC_ALL="C"))
+    data = load()
+    data["tried"] = int(time.time())
+    if done.returncode:
+        keep(data)
+        raise Problem("The servers could not be reached")
+    out = []
+    for line in run("pacman", "-Qu", "--dbpath", SYNC, *config).splitlines():
+        m = re.match(r"(\S+) (\S+) -> (\S+)", line)
+        if m:
+            out.append({"name": m[1], "old": m[2], "new": m[3]})
+    sizes = {}
+    if out:
+        for line in run("pacman", "-Si", "--dbpath", SYNC, *config, *[u["name"] for u in out]).splitlines():
+            key, _, value = line.partition(" : ")
+            if key.strip() == "Name":
+                name = value.strip()
+            elif key.strip() == "Download Size" and name not in sizes:
+                m = re.match(r"([\d.]+) (\w+)", value.strip())
+                sizes[name] = int(float(m[1]) * {"B": 1, "KiB": 1024, "MiB": 1024 ** 2, "GiB": 1024 ** 3}.get(m[2], 1)) if m else 0
+    for u in out:
+        u["size"] = sizes.get(u["name"], 0)
+    data.update(checked=int(time.time()), updates=out)
+    try:
+        with urllib.request.urlopen(urllib.request.Request("https://archlinux.org/feeds/news/", headers={"User-Agent": "pacman"}), timeout=15) as answer:
+            root = ElementTree.fromstring(answer.read(2_000_000))
+        data["news"] = [{"title": i.findtext("title", ""), "link": i.findtext("link", ""), "time": int(datetime.strptime(i.findtext("pubDate", ""), "%a, %d %b %Y %H:%M:%S %z").timestamp())} for i in root.iter("item")][:10]
+    except (OSError, ValueError, ElementTree.ParseError):
+        pass
+    keep(data)
+
+
+def last_update(transactions):
+    return next((t["time"] for t in reversed(transactions) if re.search(r"-S\w*u|--sysupgrade", t["command"])), 0)
+
+
+def answer():
+    data, now, transactions = load(), installed(), history()
+    held = set(data.get("held", []))
+    waiting = [u for u in data.get("updates", []) if now.get(u["name"]) == u["old"]]     # installed since the last look: gone
+    last = last_update(transactions)
+    merge = sorted(glob.glob(BASE + "/etc/**/*.pacnew", recursive=True))
+    return {"updates": [u for u in waiting if u["name"] not in held], "held": [{"name": n, "version": now.get(n, ""), "new": next((u["new"] for u in waiting if u["name"] == n), "")} for n in sorted(held)],
+            "checked": data.get("checked", 0), "last": last, "daily": data.get("daily", True), "merge": merge,
+            "news": [n for n in data.get("news", []) if n["time"] > (last or time.time() - 30 * 86400) and n["link"].startswith("https://archlinux.org/")]}
+
+
+def update():
+    data, held = load(), load().get("held", [])
+    new = [n for n in answer()["news"]]
+    if new:
+        print("News from Arch since the last update. Now and then one of them asks for something to be done by hand:\n")
+        for n in new:
+            print(f"  {time.strftime('%d %b', time.localtime(n['time']))}  {n['title']}\n          {n['link']}")
+        print()
+    save("Before update", auto=True)
+    if held:
+        print("Held back: " + ", ".join(held))
+    code = sudo(*PACMAN, "-Syu", *(["--ignore", ",".join(held)] if held else []))
+    if code == 0:
+        data = load()
+        data["updates"] = [u for u in data.get("updates", []) if u["name"] in held]
+        keep(data)
+        print("\nDone. If something is broken now: Settings, Updates, History. Without a desktop, on a text console (Ctrl+Alt+F3):\n  ~/.config/hyprdots/bin/updates")
+    return code
+
+
+def ago(t):
+    return time.strftime("%a %d %b %Y, %H:%M", time.localtime(t))
+
+
+def count(t):
+    parts = []
+    for what, word in (("upgraded", "updated"), ("downgraded", "went back"), ("installed", "installed"), ("removed", "removed")):
+        n = sum(1 for c in t["changes"] if c[0] == what)
+        if n:
+            parts.append(f"{n} {word}")
+    return ", ".join(parts)
+
+
+def choose():
+    list_ = list(reversed(history()))[:15]
+    own = points()[:8]
+    print("Go back to before one of these:\n")
+    for i, t in enumerate(list_, 1):
+        names = ", ".join(c[1] for c in t["changes"][:4]) + (" …" if len(t["changes"]) > 4 else "")
+        print(f"  {i:3}  {ago(t['time'])}   {count(t)}:  {names}")
+    if own:
+        print("\nOr to a restore point:\n")
+        for i, p in enumerate(own, len(list_) + 1):
+            print(f"  {i:3}  {ago(p['time'])}   {p['name']}")
+    try:
+        pick = input("\nNumber, or Enter to leave: ").strip()
+    except EOFError:
+        return
+    if not pick.isdigit() or not 1 <= int(pick) <= len(list_) + len(own):
+        return
+    pick = int(pick)
+    print()
+    back("before:" + list_[pick - 1]["id"] if pick <= len(list_) else "point:" + own[pick - len(list_) - 1]["id"])
+
+
+def main(args):
+    what, rest = args[0] if args else "", args[1:]
+    if what == "":
+        choose()
+    elif what == "check":
+        data = load()
+        if rest == ["daily"] and (not data.get("daily", True) or time.time() - data.get("checked", 0) < 23 * 3600 or time.time() - data.get("tried", 0) < 3600):
+            return
+        check()
+    elif what == "json":
+        print(json.dumps(answer(), ensure_ascii=False))
+    elif what == "history":
+        held = set(load().get("held", []))
+        print(json.dumps({"transactions": [{"id": t["id"], "time": t["time"], "text": count(t), "changes": t["changes"]} for t in reversed(history()[-80:])], "points": points(), "held": sorted(held)}, ensure_ascii=False))
+    elif what == "plan" and len(rest) == 1:
+        print(json.dumps(plan(rest[0]), ensure_ascii=False))
+    elif what in ("back", "run"):
+        code = 0
+        try:
+            if what == "run":
+                code = update()
+            else:
+                back(rest[0] if rest else "")
+        except Problem as e:
+            print(f"\n{e}")
+            code = 1
+        if os.environ.get("HYPRDOTS_WAIT"):
+            try:
+                input("\nEnter closes this window ")
+            except EOFError:
+                pass
+        sys.exit(code)
+    elif what == "save":
+        save(" ".join(rest))
+    elif what == "delete" and len(rest) == 1:
+        point(rest[0])
+        os.unlink(os.path.join(POINTS, rest[0] + ".txt"))
+    elif what in ("hold", "unhold") and len(rest) == 1:
+        if what == "hold" and rest[0] not in installed():
+            raise Problem("This package is not installed")
+        data = load()
+        held = set(data.get("held", []))
+        (held.add if what == "hold" else held.discard)(rest[0])
+        data["held"] = sorted(held)
+        keep(data)
+    elif what == "daily" and rest in (["on"], ["off"]):
+        data = load()
+        data["daily"] = rest[0] == "on"
+        keep(data)
+    else:
+        with open(__file__) as f:
+            sys.exit("".join(line[2:] for line in f.readlines()[1:7]))
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except Problem as e:
+        sys.exit(str(e))
+    except KeyboardInterrupt:
+        sys.exit("\nStopped")

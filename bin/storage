@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+# usage: storage json                 drives, their health, and what takes the space
+#        storage folder [<path>]      what is in a folder, the largest first
+#        storage largest              the largest files of yours, and the largest packages
+#        storage empty-bin | eject <device>
+import glob, heapq, json, os, re, subprocess, sys
+
+HOME = os.path.expanduser("~")
+CACHE = "/var/cache/pacman/pkg"
+
+
+def run(*words, timeout=20):
+    try:
+        return subprocess.run(words, capture_output=True, text=True, errors="replace", timeout=timeout, env=dict(os.environ, LC_ALL="C.UTF-8")).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def size_of(path):
+    """what a folder takes on the drive. Other drives inside it do not count"""
+    total, todo = 0, [path]
+    try:
+        device = os.lstat(path).st_dev
+    except OSError:
+        return 0
+    seen = set()
+    while todo:
+        try:
+            with os.scandir(todo.pop()) as entries:
+                for e in entries:
+                    try:
+                        s = e.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    if s.st_nlink > 1 and not e.is_dir(follow_symlinks=False):
+                        if s.st_ino in seen:
+                            continue
+                        seen.add(s.st_ino)
+                    total += s.st_blocks * 512
+                    if e.is_dir(follow_symlinks=False) and s.st_dev == device:
+                        todo.append(e.path)
+        except OSError:
+            pass
+    return total
+
+
+def packages():
+    """[(bytes, name)] from pacman's own list"""
+    out = []
+    for path in glob.glob("/var/lib/pacman/local/*/desc"):
+        with open(path, errors="replace") as f:
+            text = f.read()
+        name, size = re.search(r"%NAME%\n(.+)", text), re.search(r"%SIZE%\n(\d+)", text)
+        if name:
+            out.append((int(size[1]) if size else 0, name[1]))
+    return out
+
+
+def health(name):
+    """what the drive says about itself, without asking for a password"""
+    quiet = ("busctl", "--system", "--allow-interactive-authorization=no", "--json=short")
+    try:
+        block = json.loads(run(*quiet, "get-property", "org.freedesktop.UDisks2", f"/org/freedesktop/UDisks2/block_devices/{name}", "org.freedesktop.UDisks2.Block", "Drive"))["data"]
+        s = {k: v["data"] for k, v in json.loads(run(*quiet, "call", "org.freedesktop.UDisks2", block, "org.freedesktop.UDisks2.NVMe.Controller", "SmartGetAttributes", "a{sv}", "0"))["data"][0].items()}
+        get = lambda key: json.loads(run(*quiet, "get-property", "org.freedesktop.UDisks2", block, "org.freedesktop.UDisks2.NVMe.Controller", key))["data"]
+        warning = get("SmartCriticalWarning")
+        return {"left": max(0, 100 - s.get("percent_used", 0)), "written": s.get("total_data_written", 0), "errors": s.get("media_errors", 0), "hours": get("SmartPowerOnHours"), "temperature": round(get("SmartTemperature") - 273.15), "warning": bool(warning)}
+    except (ValueError, KeyError, IndexError, TypeError):
+        return None
+
+
+def drives():
+    try:
+        found = json.loads(run("lsblk", "-J", "-b", "-o", "NAME,PATH,TYPE,SIZE,MODEL,MOUNTPOINTS,FSTYPE,LABEL,RM,HOTPLUG,FSAVAIL,FSUSED,FSSIZE"))["blockdevices"]
+    except (ValueError, KeyError):
+        return []
+    out = []
+    for d in found:
+        if d["type"] != "disk" or d["name"].startswith(("zram", "ram", "loop")) or not d["size"]:
+            continue
+        parts = []
+
+        def look(b):
+            for c in b.get("children") or []:
+                look(c)
+            if b.get("children"):
+                return
+            mounts = [m for m in b.get("mountpoints") or [] if m and m != "[SWAP]"]
+            kind = b.get("fstype") or ""
+            if mounts:
+                best = min(mounts, key=len)
+                parts.append({"name": {"/": "Arch Linux", "/home": "Home", "/efi": "EFI", "/boot": "Boot", "/boot/efi": "EFI"}.get(best, b.get("label") or os.path.basename(best)), "mount": best, "device": b["path"], "size": b.get("fssize") or b["size"], "used": b.get("fsused") or 0, "free": b.get("fsavail") or 0, "type": kind})
+            elif b["size"] > 300 * 1024 ** 2:
+                parts.append({"name": "Windows" if kind == "BitLocker" else "Swap" if kind == "swap" else b.get("label") or ("Windows" if kind == "ntfs" else kind or "Not in use"), "mount": "", "device": b["path"], "size": b["size"], "used": 0, "free": 0, "type": kind})
+        look(d)
+        parts.sort(key=lambda p: (p["mount"] != "/", not p["mount"], -p["size"]))
+        out.append({"name": (d.get("model") or d["name"]).strip(), "device": d["path"], "size": d["size"], "removable": bool(d.get("rm") or d.get("hotplug")), "parts": parts, "health": health(d["name"])})
+    return out
+
+
+def usage():
+    s = os.statvfs("/")
+    used, total, free = (s.f_blocks - s.f_bfree) * s.f_frsize, s.f_blocks * s.f_frsize, s.f_bavail * s.f_frsize
+    bin_ = size_of(os.path.join(os.environ.get("XDG_DATA_HOME") or HOME + "/.local/share", "Trash"))
+    same = os.stat(HOME).st_dev == os.stat("/").st_dev
+    mine = size_of(HOME) - bin_
+    programs, old, logs = sum(p[0] for p in packages()), size_of(CACHE), size_of("/var/log")
+    if not same:
+        mine = 0
+    known = [("Programs", programs), ("Your files", mine), ("Old packages", old), ("Bin", bin_), ("Logs", logs)]
+    return {"total": total, "used": used, "free": free, "kinds": [{"name": n, "size": v} for n, v in known + [("Other", max(0, used - sum(v for _, v in known)))] if v > 0]}
+
+
+def folder(path):
+    path = os.path.realpath(path or HOME)
+    out = []
+    try:
+        with os.scandir(path) as entries:
+            for e in entries:
+                is_folder = e.is_dir(follow_symlinks=False)
+                try:
+                    size = size_of(e.path) if is_folder else e.stat(follow_symlinks=False).st_blocks * 512
+                    e.path.encode()
+                except (OSError, UnicodeEncodeError):
+                    continue
+                out.append({"name": e.name, "path": e.path, "folder": is_folder, "size": size})
+    except OSError:
+        sys.exit("This folder cannot be read")
+    out.sort(key=lambda o: (-o["size"], o["name"]))
+    return {"path": path, "up": os.path.dirname(path) if path != "/" else "", "size": sum(o["size"] for o in out), "items": out[:60], "more": max(0, len(out) - 60)}
+
+
+def largest():
+    files, todo = [], [HOME]
+    device = os.stat(HOME).st_dev
+    while todo:
+        try:
+            with os.scandir(todo.pop()) as entries:
+                for e in entries:
+                    try:
+                        s = e.stat(follow_symlinks=False)
+                        if e.is_dir(follow_symlinks=False):
+                            if s.st_dev == device and not e.path.endswith("/.local/share/Trash"):
+                                todo.append(e.path)
+                        elif e.is_file(follow_symlinks=False) and s.st_size > 10 * 1024 ** 2:
+                            e.path.encode()
+                            files.append((s.st_blocks * 512, e.path))
+                    except (OSError, UnicodeEncodeError):
+                        pass
+        except OSError:
+            pass
+    return {"files": [{"size": s, "path": p} for s, p in heapq.nlargest(20, files)], "packages": [{"size": s, "name": n} for s, n in heapq.nlargest(20, packages())]}
+
+
+def main(args):
+    what, rest = args[0] if args else "", args[1:]
+    if what == "json":
+        print(json.dumps({"drives": drives(), "usage": usage()}, ensure_ascii=False))
+    elif what == "folder" and len(rest) < 2:
+        print(json.dumps(folder(rest[0] if rest else ""), ensure_ascii=False))
+    elif what == "largest":
+        print(json.dumps(largest(), ensure_ascii=False))
+    elif what == "empty-bin":
+        if subprocess.run(["gio", "trash", "--empty"], capture_output=True).returncode:
+            sys.exit("The bin could not be emptied")
+    elif what == "eject" and len(rest) == 1:
+        drive = next((d for d in drives() if d["device"] == rest[0] and d["removable"]), None)
+        if not drive:
+            sys.exit("This drive is not there any more")
+        for p in drive["parts"]:
+            if p["mount"] and subprocess.run(["udisksctl", "unmount", "--no-user-interaction", "-b", p["device"]], capture_output=True).returncode:
+                sys.exit("Something is still using it")
+        if subprocess.run(["udisksctl", "power-off", "--no-user-interaction", "-b", drive["device"]], capture_output=True).returncode:
+            sys.exit("It is unmounted, but could not be switched off")
+    else:
+        with open(__file__) as f:
+            sys.exit("".join(line[2:] for line in f.readlines()[1:5]))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

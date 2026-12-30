@@ -36,7 +36,7 @@ Page {
         function choose(name: string): void { LookState.set({ [key]: own && name === page.desktop ? "" : name }) }
         onOpenedChanged: { typed = ""; all = false; if (opened) Qt.callLater(() => find.grab()) }
         words: "font typeface letters text size family"
-        Button { visible: place.changed; filled: true; text: "Like the desktop"; onClicked: { page.open = ""; const v = { [place.key]: "" }; if (place.follows > 0) v[place.sizeKey] = 0; LookState.set(v) } }
+        Button { visible: place.changed; filled: true; text: "Reset"; onClicked: { page.open = ""; const v = { [place.key]: "" }; if (place.follows > 0) v[place.sizeKey] = 0; LookState.set(v) } }
         Button { filled: true; text: place.opened ? "Close" : place.used || "…"; onClicked: page.open = place.opened ? "" : place.key }
         below: [
             Item {   // as it will look
@@ -54,7 +54,7 @@ Page {
                 Item {
                     width: parent.width; height: 32
                     Field { id: find; width: 260; hint: "Search…"; text: place.typed; onEdited: t => place.typed = t; onAccepted: { const first = place.list[0]?.name; if (first) { page.open = ""; place.choose(first) } } }
-                    Button { visible: place.mono; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: Theme.bullet(place.all) + "All, also uneven ones"; ink: Theme.fgDim; onClicked: place.all = !place.all }
+                    Button { visible: place.mono; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: Theme.bullet(place.all) + "Show all"; ink: Theme.fgDim; onClicked: place.all = !place.all }
                 }
                 ListView {
                     width: parent.width; height: Math.min(contentHeight, 266); clip: true; boundsBehavior: Flickable.StopAtBounds
@@ -69,21 +69,21 @@ Page {
                         MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: place.choose(row.modelData.name) }
                     }
                 }
-                Label { visible: place.list.length === 0; height: 30; text: "No font with this name"; color: Theme.muted }
+                Label { visible: place.list.length === 0; height: 30; text: "No results"; color: Theme.muted }
             }
         ]
     }
 
-    Place { title: "Desktop"; about: "Menus, settings, notifications. All others follow it unless they have their own"; key: "FONT"; sizeKey: "FONT_SIZE"; own: false; from: 9; to: 17 }
-    Place { title: "Bar"; about: "The line at the edge of the screen"; key: "BAR_FONT"; sizeKey: "BAR_FONT_SIZE"; from: 8; to: 16; follows: LookState.number("FONT_SIZE") - 0.75; sample: "1  2  3   " + Qt.formatDateTime(new Date(), "ddd d MMM  HH:mm") + "   84%" }
-    Place { title: "Programs"; about: "Menus and buttons in files, LibreOffice, Firefox and others. Some need a restart"; key: "APP_FONT"; sizeKey: "APP_FONT_SIZE"; follows: LookState.number("FONT_SIZE"); sample: "File   Edit   View   Go   Bookmarks   Help" }
-    Place { title: "Terminal and code"; about: "Also Neovim, and code in other programs"; key: "TERM_FONT"; sizeKey: "TERM_FONT_SIZE"; mono: true; to: 24; sample: "if (a != b) { return x[0] => \"Il1 O0\"; }" }
-    Place { title: "Lock screen"; about: "The size is the one of the clock"; key: "LOCK_FONT"; sizeKey: "LOCK_CLOCK_SIZE"; from: 30; to: 160; step: 2; shows: 0.5; sample: Qt.formatDateTime(new Date(), "HH:mm") }
-    Place { title: "Subtitles"; about: "In films, when the film does not bring its own"; key: "SUB_FONT"; sizeKey: "SUB_FONT_SIZE"; from: 20; to: 70; step: 1; shows: 0.6; sample: "– I'll be back. – When exactly?" }
+    Place { title: "Desktop"; tip: "Menus, settings and notifications. The others use this font unless they have their own"; key: "FONT"; sizeKey: "FONT_SIZE"; own: false; from: 9; to: 17 }
+    Place { title: "Bar"; tip: ""; key: "BAR_FONT"; sizeKey: "BAR_FONT_SIZE"; from: 8; to: 16; follows: LookState.number("FONT_SIZE") - 0.75; sample: "1  2  3   " + Qt.formatDateTime(new Date(), "ddd d MMM  HH:mm") + "   84%" }
+    Place { title: "Programs"; tip: "Menus and buttons in files, LibreOffice, Firefox and others. Some need a restart"; key: "APP_FONT"; sizeKey: "APP_FONT_SIZE"; follows: LookState.number("FONT_SIZE"); sample: "File   Edit   View   Go   Bookmarks   Help" }
+    Place { title: "Terminal and code"; tip: "Also Neovim, and code in other programs"; key: "TERM_FONT"; sizeKey: "TERM_FONT_SIZE"; mono: true; to: 24; sample: "if (a != b) { return x[0] => \"Il1 O0\"; }" }
+    Place { title: "Lock screen"; tip: "The size is the one of the clock"; key: "LOCK_FONT"; sizeKey: "LOCK_CLOCK_SIZE"; from: 30; to: 160; step: 2; shows: 0.5; sample: Qt.formatDateTime(new Date(), "HH:mm") }
+    Place { title: "Subtitles"; tip: "In films, when the film does not bring its own"; key: "SUB_FONT"; sizeKey: "SUB_FONT_SIZE"; from: 20; to: 70; step: 1; shows: 0.6; sample: "– I'll be back. – When exactly?" }
     Setting {
         title: "More fonts"; words: "font install add ttf otf download"
-        about: "Put .ttf or .otf files into this folder, or install a package. Then open this page again"
-        Button { filled: true; text: "Open the folder"; onClicked: Run.command(["sh", "-c", 'mkdir -p "$1" && exec "$2" "$1"', "sh", Quickshell.env("HOME") + "/.local/share/fonts", Run.root + "/bin/open"], "") }
+        tip: "Put .ttf or .otf files into this folder, or install a package. Then open this page again"
+        Button { filled: true; text: "Open folder"; onClicked: Run.command(["sh", "-c", 'mkdir -p "$1" && exec "$2" "$1"', "sh", Quickshell.env("HOME") + "/.local/share/fonts", Run.root + "/bin/open"], "") }
         Button { visible: LookState.past.length > 0; filled: true; text: (Theme.ic.undo ?? "") + "  Undo"; onClicked: LookState.undo() }
     }
 }

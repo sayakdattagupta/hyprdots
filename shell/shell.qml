@@ -22,6 +22,7 @@ ShellRoot {
     readonly property var menus: Menus   // a singleton starts when somebody asks for it
     readonly property var notices: Notices
     readonly property var dates: Dates
+    readonly property var system: System
     Popups {}
     Password {}
     DropWindow {}

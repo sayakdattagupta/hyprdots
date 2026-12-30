@@ -107,14 +107,14 @@ Column {
         Label { width: parent.width; wrapMode: Text.Wrap; text: root.fixed ? Dates.nice(root.e.first) + "\n" + Dates.when(root.e, root.e.first) : "" }
         Label { visible: text !== ""; width: parent.width; wrapMode: Text.Wrap; text: root.e.place ?? ""; color: Theme.fgDim }
         Label { visible: text !== ""; width: parent.width; wrapMode: Text.Wrap; text: root.e.notes ?? ""; color: Theme.fgDim; font.pixelSize: Theme.smallPx }
-        Label { width: parent.width; wrapMode: Text.Wrap; text: "From “" + (Dates.calendar(root.e.cal)?.name ?? "") + "”. It comes from an address and can only be changed there."; color: Theme.muted; font.pixelSize: Theme.smallPx }
+        Label { width: parent.width; wrapMode: Text.Wrap; text: (Dates.calendar(root.e.cal)?.name ?? "") + ", read-only"; color: Theme.muted; font.pixelSize: Theme.smallPx }
     }
     // --- to change
     Column {
         visible: !root.fixed; width: parent.width; spacing: 8
         Field { id: title; width: parent.width; hint: "Title"; onAccepted: root.save(); input.KeyNavigation.tab: root.allDay ? place.input : startTime.input }
         Item { width: parent.width; height: 28
-               Label { height: 28; text: "Whole day"; color: Theme.fgDim }
+               Label { height: 28; text: "All day"; color: Theme.fgDim }
                Toggle { anchors { right: parent.right; verticalCenter: parent.verticalCenter } on: root.allDay
                         onToggled: on => { root.allDay = on; root.remind = on ? null : 10; if (on && root.end === "00:00" && root.last > root.first) root.last = Dates.add(root.last, -1) } } }
         When {
@@ -133,12 +133,12 @@ Column {
             visible: !root.series || root.scope === "all"
             label: "Repeats"; value: root.repetition; onChosen: v => root.repetition = v
             options: [{ value: "none", text: "Never" }, { value: "daily", text: "Every day" }, { value: "weekdays", text: "Monday to Friday" }, { value: "weekly", text: "Every week" },
-                      { value: "fortnightly", text: "Every 2 weeks" }, { value: "monthly", text: "Every month" }, { value: "yearly", text: "Every year" }].concat(root.e.repeat === "other" ? [{ value: "other", text: "Its own rule" }] : [])
+                      { value: "fortnightly", text: "Every 2 weeks" }, { value: "monthly", text: "Every month" }, { value: "yearly", text: "Every year" }].concat(root.e.repeat === "other" ? [{ value: "other", text: "Custom" }] : [])
         }
         Item {
             visible: !["none", "other"].includes(root.repetition) && (!root.series || root.scope === "all"); width: parent.width; height: 28
             Label { height: 28; text: "Until"; color: Theme.fgDim }
-            Entry { id: untilDay; anchors.right: parent.right; width: 150; hint: "forever"; now: root.until; read: t => root.readDay(t); onPicked: v => root.until = v; onEdited: t => { if (!t) root.until = "" } }
+            Entry { id: untilDay; anchors.right: parent.right; width: 150; hint: "Never"; now: root.until; read: t => root.readDay(t); onPicked: v => root.until = v; onEdited: t => { if (!t) root.until = "" } }
         }
         Pick {
             label: "Reminder"; value: root.remind; onChosen: v => root.remind = v
@@ -171,12 +171,12 @@ Column {
         }
     }
     Button { visible: !!root.e.link; width: parent.width; filled: true; stretch: true; text: "Open " + (root.e.link ?? "").replace(/^https?:\/\/(www\.)?/, ""); onClicked: Run.command(["xdg-open", root.e.link], "") }
-    Choices { visible: root.series && !root.fixed && !root.e.changed; options: [{ value: "one", text: "Only this one" }, { value: "all", text: "All of them" }]; value: root.scope; onChosen: v => { root.scope = v; root.sure = false } }
+    Choices { visible: root.series && !root.fixed && !root.e.changed; options: [{ value: "one", text: "This event" }, { value: "all", text: "All events" }]; value: root.scope; onChosen: v => { root.scope = v; root.sure = false } }
     Label { visible: text !== ""; width: parent.width; wrapMode: Text.Wrap; text: root.wrong || Dates.error; color: Theme.urgent; font.pixelSize: Theme.smallPx }
     Row {
         spacing: 8
         Button { visible: !root.fixed; filled: true; enabled: !Dates.busy; text: root.made ? "Save" : "Add"; color: Theme.accent; ink: Theme.onAccent; onClicked: root.save() }
         Button { filled: true; text: root.fixed ? "Close" : "Cancel"; onClicked: Dates.leave() }
-        Button { visible: root.made && !root.fixed; filled: true; enabled: !Dates.busy; ink: Theme.urgent; text: !root.sure ? "Delete" : root.series && root.scope === "all" ? "Really, all?" : "Really?"; onClicked: root.remove() }
+        Button { visible: root.made && !root.fixed; filled: true; enabled: !Dates.busy; ink: Theme.urgent; text: !root.sure ? "Delete" : root.series && root.scope === "all" ? "Delete all?" : "Really?"; onClicked: root.remove() }
     }
 }

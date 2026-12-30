@@ -25,6 +25,12 @@ Singleton {
         command([Theme.t.terminal ?? "alacritty", "-e", ...words], folder)
     }
 
+    // a terminal for one task. It floats on top, or the settings would cover the question for the password
+    function task(words: var): void {
+        const name = Theme.t.terminal ?? "alacritty"
+        command([name, ...(/alacritty$/.test(name) ? ["--class", "hyprdots-task"] : []), "-e", ...words], "")
+    }
+
     // runs a script and calls done(worked, last line it printed). input goes to its stdin
     function job(words: var, input: string, done: var): void {
         worker.createObject(run, { command: [root + "/bin/" + words[0], ...words.slice(1).map(String)], input: input, done: done, running: true })

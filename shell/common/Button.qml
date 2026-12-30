@@ -9,6 +9,7 @@ Item {
     property color color: filled ? Theme.alpha(Theme.overlay, 0.45) : "transparent"
     property bool filled: false
     property bool stretch: false   // text on the left, as wide as the row
+    readonly property bool hovered: area.containsMouse
     signal clicked()
     implicitWidth: label.implicitWidth + (filled ? 24 : 12); implicitHeight: 28
     opacity: enabled ? 1 : 0.4

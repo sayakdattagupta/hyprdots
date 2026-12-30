@@ -16,7 +16,7 @@ Page {
 
     Setting {
         title: "Memory split"; words: "vram uma ram amd graphics gpu adrenalin variable custom"; available: !!page.u
-        about: "A change works after a reboot. Windows uses the same setting, so shut it down fully before, not hibernated"
+        about: "Applies after a reboot"; tip: "Windows uses the same setting. Shut it down fully before you change this, not hibernated"
         Label { color: Theme.fgDim; text: page.next !== page.u?.live ? page.gb(page.next) + " after a reboot" : "" }
         below: [
             // the split as it is now
@@ -55,7 +55,7 @@ Page {
             },
             Item {
                 width: parent.width; height: 34; visible: page.want >= 0
-                Label { height: parent.height; color: Theme.fgDim; text: "Asks for your password. Nothing changes before the reboot" }
+                Label { height: parent.height; color: Theme.fgDim; text: "" }
                 Button { anchors.right: parent.right; filled: true; text: "Change to " + page.gb(page.picked?.mb ?? 0)
                          onClicked: { const id = page.want; page.want = -2; Laptop.run("uma", ["laptop", "graphics-memory", id]) } }
             },
