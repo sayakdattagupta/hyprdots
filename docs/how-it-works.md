@@ -241,7 +241,7 @@ parts that many others use: `shell/common/Theme.qml` (colours and sizes), `shell
 |---|---|
 | look, fonts, bar, night light hours | `~/.config/hyprdots/theme/theme.conf` |
 | your own looks, palettes, wallpapers | `~/.config/hyprdots/looks`, `theme/palettes`, `walls` |
-| calendars | `~/.local/share/hyprdots/calendars` |
+| calendars | `~/.local/share/hyprdots/calendars`, damaged files in `removed` |
 | restore points, waiting updates, held packages | `~/.local/state/hyprdots` |
 | what goes into a backup | `~/.local/state/hyprdots/backup.json` |
 | settings from before a backup was restored | `~/.local/state/hyprdots/before-restore` |

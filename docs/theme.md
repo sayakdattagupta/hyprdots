@@ -34,6 +34,8 @@ the settings change the same file through `bin/look`, `bin/theme-set` and `bin/c
 
 plain `NAME="value"` lines, read by bash. after changing it by hand run `apply.sh`.
 
+a value that would make the desktop unusable is refused with a message, and the old look stays: `SCALE` has to be 0.5 to 4, windows and menus at least 0.1 solid, fonts 5 to 60, `TERMINAL` the name of a program without options. the limits are at the top of `apply.sh`.
+
 ### colours, wallpaper, fonts
 
 | name | value |

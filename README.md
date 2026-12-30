@@ -38,6 +38,8 @@ sudo pacman -Syu --needed $(grep -v '^#' packages)
 ```
 `install.sh` only writes to your home folder, and keeps a copy of what it replaces. updating, optional packages, moving to another laptop and removing it are explained in [installing](docs/install.md).
 
+`./check` tests whether everything works, without changing anything ([testing](docs/testing.md)).
+
 ### the manual
 start at **[docs](docs/README.md)**, or go straight to:
 

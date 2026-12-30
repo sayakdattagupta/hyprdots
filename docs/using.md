@@ -108,7 +108,7 @@ everything can be used without a mouse. the first arrow key shows a frame around
 - events can repeat, have a place, notes and a reminder. a reminder is a notification, do not disturb holds it back
 - **import**: open an `.ics` file, drop it on the window, or choose it under "add calendar". the `.zip` from google calendar works as it is. importing the same calendar again only adds what is new or changed
 - **subscribe** to an address (`https://` or `webcal://`, like the secret ical address of google calendar) to have a calendar that stays up to date. it is updated every three hours and can only be read, not changed
-- everything is stored as normal `.ics` files in `~/.local/share/hyprdots/calendars`, one for each calendar, so any other program can read them. a removed calendar goes to the bin
+- everything is stored as normal `.ics` files in `~/.local/share/hyprdots/calendars`, one for each calendar, so any other program can read them. a removed calendar goes to the bin. if another program damages one of these files, what can still be read is kept, and the damaged file is saved in the folder `removed` next to it
 - in a terminal: `~/.config/hyprdots/bin/calendar`
 
 ## sound
