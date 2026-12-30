@@ -63,6 +63,7 @@ Done and tested in a sandbox unless noted. "real" means it still has to be tried
 - [x] Wi-Fi and Bluetooth in the settings, the same lists as in the bar
 - [x] tabs for Wi-Fi, Bluetooth, sharing and security. Bar and settings can search at the same time
 - [x] options of saved networks, tested with a real NetworkManager and a pretend router in a network of their own (this laptop: real)
+- [x] phones, sticks and drives in the bar, open and eject (menu and logic tested with pretend devices, real ones: real)
 - [x] login pages of networks, your own address for one (tested with a pretend network and page, a real one: real)
 - [x] company Wi-Fi: the saved settings are tested with a real NetworkManager, joining only with a pretend one (real)
 - [x] Bluetooth pairing in a window of its own, with codes, from here and from the other device (tested with pretend devices, real ones: real)

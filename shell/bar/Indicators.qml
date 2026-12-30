@@ -3,11 +3,11 @@ import Quickshell
 import qs.common
 import qs.drop
 
-// only there while something listens, watches or records
+// only there while something listens, watches or records, or is plugged in
 Row {
     id: root
     height: Theme.barHeight
-    readonly property bool shown: Countdown.next !== null || Privacy.recording !== null || Privacy.shared || Privacy.cameras.length > 0 || Privacy.mics.length > 0
+    readonly property bool shown: External.list.length > 0 || Countdown.next !== null || Privacy.recording !== null || Privacy.shared || Privacy.cameras.length > 0 || Privacy.mics.length > 0
     function details(item) { Drops.toggle("privacy", item, item.QsWindow.window.screen) }
 
     BarItem {
@@ -15,6 +15,18 @@ Row {
         glyph: Theme.ic.timer ?? ""; text: Countdown.next ? Countdown.left(Countdown.next) : ""
         active: Drops.name === "timers"
         onClicked: Drops.toggle("timers", this, QsWindow.window.screen)
+    }
+    BarItem {
+        visible: External.phone
+        glyph: Theme.ic.phone ?? "PHONE"
+        active: Drops.name === "plugged"
+        onClicked: Drops.toggle("plugged", this, QsWindow.window.screen)
+    }
+    BarItem {   // sticks, drives, cards and cameras
+        visible: External.drive
+        glyph: Theme.ic.usb ?? "USB"
+        active: Drops.name === "plugged"
+        onClicked: Drops.toggle("plugged", this, QsWindow.window.screen)
     }
     BarItem {   // recording: a click stops it
         visible: Privacy.recording !== null

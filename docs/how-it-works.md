@@ -160,6 +160,7 @@ everything is in one file, `bin/updates`. it needs nothing but python and pacman
 | wi-fi with user names | `drop/CompanyForm.qml` | `wifi company` | networkmanager, certificates in `~/.local/share/hyprdots/certificates` |
 | battery menu | `drop/Quick.qml` | `laptop`, `presets`, `brightness`, `night` | `/sys`, laptop-power |
 | camera, microphone, recording signs | `common/Privacy.qml`, `bar/Indicators.qml` | `watch-devices` | pipewire, `/proc` |
+| phones, sticks, drives in the bar | `common/External.qml`, `drop/PluggedList.qml`, `bar/Indicators.qml` | `plugged` | gvfs and udisks, like thunar |
 | hidden windows | `common/Windows.qml`, `bar/Hidden.qml` | | hyprland |
 | search (`alt+space`) | `menu/SearchPanel.qml`, `menu/EmojiGrid.qml` (its list: `menu/emoji.json`, made by `emoji-list`) | `search`, `clip`, `keys`, `settings-list` | your files, cliphist |
 | launcher, window switcher, power menu, clipboard | `menu/Menus.qml`, `menu/MenuWindow.qml` | `power`, `lock`, `clip` | hyprland, systemd |

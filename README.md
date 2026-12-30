@@ -21,7 +21,7 @@ later:
 - running `./install.sh` again updates everything but keeps your installed `theme.conf`. use `./install.sh --fresh` to replace that with the one from the repository too
 - if i3dots is installed, the first run takes over its fonts, scale, wallpaper and bar settings. the power presets and the charge limit are the same in both
 
-optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot, qrencode also for sharing wi-fi as a code), usbmuxd (internet from an iphone), firewalld (firewall), networkmanager-openvpn (openvpn files, wireguard works without), pavucontrol (mixer), nm-connection-editor, neovim, fastfetch, firefox
+optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot, qrencode also for sharing wi-fi as a code), usbmuxd (internet from an iphone), gvfs-afc (files of an iphone), firewalld (firewall), networkmanager-openvpn (openvpn files, wireguard works without), pavucontrol (mixer), nm-connection-editor, neovim, fastfetch, firefox
 
 ### moving to a new system
 - `~/.config/hyprdots/bin/backup save` packs what is yours into one file: settings, looks, palettes, wallpapers, calendars, sleep and lid, power presets, the charge limit and the list of installed programs. with `--network` also wi-fi with its passwords, vpns and the firewall
@@ -47,6 +47,7 @@ optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot, qrencode also for s
 - click the clock for the calendar, right click shows the date with seconds
 - click the volume for the sound menu, middle click mutes, right click opens the mixer, scrolling changes the volume
 - click the wi-fi name to switch, join or forget networks, and the bluetooth symbol to connect, pair or forget devices. everything else about them is in the settings
+- a phone, usb stick or drive that is plugged in shows up as a symbol left of the rest. click it to open its files in thunar or to eject it. on an android phone, unlock it and choose file transfer first
 - a low battery tells you at 20, 10 and 5 percent. the last one stays until you plug it in, at 2 percent the laptop switches off
 - click the battery for quick settings: brightness, night light, power preset, refresh rate, keyboard light and keep awake
 - click the bell for the notifications so far and do not disturb. the ones about a screenshot or a recording can still open the file

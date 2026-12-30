@@ -54,7 +54,7 @@ PanelWindow {
                     id: content
                     x: 10
                     active: root.visible
-                    source: ({ sound: "Sound.qml", wifi: "Wifi.qml", bluetooth: "Buds.qml", quick: "Quick.qml", privacy: "PrivacyList.qml", notes: "Notes.qml", month: "Month.qml", hidden: "Hidden.qml", timers: "TimerList.qml" })[root.last] ?? ""
+                    source: ({ sound: "Sound.qml", wifi: "Wifi.qml", bluetooth: "Buds.qml", quick: "Quick.qml", privacy: "PrivacyList.qml", notes: "Notes.qml", month: "Month.qml", hidden: "Hidden.qml", timers: "TimerList.qml", plugged: "PluggedList.qml" })[root.last] ?? ""
                     // opened with the keyboard: show at once where it begins
                     onLoaded: { keys.forceActiveFocus(); keys.on = false; keys.at = item.start ?? null; if (Drops.back) begin.restart() }
                     Timer { id: begin; interval: 60; onTriggered: if (!keys.on && !keys.writing) keys.pick(keys.at ?? keys.first(), true) }

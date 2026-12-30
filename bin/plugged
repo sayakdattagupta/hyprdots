@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+# usage: plugged json            phones, sticks and drives that are plugged in
+#        plugged open <id>       makes its files available and prints where they are, for the file manager
+#        plugged eject <id>      so that it can be unplugged
+# It asks gvfs, like the file manager does, so both always agree
+import glob, json, os, subprocess, sys
+import gi
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib
+
+PHONES = {"mtp": 0, "afc": 1, "gphoto2": 2}      # an iphone shows up twice, its files are better than only its pictures
+
+
+def read(path):
+    try:
+        with open(path, errors="replace") as f: return f.read().strip()
+    except OSError: return ""
+def scheme_of(volume):
+    root = volume.get_activation_root()
+    return root.get_uri_scheme() if root else ""
+def mount_of(volume):
+    if volume.get_mount(): return volume.get_mount()
+    root = volume.get_activation_root()
+    try: return root.find_enclosing_mount(None) if root else None
+    except GLib.Error: return None
+def type_of(device):
+    try: return subprocess.run(["lsblk", "-dno", "FSTYPE", device], capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired): return ""
+
+
+def phones(monitor):
+    best = {}
+    for v in monitor.get_volumes():
+        kind = scheme_of(v)
+        if kind not in PHONES or v.get_drive(): continue
+        key = v.get_identifier("unix-device") or v.get_activation_root().get_uri()
+        if key not in best or PHONES[kind] < PHONES[scheme_of(best[key])]: best[key] = v
+    return [{"id": v.get_activation_root().get_uri(), "kind": "camera" if scheme_of(v) == "gphoto2" else "phone", "name": v.get_name(), "volume": v} for v in best.values()]
+
+
+def unknown_phones(known):
+    """phones that are there, but the package for them is not: {id, name, needs}"""
+    out = []
+    for path in glob.glob("/sys/bus/usb/devices/*/idVendor"):
+        at = os.path.dirname(path)
+        apple = read(path) == "05ac" and any(read(i) == "06" for i in glob.glob(at + "/*:*/bInterfaceClass"))
+        android = any(read(i) == "MTP" for i in glob.glob(at + "/*:*/interface"))
+        needs = "gvfs-afc" if apple else "gvfs-mtp" if android else ""
+        monitor = {"gvfs-afc": "afc", "gvfs-mtp": "mtp"}.get(needs)
+        if not monitor or os.path.exists(f"/usr/share/gvfs/remote-volume-monitors/{monitor}.monitor"): continue
+        out.append({"id": at, "kind": "phone", "name": read(at + "/product") or "Phone", "needs": needs})
+    return out
+
+
+def drives(monitor):
+    out = []
+    for d in monitor.get_connected_drives():
+        device = d.get_identifier("unix-device") or ""
+        if not d.is_removable() or not d.has_media(): continue       # a card reader without a card
+        out.append({"id": device or d.get_name(), "kind": "drive", "name": d.get_name(), "drive": d})
+    return out
+
+
+def show(monitor):
+    out = []
+    for p in phones(monitor):
+        out.append({"id": p["id"], "kind": p["kind"], "name": p["name"], "eject": bool(mount_of(p["volume"])), "parts": [{"id": p["id"], "name": p["name"], "mounted": bool(mount_of(p["volume"]))}]})
+    out += [dict(p, eject=False, parts=[]) for p in unknown_phones(out)]
+    for d in drives(monitor):
+        parts = []
+        for v in d["drive"].get_volumes():
+            device, mount = v.get_identifier("unix-device") or "", v.get_mount()
+            part = {"id": device, "name": v.get_name(), "mounted": bool(mount), "size": int(read(f"/sys/class/block/{os.path.basename(device)}/size") or 0) * 512}
+            path = mount.get_root().get_path() if mount else None
+            if path:
+                try: s = os.statvfs(path); part.update(size=s.f_blocks * s.f_frsize, free=s.f_bavail * s.f_frsize)
+                except OSError: pass
+            elif type_of(device) in ("crypto_LUKS", "BitLocker"): part["locked"] = True
+            parts.append(part)
+        out.append({"id": d["id"], "kind": d["kind"], "name": parts[0]["name"] if len(parts) == 1 else d["name"], "eject": True, "parts": parts})
+    return out
+
+
+def wait(start):
+    """runs one of gio's (begin, finish) pairs to its end. Gives the error, if there was one"""
+    loop, said = GLib.MainLoop(), []
+    begin, finish = start
+    def ready(source, result):
+        try: finish(result)
+        except GLib.Error as e: said.append(e)
+        loop.quit()
+    begin(ready)
+    loop.run()
+    return said[0] if said else None
+
+
+def find(monitor, wanted):
+    for p in phones(monitor):
+        if p["id"] == wanted: return p, p["volume"]
+    for d in drives(monitor):
+        for v in d["drive"].get_volumes():
+            if v.get_identifier("unix-device") == wanted: return d, v
+    sys.exit("It is not there any more")
+
+
+def open_it(monitor, wanted):
+    owner, v = find(monitor, wanted)
+    if not mount_of(v):
+        if owner["kind"] == "drive" and type_of(wanted) in ("crypto_LUKS", "BitLocker"): return "computer:///"     # the file manager asks for its password
+        error = wait((lambda cb: v.mount(Gio.MountMountFlags.NONE, Gio.MountOperation(), None, cb), v.mount_finish))
+        if error and not error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.ALREADY_MOUNTED):
+            sys.exit("Unlock the phone, choose file transfer on it and try again" if owner["kind"] == "phone" else "It could not be opened: " + error.message.split(": ")[-1])
+    mount = mount_of(v)
+    if not mount: sys.exit("It could not be opened")
+    root = mount.get_root()
+    if owner["kind"] == "phone":
+        # a phone that only charges can be opened, but is empty
+        try: empty = root.enumerate_children("standard::name", Gio.FileQueryInfoFlags.NONE, None).next_file(None) is None
+        except GLib.Error: empty = True
+        if empty:
+            wait((lambda cb: mount.unmount_with_operation(Gio.MountUnmountFlags.NONE, None, None, cb), mount.unmount_with_operation_finish))      # or it stays empty
+            sys.exit("Unlock the phone, choose file transfer on it and try again")
+    return root.get_path() if owner["kind"] == "drive" and root.get_path() else root.get_uri()
+
+
+def eject(monitor, wanted):
+    phone = next((p for p in phones(monitor) if p["id"] == wanted), None)
+    if phone: mounts, d = [m for m in [mount_of(phone["volume"])] if m], None
+    else:
+        d = next((d["drive"] for d in drives(monitor) if d["id"] == wanted), None)
+        if not d: sys.exit("It is not there any more")
+        mounts = [v.get_mount() for v in d.get_volumes() if v.get_mount()]
+    op = Gio.MountOperation()
+    op.connect("show-processes", lambda o, *_: o.reply(Gio.MountOperationResult.ABORTED))
+    none = Gio.MountUnmountFlags.NONE
+    for m in mounts:        # everything is written before this ends
+        if wait((lambda cb: m.unmount_with_operation(none, op, None, cb), m.unmount_with_operation_finish)): sys.exit("Something is still using it")
+    error = None
+    if d and d.can_stop(): error = wait((lambda cb: d.stop(none, op, None, cb), d.stop_finish))
+    elif d and d.can_eject(): error = wait((lambda cb: d.eject_with_operation(none, op, None, cb), d.eject_with_operation_finish))
+    if error: sys.exit("Something is still using it" if error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.BUSY) else "Its files are closed, but it could not be switched off")
+
+
+def main(args, monitor=None):
+    monitor = monitor or Gio.VolumeMonitor.get()
+    if args == ["json"]: print(json.dumps(show(monitor), ensure_ascii=False))
+    elif len(args) == 2 and args[0] == "open": print(open_it(monitor, args[1]))
+    elif len(args) == 2 and args[0] == "eject": eject(monitor, args[1])
+    else:
+        with open(__file__) as f: sys.exit("".join(line[2:] for line in f.readlines()[1:4]))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
