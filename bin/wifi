@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
 # usage: wifi <saved | up <name> | join <name> [hidden]>
 #   join reads the password from stdin (empty if open), so it never shows up in the process list
+#        wifi json                                 the saved networks and their options
+#        wifi auto|prefer <uuid> <on|off>          connect by itself, take it before others
+#        wifi address <uuid> auto                  the address comes from the router
+#        wifi address <uuid> <address> <router>    always the same one. Undone if there is no internet with it
+#        wifi password|copy|code <uuid>            show it, copy it, or as a QR code
+#        wifi forget <uuid>
+#        wifi company                              a network with user names. Reads JSON from stdin, see company()
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
 export LC_ALL=C.UTF-8
+plain() { sed 's/\\\(.\)/\1/g'; }
+wireless() { nmcli -t -f UUID,TYPE connection show | sed -n 's/:802-11-wireless$//p'; }
 saved() { # uuid and name of every saved network, tab separated
     local uuid
     while IFS= read -r uuid; do
         printf '%s\t%s\n' "$uuid" "$(nmcli -e no -g 802-11-wireless.ssid connection show uuid "$uuid")"
-    done < <(nmcli -t -f UUID,TYPE connection show | sed -n 's/:802-11-wireless$//p')
+    done < <(wireless)
 }
 uuids_of() { NAME=$1 awk -F'\t' 'substr($0, length($1) + 2) == ENVIRON["NAME"] { print $1 }' < <(saved); }
 why() { # why <what nmcli said>: in words that help
@@ -21,10 +30,17 @@ why() { # why <what nmcli said>: in words that help
     esac
 }
 join() { # join <name> [hidden]
-    local ssid=$1 pass out before new
+    local ssid=$1 pass out before new old
     IFS= read -r pass || true
     local hidden=(); [[ ${2:-} == hidden ]] && hidden=(hidden yes)
     before=$(uuids_of "$ssid")
+    if [[ $before && $pass && $before != *$'\n'* ]] && old=$(wifi_password "$before") && [[ $old ]]; then   # saved, but the password has changed
+        (( ${#pass} >= 8 )) || fail "Could not connect to $ssid. $(why "invalid psk")"
+        set_wifi_password "$before" "$pass"
+        if out=$(nmcli --wait 40 connection up uuid "$before" 2>&1); then echo "Connected to $ssid"; return; fi
+        set_wifi_password "$before" "$old"
+        fail "Could not connect to $ssid. $(why "$out")"
+    fi
     # with --ask nmcli takes the password from its input. When it asks again, the first one was wrong and there is no more
     if out=$(nmcli --wait 40 ${pass:+--ask} device wifi connect "$ssid" "${hidden[@]}" <<< "$pass" 2>&1); then
         echo "Connected to $ssid"
@@ -40,9 +56,130 @@ up() {
     uuid=$(uuids_of "$1" | head -1); [[ $uuid ]] || fail "$1 is not a saved network"
     if out=$(nmcli --wait 40 connection up uuid "$uuid" 2>&1); then echo "Connected to $1"; else fail "Could not connect to $1. $(why "$out")"; fi
 }
+
+# --- the options of a saved network
+get()    { nmcli -g "$2" connection show uuid "$1" 2>/dev/null | plain; }
+change() { nmcli connection modify uuid "$@" >/dev/null 2>&1 || fail "NetworkManager did not take that"; }
+known()  { [[ ${1:-} ]] && wireless | grep -qxF "$1" || fail "It is not saved any more"; }
+device() { nmcli -g GENERAL.DEVICES connection show uuid "$1" 2>/dev/null; }   # empty while it is not connected
+json() {
+    local uuid f on now
+    while IFS= read -r uuid; do
+        # one line for each field, also for the empty ones
+        mapfile -t f < <(nmcli -e no -g 802-11-wireless.mode,802-11-wireless.ssid,connection.autoconnect,connection.autoconnect-priority,ipv4.method,ipv4.addresses,ipv4.gateway,802-11-wireless-security.key-mgmt,802-1x.identity connection show uuid "$uuid")
+        [[ ${f[0]} != ap && ${#f[@]} -ge 7 ]] || continue   # ap: the hotspot, see bin/sharing
+        now=() on=$(device "$uuid")
+        [[ -z $on ]] || mapfile -t now < <(nmcli -e no -g IP4.ADDRESS,IP4.GATEWAY device show "$on")
+        jq -nc --arg uuid "$uuid" --arg name "${f[1]}" --arg auto "${f[2]}" --arg rank "${f[3]}" --arg method "${f[4]}" --arg address "${f[5]%%,*}" --arg router "${f[6]}" --arg key "${f[7]:-}" --arg user "${f[8]:-}" \
+            --arg on "$on" --arg now "${now[0]%% *}" --arg via "${now[1]:-}" \
+            '{ $uuid, $name, auto: ($auto == "yes"), prefer: (($rank | tonumber? // 0) > 0), fixed: ($method == "manual"), $address, $router, on: ($on != ""), $now, $via,
+               user: $user, kind: (if $key == "" then "open" elif ($key | test("eap|ieee")) then "company" else "password" end) }'
+    done < <(wireless) | jq -sc 'sort_by((.on | not), (.name | ascii_downcase), .uuid)'
+}
+address() { # address <uuid> <auto | address> [router]
+    local uuid=$1 on worked="" said new router dns method old_addresses old_gateway old_dns
+    method=$(get "$uuid" ipv4.method) old_addresses=$(get "$uuid" ipv4.addresses) old_gateway=$(get "$uuid" ipv4.gateway) old_dns=$(get "$uuid" ipv4.dns)
+    on=$(device "$uuid") dns=$old_dns
+    if [[ $2 == auto ]]; then
+        [[ $dns != "$old_gateway" ]] || dns=""   # we put it there
+        said=(ipv4.method auto ipv4.addresses "" ipv4.gateway "" ipv4.dns "$dns")
+    else
+        new=$(python3 -I - "$2" "${3:-}" 2>&1 <<'PY'
+import ipaddress, sys
+def stop(text): print(text); sys.exit(1)
+address, router = (a.strip() for a in sys.argv[1:3])
+try: full = ipaddress.IPv4Interface(address if "/" in address else address + "/24")
+except ValueError: stop(f"{address or 'That'} is not an address. It looks like 192.168.1.50")
+try: gate = ipaddress.IPv4Address(router)
+except ValueError: stop(f"{router or 'That'} is not the address of a router. It looks like 192.168.1.1")
+if gate not in full.network: stop("The router is not in the same network as the address. Usually only the last number differs")
+if full.ip == gate: stop("That is the address of the router itself")
+if full.network.prefixlen < 31 and full.ip in (full.network.network_address, full.network.broadcast_address): stop("That address cannot be used, take another last number")
+print(full, gate)
+PY
+        ) || fail "$new"
+        router=${new#* } new=${new% *}
+        # somebody else may have it. Not asked when it is ours
+        if [[ $on ]] && ! ip -4 -o address show | grep -qF " ${new%/*}/" && ping -c 1 -W 1 "${new%/*}" >/dev/null 2>&1; then fail "Another device already uses ${new%/*}"; fi
+        [[ $dns && $dns != "$old_gateway" ]] || dns=$router   # without one there would be no names
+        said=(ipv4.method manual ipv4.addresses "$new" ipv4.gateway "$router" ipv4.dns "$dns")
+    fi
+    [[ -z $on ]] || ! online || worked=1
+    change "$uuid" "${said[@]}"
+    [[ $on ]] || return 0
+    use() { nmcli device reapply "$on" >/dev/null 2>&1 || nmcli --wait 30 connection up uuid "$uuid" >/dev/null 2>&1; }
+    use; sleep 1
+    if [[ $worked ]] && ! online 5 && ! { sleep 2; online 5; }; then
+        nmcli connection modify uuid "$uuid" ipv4.method "$method" ipv4.addresses "$old_addresses" ipv4.gateway "$old_gateway" ipv4.dns "$old_dns" >/dev/null 2>&1; use
+        for _ in 1 2 3; do online 2 && break; sleep 1; done
+        fail "There was no internet with that, so it is back to how it was"
+    fi
+}
+# { name, uuid, user, password, method: peap|ttls|pwd, inner: pap|mschapv2, outer, check: system|file|none, server, file }
+# uuid: that saved network gets a new login. It is tried with a copy first, so a wrong one changes nothing
+company() {
+    local all name uuid user pass method inner outer check server file id out was="" args keep said
+    IFS= read -r all
+    val() { jq -r --arg k "$1" '.[$k] // "" | tostring | if test("[[:cntrl:]]") then error("no") else . end' <<< "$all" 2>/dev/null; }
+    name=$(val name) uuid=$(val uuid) user=$(val user) pass=$(val password) method=$(val method) inner=$(val inner) outer=$(val outer) check=$(val check) server=$(val server) file=$(val file)
+    [[ $name ]] || fail "It needs a name"
+    [[ $user && $pass ]] || fail "It needs a user name and a password"
+    case $method in peap) inner=mschapv2 ;; ttls) [[ $inner == mschapv2 ]] || inner=pap ;; pwd) inner="" check=none ;; *) exit 1 ;; esac
+    args=(802-11-wireless-security.key-mgmt wpa-eap 802-1x.eap "$method" 802-1x.phase2-auth "$inner" 802-1x.identity "$user" 802-1x.anonymous-identity "$outer" 802-1x.password-flags 0)
+    # without checking who answers, anybody can call their network the same and is given the password
+    case $check in
+        system) [[ $server ]] || server=$([[ $user == *@?*.?* ]] && echo "${user##*@}")
+                [[ $server =~ ^[A-Za-z0-9.-]+$ ]] || fail "It needs the name of the login server, for example college.edu"
+                args+=(802-1x.system-ca-certs yes 802-1x.ca-cert "" 802-1x.domain-suffix-match "$server") ;;
+        file)   file=${file/#"~/"/$HOME/}; [[ -r $file && -f $file ]] || fail "That certificate file cannot be read"
+                [[ -z $server || $server =~ ^[A-Za-z0-9.-]+$ ]] || fail "$server is not the name of a server"
+                keep=${XDG_DATA_HOME:-$HOME/.local/share}/hyprdots/certificates; mkdir -p "$keep"
+                out=$({ openssl x509 -in "$file" || openssl x509 -inform DER -in "$file"; } 2>/dev/null) || fail "That file is not a certificate"
+                if grep -q 'BEGIN CERTIFICATE' "$file"; then out=$(sed -n '/BEGIN CERT/,/END CERT/p' "$file"); fi     # it may hold several
+                file="$keep/$(sha256sum <<< "$out" | cut -c1-16).pem"; printf '%s\n' "$out" > "$file"      # the download may be deleted some day
+                args+=(802-1x.system-ca-certs no 802-1x.ca-cert "$file" 802-1x.domain-suffix-match "$server") ;;
+        none)   args+=(802-1x.system-ca-certs no 802-1x.ca-cert "" 802-1x.domain-suffix-match "") ;;
+        *) exit 1 ;;
+    esac
+    if [[ -z $uuid ]]; then uuid=$(uuids_of "$name"); [[ $uuid != *$'\n'* ]] || uuid=""; fi       # saved already
+    if [[ $uuid ]]; then
+        known "$uuid"; [[ -z $(device "$uuid") ]] || was=1
+        out=$(nmcli connection clone uuid "$uuid" "$name (new login)" 2>&1) || fail "NetworkManager did not take that"
+    else out=$(nmcli connection add type wifi ifname '*' con-name "$name" ssid "$name" "${args[@]}" 2>&1) || fail "NetworkManager did not take that. ${out##*: }"; fi
+    id=$(grep -oE '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}' <<< "$out" | tail -1)
+    [[ $id && $id != "$uuid" ]] || fail "That did not work"
+    undo() { nmcli connection delete uuid "$id" >/dev/null 2>&1; [[ -z $was ]] || nmcli --wait 20 connection up uuid "$uuid" >/dev/null 2>&1; }
+    [[ -z $uuid ]] || nmcli connection modify uuid "$id" "${args[@]}" >/dev/null 2>&1 || { was=""; undo; fail "NetworkManager did not take that"; }
+    printf 'set 802-1x.password %s\nsave persistent\nquit\n' "$pass" | nmcli connection edit uuid "$id" >/dev/null 2>&1       # not as an argument, those can be seen
+    if ! out=$(nmcli --wait 45 connection up uuid "$id" 2>&1); then
+        undo
+        case $out in
+            *"not found"*|*"No suitable device"*) said="It is out of range or switched off" ;;
+            *"IP configuration"*) said="It gave no address" ;;
+            *) said="Check the user name and password$([[ $check == none ]] || echo ", and the certificate")" ;;
+        esac
+        fail "Could not connect to $name. $said"
+    fi
+    [[ -z $uuid ]] || { nmcli connection delete uuid "$uuid" >/dev/null 2>&1; nmcli connection modify uuid "$id" connection.id "$name" >/dev/null 2>&1; }
+    echo "Connected to $name"
+}
+password() { local p; p=$(wifi_password "$1"); [[ $p ]] || fail "There is no password saved for it"; printf '%s\n' "$p"; }
+
 case ${1:-} in
     saved) saved | cut -f2- ;;
     join)  [[ ${2:-} ]] || fail "It needs a name"; join "$2" "${3:-}" ;;
     up)    up "${2:-}" ;;
-    *) sed -n '2,3s/^# //p' "$0" >&2; exit 1 ;;
+    json)  json ;;
+    company) company ;;
+    auto|prefer)
+           known "${2:-}"; [[ ${3:-} == on || ${3:-} == off ]] || exit 1
+           if [[ $1 == auto ]]; then change "$2" connection.autoconnect "$([[ $3 == on ]] && echo yes || echo no)"
+           else change "$2" connection.autoconnect-priority "$([[ $3 == on ]] && echo 10 || echo 0)"; fi ;;
+    address)  known "${2:-}"; [[ ${3:-} ]] || fail "It needs an address"; address "$2" "$3" "${4:-}" ;;
+    password) known "${2:-}"; password "$2" ;;
+    copy)     known "${2:-}"; p=$(password "$2") || exit 1; printf '%s' "$p" | wl-copy --sensitive >/dev/null 2>&1 ;;
+    code)     known "${2:-}"; command -v qrencode >/dev/null || fail "Needs a package:  sudo pacman -S qrencode"
+              wifi_code "$(nmcli -e no -g 802-11-wireless.ssid connection show uuid "$2")" "$(wifi_password "$2")" "$([[ $(get "$2" 802-11-wireless.hidden) != yes ]] || echo hidden)" ;;
+    forget)   known "${2:-}"; nmcli connection delete uuid "$2" >/dev/null 2>&1 || fail "That did not work" ;;
+    *) sed -n '2,10s/^# //p' "$0" >&2; exit 1 ;;
 esac

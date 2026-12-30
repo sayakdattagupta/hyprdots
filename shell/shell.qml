@@ -26,9 +26,11 @@ ShellRoot {
     readonly property var system: System
     readonly property var lowBattery: LowBattery
     readonly property var countdown: Countdown
+    readonly property var portal: Portal
     Popups {}
     Password {}
     DropWindow {}
+    PairWindow {}
     Away {}
     LazyLoader {
         active: Settings.open   // takes no memory while closed

@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+# usage: bluetooth-agent pair <address> <name>    finds a device, pairs, trusts and connects it
+#        bluetooth-agent visible                  lets others find and pair this laptop, for three minutes or until stdin closes
+# Prints one line of JSON for everything the shell has to show or ask. It answers on stdin with yes, no or the code
+import json, os, signal, sys
+import gi
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib
+
+BLUEZ, PROPS, OM = "org.bluez", "org.freedesktop.DBus.Properties", "org.freedesktop.DBus.ObjectManager"
+ADAPTER, DEVICE, AGENT, MANAGER = "org.bluez.Adapter1", "org.bluez.Device1", "org.bluez.Agent1", "org.bluez.AgentManager1"
+PATH = f"/org/hyprdots/agent{os.getpid()}"
+XML = """<node><interface name="org.bluez.Agent1">
+<method name="Release"/><method name="Cancel"/>
+<method name="RequestPinCode"><arg type="o" direction="in"/><arg type="s" direction="out"/></method>
+<method name="DisplayPinCode"><arg type="o" direction="in"/><arg type="s" direction="in"/></method>
+<method name="RequestPasskey"><arg type="o" direction="in"/><arg type="u" direction="out"/></method>
+<method name="DisplayPasskey"><arg type="o" direction="in"/><arg type="u" direction="in"/><arg type="q" direction="in"/></method>
+<method name="RequestConfirmation"><arg type="o" direction="in"/><arg type="u" direction="in"/></method>
+<method name="RequestAuthorization"><arg type="o" direction="in"/></method>
+<method name="AuthorizeService"><arg type="o" direction="in"/><arg type="s" direction="in"/></method>
+</interface></node>"""
+
+mode = sys.argv[1] if len(sys.argv) > 1 else ""
+if mode not in ("pair", "visible") or mode == "pair" and len(sys.argv) < 3:
+    sys.exit("usage: bluetooth-agent pair <address> <name> | visible")
+target = sys.argv[2].upper() if mode == "pair" else ""
+title = (sys.argv[3] if len(sys.argv) > 3 else target) if mode == "pair" else ""
+loop = GLib.MainLoop()
+bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+question = None         # (invocation, kind) that waits for an answer
+objects = {}            # path: { interface: properties }
+adapter = ""
+welcome = set()         # devices that were paired just now
+was = {}                # how the adapter was before
+pairing = finished = cancelled = False
+
+
+def say(**event): print(json.dumps(event, ensure_ascii=False), flush=True)
+def call(path, interface, method, args=None, then=None, seconds=10):
+    def ready(source, result):
+        try: value, error = source.call_finish(result), None
+        except GLib.Error as e: value, error = None, Gio.dbus_error_get_remote_error(e) or e.message
+        if then: then(value, error)
+    bus.call(BLUEZ, path, interface, method, args, None, Gio.DBusCallFlags.NONE, seconds * 1000, None, ready)
+def now(path, interface, method, args=None):
+    return bus.call_sync(BLUEZ, path, interface, method, args, None, Gio.DBusCallFlags.NONE, 5000, None)
+def put(path, interface, name, value): return now(path, PROPS, "Set", GLib.Variant("(ssv)", (interface, name, value)))
+def try_put(*args):
+    try: put(*args); return True
+    except GLib.Error: return False
+def props(path): return objects.get(path, {}).get(DEVICE, {})
+def name_of(path): return props(path).get("Alias") or props(path).get("Address") or "A device"
+
+
+def end(ok=None, text=""):
+    global finished
+    if finished: return
+    finished = True
+    if ok is not None: say(done=ok, text=text)
+    try: now("/org/bluez", MANAGER, "UnregisterAgent", GLib.Variant("(o)", (PATH,)))
+    except GLib.Error: pass
+    if adapter:
+        if mode == "visible": try_put(adapter, ADAPTER, "Discoverable", GLib.Variant("b", False))
+        if not was.get("Pairable", True): try_put(adapter, ADAPTER, "Pairable", GLib.Variant("b", False))
+    loop.quit()
+
+
+# --- questions from BlueZ
+def refuse(invocation, why="Rejected"): invocation.return_dbus_error("org.bluez.Error." + why, "No")
+def ask(invocation, kind, path, code=""):
+    global question
+    if question: return refuse(invocation)
+    question = (invocation, kind)
+    say(ask=kind, name=title or name_of(path), code=code)
+def on_call(_bus, sender, _path, _interface, method, args, invocation):
+    global question
+    args = args.unpack()
+    if sender != owner: return refuse(invocation)
+    if method == "Release": invocation.return_value(None); return end(False, "Bluetooth was switched off")
+    if method == "Cancel":
+        question = None
+        say(gone=True)
+        return invocation.return_value(None)
+    path = args[0]
+    ours = props(path).get("Address", "").upper() == target if target else False
+    if target and not ours: return refuse(invocation)      # somebody else, while we are pairing this one
+    if method == "RequestConfirmation": ask(invocation, "confirm", path, f"{args[1]:06d}")
+    elif method in ("RequestPinCode", "RequestPasskey"): ask(invocation, "pin" if method == "RequestPinCode" else "number", path)
+    elif method in ("DisplayPinCode", "DisplayPasskey"):
+        say(ask="type", name=title or name_of(path), code=args[1] if method == "DisplayPinCode" else f"{args[1]:06d}", typed=args[2] if len(args) > 2 else 0)
+        invocation.return_value(None)
+    elif method == "RequestAuthorization":
+        if ours: invocation.return_value(None)              # we asked for it
+        else: ask(invocation, "accept", path)
+    elif method == "AuthorizeService":
+        if ours or path in welcome: invocation.return_value(None)
+        else: refuse(invocation)
+def on_answer(_source, _condition):
+    global question
+    data = os.read(0, 4096).decode(errors="replace")
+    if not data:
+        if question: refuse(question[0]); question = None
+        stop()
+        return False
+    for line in data.splitlines(): answer(line.strip())
+    return True
+def answer(text):
+    global question, cancelled
+    if not text: return
+    if text == "stop": return stop()
+    if not question:
+        if text == "no": stop()     # "type" has nothing that waits for an answer
+        return
+    (invocation, kind), question = question, None
+    if text == "yes" and kind in ("confirm", "accept"): invocation.return_value(None)
+    elif kind == "pin" and text != "no" and len(text) <= 16: invocation.return_value(GLib.Variant("(s)", (text,)))
+    elif kind == "number" and text.isdecimal() and len(text) <= 6: invocation.return_value(GLib.Variant("(u)", (int(text),)))
+    else: cancelled = mode == "pair"; refuse(invocation)
+def stop():
+    global cancelled
+    cancelled = True
+    path = next((p for p in objects if props(p).get("Address", "").upper() == target), "") if target else ""
+    if pairing and path: call(path, DEVICE, "CancelPairing", None, lambda *_: end(False, "Pairing was cancelled"), 3)
+    elif mode == "pair": end(False, "Pairing was cancelled")
+    else: end(True)
+
+
+# --- what changes
+def found():
+    global pairing
+    path = next((p for p in objects if props(p).get("Address", "").upper() == target), "")
+    if not path or pairing or finished: return
+    pairing = True
+    call(adapter, ADAPTER, "StopDiscovery")
+    if props(path).get("Paired"): return paired(path)
+    call(path, DEVICE, "Pair", None, lambda _v, error: failed(error, path) if error and not error.endswith("AlreadyExists") else paired(path), 90)
+def failed(error, path):
+    kind = error.rsplit(".", 1)[-1]
+    if cancelled: return end(False, "Pairing was cancelled")
+    if kind in ("ConnectionAttemptFailed", "AuthenticationTimeout", "NoReply"): hint = "It did not answer. Disconnect it from your phone, put it in pairing mode and try again"
+    elif kind.startswith("Authentication"): hint = "It refused. Put it in pairing mode and try again"
+    else: hint = "Put it in pairing mode and try again"
+    end(False, f"Could not pair with {title}. {hint}")
+def paired(path):
+    say(gone=True)
+    try_put(path, DEVICE, "Trusted", GLib.Variant("b", True))      # lets it reconnect by itself
+    call(path, DEVICE, "Connect", None, lambda _v, _error: GLib.timeout_add(600, connected, path), 25)
+def connected(path):
+    if props(path).get("Connected"): end(True, f"Connected to {title}")
+    elif props(path).get("Icon") in ("phone", "computer"): end(True, f"Paired with {title}")      # they have nothing to connect to
+    else: end(False, f"Paired with {title}, but it did not connect. Is it on and in range?")
+    return False
+def changed(_bus, _sender, path, _interface, _signal, args):
+    interface, new, _gone = args.unpack()
+    objects.setdefault(path, {}).setdefault(interface, {}).update(new)
+    if interface == ADAPTER and path == adapter:
+        if new.get("Powered") is False: end(False, "Bluetooth was switched off")
+        elif mode == "visible" and new.get("Discoverable") is False and shown: end(True)     # the time is over
+    elif interface == DEVICE:
+        if mode == "visible" and new.get("Paired"):
+            welcome.add(path); try_put(path, DEVICE, "Trusted", GLib.Variant("b", True)); say(gone=True, paired=name_of(path))
+        elif mode == "pair" and "RSSI" in new: found()
+def added(_bus, _sender, _path, _interface, _signal, args):
+    path, interfaces = args.unpack()
+    objects.setdefault(path, {}).update(interfaces)
+    if mode == "pair" and DEVICE in interfaces: found()
+
+
+signal.signal(signal.SIGTERM, lambda *_: end())
+GLib.timeout_add(500, lambda: True)       # so that signals get through
+shown = False
+try:
+    owner = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetNameOwner", GLib.Variant("(s)", (BLUEZ,)), None, 0, 3000, None).unpack()[0]
+    for path, interfaces in now("/", OM, "GetManagedObjects").unpack()[0].items():
+        objects[path] = interfaces
+    adapter = next(p for p in sorted(objects) if ADAPTER in objects[p])
+except (GLib.Error, StopIteration):
+    say(done=False, text="Bluetooth is not running")
+    sys.exit(1)
+bus.register_object(PATH, Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0], on_call, None, None)
+bus.signal_subscribe(BLUEZ, PROPS, "PropertiesChanged", None, None, 0, changed)
+bus.signal_subscribe(BLUEZ, OM, "InterfacesAdded", None, None, 0, added)
+GLib.io_add_watch(0, GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP, on_answer)
+was = dict(objects[adapter][ADAPTER])
+try:
+    now("/org/bluez", MANAGER, "RegisterAgent", GLib.Variant("(os)", (PATH, "KeyboardDisplay")))
+    put(adapter, ADAPTER, "Pairable", GLib.Variant("b", True))
+    if mode == "visible":
+        now("/org/bluez", MANAGER, "RequestDefaultAgent", GLib.Variant("(o)", (PATH,)))
+        put(adapter, ADAPTER, "DiscoverableTimeout", GLib.Variant("u", 180))
+        put(adapter, ADAPTER, "Discoverable", GLib.Variant("b", True))
+        GLib.timeout_add(300, lambda: globals().update(shown=True))
+        say(visible=True)
+        GLib.timeout_add_seconds(185, lambda: end(True))
+    else:
+        # all of it in one go: devices are forgotten soon after the search stops
+        call(adapter, ADAPTER, "StartDiscovery")
+        if any(props(p).get("Address", "").upper() == target and "RSSI" in props(p) for p in objects): found()
+        def patience():
+            if pairing: return False
+            found()         # known, but quiet: it may answer all the same
+            if not pairing: end(False, f"Could not pair with {title}. It is not visible any more. Put it in pairing mode and try again")
+            return False
+        GLib.timeout_add_seconds(15, patience)
+    loop.run()
+except GLib.Error as e:
+    end(False, "Bluetooth did not take that: " + e.message.split(": ")[-1])

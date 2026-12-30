@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# usage: portal open [address]    the page where a network wants a login, in the browser. Without an address it is looked for
+#        portal find              only prints it
+here="$(dirname "$(readlink -f "$0")")"; source "$here/lib.sh"; source "$here/pictures.sh"
+export LC_ALL=C.UTF-8
+find_it() {
+    # a network that wants a login answers instead of the page NetworkManager asks for, mostly by sending you on to its own
+    local ask to
+    ask=$(busctl --json=short get-property org.freedesktop.NetworkManager /org/freedesktop/NetworkManager org.freedesktop.NetworkManager ConnectivityCheckUri 2>/dev/null | jq -r '.data // ""')
+    [[ $ask == http://* ]] || ask=http://ping.archlinux.org/nm-check.txt       # https cannot be answered by somebody else
+    to=$(curl -s -m 6 -o /dev/null -w '%{redirect_url}' "$ask" 2>/dev/null)
+    if good "$to"; then echo "$to"; else echo "$ask"; fi
+}
+good() { [[ $1 =~ ^https?://[^[:space:][:cntrl:]\"\'\<\>]+$ ]]; }       # it comes from the network, so only web pages
+case ${1:-} in
+    find) find_it ;;
+    open) page=${2:-}; [[ $page ]] || page=$(find_it)
+          good "$page" || fail "That is not the address of a page"
+          open_file "$page" ;;
+    *) sed -n '2,3s/^# //p' "$0" >&2; exit 1 ;;
+esac

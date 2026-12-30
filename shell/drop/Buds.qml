@@ -1,20 +1,24 @@
 import QtQuick
+import Quickshell
 import Quickshell.Bluetooth
 import qs.common
+import qs.settings
 
 Column {
     id: root
     width: 360
     property bool heading: true
     property bool look: true       // searching can disturb the sound of what is connected
-    Component.onCompleted: Pairing.viewers++
+    property int few: 6            // so many are shown at first
+    property bool all: false
     readonly property var adapter: Bluetooth.defaultAdapter
     readonly property bool on: adapter?.enabled ?? false
     property string open: ""
-    // look for new devices while this is open, but not while something is being paired
-    readonly property bool search: on && look && !Pairing.target
-    onSearchChanged: if (adapter && adapter.discovering !== search) adapter.discovering = search
-    Component.onDestruction: { Pairing.viewers--; if (adapter?.discovering && Pairing.goal !== "pair") adapter.discovering = false; Pairing.leave() }
+    property bool seeking: false   // counted in Pairing, the bar and the settings can both look
+    function seek(want) { if (want !== seeking) { seeking = want; Pairing.seekers += want ? 1 : -1 } }
+    onLookChanged: seek(look)
+    Component.onCompleted: { Pairing.viewers++; seek(look) }
+    Component.onDestruction: { Pairing.viewers--; seek(false); Pairing.leave() }
 
     function named(d) { return d.name && d.name.replace(/-/g, ":").toUpperCase() !== d.address.toUpperCase() }
     function rank(d) { return d.connected ? 0 : d.paired ? 1 : 2 }
@@ -31,7 +35,7 @@ Column {
 
     Head { visible: root.heading; text: "Bluetooth"; hasSwitch: true; on: root.on; onToggled: on => root.power(on) }
     Repeater {
-        model: root.on ? root.list.slice(0, 12) : []
+        model: ScriptModel { values: !root.on ? [] : root.all ? root.list : root.list.slice(0, root.few) }
         Entry {
             id: entry
             required property var modelData
@@ -46,9 +50,12 @@ Column {
             Row {
                 spacing: 8
                 Button { filled: true; text: entry.chosen ? "Disconnect" : "Connect"; onClicked: { root.open = ""; Pairing.pick(entry.modelData) } }
-                Button { filled: true; text: "Forget"; onClicked: { const d = entry.modelData; root.open = ""; Pairing.forget(d) } }
+                SureButton { label: "Forget"; onConfirmed: { const d = entry.modelData; root.open = ""; Pairing.forget(d) } }
             }
         }
     }
-    Status { text: Pairing.status || (root.search ? "Looking for devices…" : ""); bad: Pairing.bad }
+    Button { visible: root.on && root.list.length > root.few; width: parent.width; stretch: true; ink: Theme.muted; text: root.all ? "Fewer" : (root.list.length - root.few) + " more"; onClicked: root.all = !root.all }
+    Status { text: Pairing.status || (root.look && Pairing.search ? "Looking for devices…" : ""); bad: Pairing.bad }
+    Item { visible: root.heading; width: 1; height: 8 }
+    Button { visible: root.heading; width: parent.width; stretch: true; ink: Theme.fgDim; text: "Bluetooth settings"; onClicked: { Drops.close(); Settings.show("Bluetooth") } }
 }

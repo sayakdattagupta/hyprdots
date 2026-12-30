@@ -32,12 +32,10 @@ ensure_spot() {
             802-11-wireless-security.key-mgmt wpa-psk 802-11-wireless-security.proto rsn 802-11-wireless-security.pairwise ccmp ipv4.method shared ipv6.method ignore >/dev/null 2>&1 || fail "NetworkManager did not take the hotspot"
         id=$(spot)
         pass=$(LC_ALL=C tr -dc 'a-hjkmnp-z2-9' < /dev/urandom | head -c 10)
-        set_pass "$id" "$pass"
+        set_wifi_password "$id" "$pass"
     fi
     echo "$id"
 }
-# through stdin, so it is never in the list of processes
-set_pass() { printf 'set 802-11-wireless-security.psk %s\nsave persistent\nquit\n' "$2" | nmcli connection edit uuid "$1" >/dev/null 2>&1; }
 
 hotspot_on() {
     local lacks id wifi now="" freq channel mac cc device band out
@@ -79,16 +77,13 @@ hotspot_set() { # hotspot_set <name> <band>, the password on stdin
     [[ $2 == auto || $2 == bg || $2 == a ]] || exit 1
     id=$(ensure_spot) || exit 1
     nmcli connection modify uuid "$id" 802-11-wireless.ssid "$1" >/dev/null 2>&1 || fail "That did not work"
-    [[ -z $pass ]] || set_pass "$id" "$pass"
+    [[ -z $pass ]] || set_wifi_password "$id" "$pass"
     mkdir -p "$STATE/hyprdots"; echo "$2" > "$STATE/hyprdots/hotspot-band"
     if nmcli -t -f UUID connection show --active | grep -qx "$id"; then was=$(get "$id" GENERAL.DEVICES); nmcli --wait 25 connection up uuid "$id" ifname "$was" >/dev/null 2>&1 || fail "The hotspot did not start again"; fi
 }
-password() { nmcli -s -g 802-11-wireless-security.psk connection show uuid "$1" 2>/dev/null | sed 's/\\\(.\)/\1/g'; }
 code() {
-    local id name pass; id=$(spot); [[ $id ]] || exit 1
-    name=$(nmcli -g 802-11-wireless.ssid connection show uuid "$id" | sed 's/\\\(.\)/\1/g'); pass=$(password "$id")
-    # these characters have a meaning in there
-    printf 'WIFI:T:WPA;S:%s;P:%s;;' "$(sed 's/[\\;,:"]/\\&/g' <<< "$name")" "$(sed 's/[\\;,:"]/\\&/g' <<< "$pass")" | qrencode -m 0 -t ASCII -o - | sed 's/##/1/g; s/  /0/g'
+    local id; id=$(spot); [[ $id ]] || exit 1
+    wifi_code "$(nmcli -g 802-11-wireless.ssid connection show uuid "$id" | sed 's/\\\(.\)/\1/g')" "$(wifi_password "$id")"
 }
 
 # --- phones and cables
@@ -147,7 +142,7 @@ json() {
     fi
     [[ $on == false ]] || clients=$(ip -4 neigh show dev "$device" 2>/dev/null | grep -cE 'REACHABLE|STALE|DELAY|PROBE')
     [[ $wifi ]] && station=$(used "$wifi") && [[ $station != "$id" ]] || station=""
-    jq -nc --arg name "$name" --arg password "$([[ $id ]] && password "$id")" --arg band "$(cat "$STATE/hyprdots/hotspot-band" 2>/dev/null || echo auto)" --argjson on $on --argjson clients "$clients" \
+    jq -nc --arg name "$name" --arg password "$([[ $id ]] && wifi_password "$id")" --arg band "$(cat "$STATE/hyprdots/hotspot-band" 2>/dev/null || echo auto)" --argjson on $on --argjson clients "$clients" \
         --arg missing "$(missing | paste -sd' ')" --argjson card "$([[ $wifi ]] && echo true || echo false)" --arg station "$([[ $station ]] && get "$station" connection.id)" \
         --arg from "$(ip route show default 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") { print $(i + 1); exit } }')" --argjson links "$(links)" \
         '{ hotspot: { $name, $password, $band, $on, $clients, $missing, $card, $station, $from }, $links }'

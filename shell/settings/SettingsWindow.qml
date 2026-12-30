@@ -133,6 +133,15 @@ FloatingWindow {
                 spot.y = y; spot.height = it.height
                 if (!glow.running) glow.start()
             }
+            function unfold() {
+                const it = grown
+                if (!it?.visible) return
+                const y = it.mapToItem(body, 0, 0).y, end = y + it.height + 12
+                if (end > contentY + height) contentY = Math.max(0, Math.min(contentHeight - height, end - height, y - 12))
+            }
+            property var grown: null
+            Timer { id: settle; interval: 60; onTriggered: view.unfold() }
+            Connections { target: Settings; function onUnfolded(item) { view.grown = item; settle.restart() } }
             Connections { target: Settings; function onWantedChanged() { if (Settings.wanted) { search.text = ""; soon.restart(); later.restart() } } }
             Component.onCompleted: if (Settings.wanted) { soon.restart(); later.restart() }
             Timer { id: soon; interval: 120; onTriggered: view.reveal() }
@@ -149,8 +158,10 @@ FloatingWindow {
 
                 // ---------------------------------------------------------------- overview
                 OverviewPage { query: root.query }
-                NetworkPage { query: root.query }
+                WifiPage { query: root.query }
+                BluetoothPage { query: root.query }
                 SharingPage { query: root.query }
+                SecurityPage { query: root.query }
                 PrintingPage { query: root.query }
                 ScanningPage { query: root.query }
 

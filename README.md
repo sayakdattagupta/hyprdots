@@ -21,7 +21,7 @@ later:
 - running `./install.sh` again updates everything but keeps your installed `theme.conf`. use `./install.sh --fresh` to replace that with the one from the repository too
 - if i3dots is installed, the first run takes over its fonts, scale, wallpaper and bar settings. the power presets and the charge limit are the same in both
 
-optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot), usbmuxd (internet from an iphone), firewalld (firewall), networkmanager-openvpn (openvpn files, wireguard works without), pavucontrol (mixer), nm-connection-editor, neovim, fastfetch, firefox
+optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot, qrencode also for sharing wi-fi as a code), usbmuxd (internet from an iphone), firewalld (firewall), networkmanager-openvpn (openvpn files, wireguard works without), pavucontrol (mixer), nm-connection-editor, neovim, fastfetch, firefox
 
 ### moving to a new system
 - `~/.config/hyprdots/bin/backup save` packs what is yours into one file: settings, looks, palettes, wallpapers, calendars, sleep and lid, power presets, the charge limit and the list of installed programs. with `--network` also wi-fi with its passwords, vpns and the firewall
@@ -46,7 +46,7 @@ optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot), usbmuxd (internet 
 - `BAR_MODULES` in theme.conf sets what is shown on the right and in which order (`cpu`, `memory` and `filesystem` are also available)
 - click the clock for the calendar, right click shows the date with seconds
 - click the volume for the sound menu, middle click mutes, right click opens the mixer, scrolling changes the volume
-- click the wi-fi name to switch, join or forget networks, and the bluetooth symbol to connect, pair or forget devices
+- click the wi-fi name to switch, join or forget networks, and the bluetooth symbol to connect, pair or forget devices. everything else about them is in the settings
 - a low battery tells you at 20, 10 and 5 percent. the last one stays until you plug it in, at 2 percent the laptop switches off
 - click the battery for quick settings: brightness, night light, power preset, refresh rate, keyboard light and keep awake
 - click the bell for the notifications so far and do not disturb. the ones about a screenshot or a recording can still open the file
@@ -122,7 +122,19 @@ everything can be used without a mouse. the first arrow key shows a frame around
 - which program opens what is in `~/.config/hyprland-mimeapps.list`, it only counts in this session. the copy in the repository is `theme/apps/mimeapps.list`
 
 ### network
-in the settings under `network`, together with wi-fi and bluetooth:
+in the settings under `network`, with a tab each for `wi-fi`, `bluetooth`, `sharing` and `security`. for every saved wi-fi network:
+- connect automatically, prefer it over others, show or copy its password, show it as a qr code for a phone
+- a **fixed ip address**. it is tried at once, and goes back by itself if there is no internet with it
+- `all options` opens it in networkmanager's own editor, `edit connections` shows all of them there
+- in a terminal: `~/.config/hyprdots/bin/wifi`
+
+networks that want a login on a web page (hostel, hotel): a notification says so, its button opens the page, and the wi-fi menu has the same button. if the page is not found, give its address in the options of the network, under `login page`. with your own dns or a fixed address such a page may not load
+
+networks with user names (work, eduroam) ask for them in the menu. `automatic` checks that the login server is the real one, for that it needs its name. if your it page offers a certificate file, use `file`
+
+bluetooth: codes are shown in a window and wait for your yes. to pair from a phone, switch on `visible to other devices`, it goes off by itself after three minutes
+
+the tab `security`:
 - **firewall** (firewalld): `public` lets nothing in, `home` lets devices nearby find the laptop. it is remembered for each network. ports and services can be let in one by one. switching it on and changing the rules asks for your password, moving a network between public and home does not
 - **dns**: automatic, cloudflare, quad9, adguard, google or your own, for one network or all saved ones. if no names are found with it, it goes back by itself
 - **encrypted dns** uses systemd-resolved, the switch sets that up once and asks for your password

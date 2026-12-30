@@ -87,7 +87,7 @@ the firewall switch as an example. all pages work like this.
 ```mermaid
 sequenceDiagram
     participant U as you
-    participant P as shell/settings/NetworkPage.qml
+    participant P as shell/settings/SecurityPage.qml
     participant R as shell/common/Run.qml
     participant B as bin/network
     participant F as firewalld
@@ -154,7 +154,10 @@ everything is in one file, `bin/updates`. it needs nothing but python and pacman
 | bar | `bar/Bar.qml` and one file per part | | |
 | clock, calendar | `drop/Month.qml`, `calendar/` | `calendar` | .ics files |
 | sound menu | `drop/Sound.qml`, `common/Outputs.qml` | `outputs` | pipewire |
-| wi-fi, bluetooth menus | `drop/Wifi.qml`, `drop/Buds.qml` | `wifi`, `bluetooth` | networkmanager, bluez |
+| wi-fi, bluetooth menus | `drop/Wifi.qml`, `drop/Buds.qml` | `wifi`, `bluetooth`, `bluetooth-agent` | networkmanager, bluez |
+| code while pairing | `drop/PairWindow.qml`, `drop/Pairing.qml` | `bluetooth-agent` | bluez |
+| login pages of networks | `drop/Portal.qml` | `portal` | networkmanager finds out, the browser opens it |
+| wi-fi with user names | `drop/CompanyForm.qml` | `wifi company` | networkmanager, certificates in `~/.local/share/hyprdots/certificates` |
 | battery menu | `drop/Quick.qml` | `laptop`, `presets`, `brightness`, `night` | `/sys`, laptop-power |
 | camera, microphone, recording signs | `common/Privacy.qml`, `bar/Indicators.qml` | `watch-devices` | pipewire, `/proc` |
 | hidden windows | `common/Windows.qml`, `bar/Hidden.qml` | | hyprland |
@@ -170,7 +173,8 @@ everything is in one file, `bin/updates`. it needs nothing but python and pacman
 | password window | `polkit/Password.qml` | | polkit |
 | settings window | `settings/SettingsWindow.qml`, the list on the left is in `settings/Settings.qml` | | |
 | settings: overview | `settings/OverviewPage.qml` | `system`, `backup` | systemd, `/sys` |
-| settings: network, sharing | `NetworkPage.qml`, `SharingPage.qml` | `network`, `sharing` | networkmanager, firewalld, systemd-resolved |
+| settings: wi-fi, bluetooth, security | `WifiPage.qml`, `BluetoothPage.qml`, `SecurityPage.qml`, what they know is in `NetState.qml`. the lists are the ones from the bar | `wifi`, `bluetooth`, `network` | networkmanager, bluez, firewalld, systemd-resolved |
+| settings: sharing | `SharingPage.qml`, `QrCode.qml` | `sharing` | networkmanager |
 | settings: screen | `SettingsWindow.qml`, `Screens.qml`, `KeepIt.qml` | `laptop`, `screens`, `screen-try`, `night` | hyprland, hyprsunset |
 | settings: printing, scanning | `PrintingPage.qml`, `ScanningPage.qml` | `printing`, `scan`, `paper.py` | cups, sane |
 | settings: power, sleep and lid | `SettingsWindow.qml`, `Editor.qml`, `FanCurve.qml` | `presets`, `charge`, `sleep-set` | laptop-power, hypridle |

@@ -28,7 +28,6 @@ current() { # the network itself, not a VPN on top of it, and nothing that is sh
 }
 need()    { uuid=$(current); [[ $uuid ]] || fail "You are not connected to a network"; device=$(nmcli -g GENERAL.DEVICES connection show uuid "$uuid"); }
 resolved() { systemctl is-active -q systemd-resolved && [[ $(readlink -f /etc/resolv.conf) == /run/systemd/resolve/* ]]; }
-resolves() { timeout "${1:-4}" getent ahosts archlinux.org >/dev/null 2>&1; }
 known()   { nmcli -t -f UUID,TYPE connection show | grep -qxE "$1:(vpn|wireguard)" || fail "There is no such VPN"; }
 
 # --- DNS

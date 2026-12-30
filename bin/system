@@ -63,7 +63,7 @@ def attention():
     net = from_script("network", "json")
     wall, now = net.get("firewall") or {}, net.get("net") or {}
     if wall.get("installed") and not wall.get("on") and now and run("nmcli", "-g", "connection.zone", "connection", "show", now.get("name", "")) != "home":
-        out.append({"id": "firewall " + now.get("name", ""), "text": f"The firewall is off on {now.get('name', 'this network')}", "action": "page Network", "button": "Show"})
+        out.append({"id": "firewall " + now.get("name", ""), "text": f"The firewall is off on {now.get('name', 'this network')}", "action": "page Security", "button": "Show"})
     last = read(os.path.join(STATE, "last-backup"))
     if not last.isdigit():
         out.append({"id": "backup never", "text": "No backup of your settings yet", "action": "backup", "button": "Back up"})

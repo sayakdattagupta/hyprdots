@@ -25,7 +25,7 @@ save)
     fi
     mine=()
     for path in .config/hyprdots/{theme/theme.conf,theme/palettes,looks,walls,screens.json,effects-off} .config/laptop-sleep.conf .config/laptop-presets \
-                .local/share/hyprdots .local/state/laptop-menu .local/state/laptop-preset .local/state/quickshell/by-shell/*/{launches,capture,reminders,emoji,hints,windows}.json .local/state/hyprdots/read-language; do
+                .local/share/hyprdots .local/state/laptop-menu .local/state/laptop-preset .local/state/quickshell/by-shell/*/{launches,capture,reminders,emoji,hints,windows,logins}.json .local/state/hyprdots/read-language; do
         [[ ! -e $path ]] || mine+=("$path")
     done
     (( ${#mine[@]} )) || { echo "There is nothing to save, hyprdots is not installed here" >&2; exit 1; }

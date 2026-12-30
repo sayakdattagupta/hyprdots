@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Bluetooth
+import Quickshell.Io
 import qs.common
 import qs.notifications
 
@@ -16,6 +17,12 @@ Singleton {
     readonly property bool watched: viewers > 0
     readonly property string busy: target?.address ?? ""
 
+    // look for new devices while a list wants it, but not while something is being paired
+    property int seekers: 0
+    readonly property var adapter: Bluetooth.defaultAdapter
+    readonly property bool search: seekers > 0 && (adapter?.enabled ?? false) && !target
+    onSearchChanged: if (adapter && adapter.discovering !== search) adapter.discovering = search
+
     function say(text: string, wrong: bool): void { status = text; bad = wrong; if (!watched) Notices.local("Bluetooth", text) }
     function pick(d: var): void {
         if (target) return
@@ -23,13 +30,51 @@ Singleton {
         if (d.connected) { goal = "disconnect"; status = "Disconnecting " + d.name + "…"; d.disconnect(); limit.restart() }
         else if (d.paired) { goal = "connect"; status = "Connecting to " + d.name + "…"; d.connect(); limit.restart() }
         else {
-            // this needs one bluetoothctl session from finding to pairing, the script knows how
             goal = "pair"; status = "Pairing with " + d.name + "…"
-            Run.job(["bluetooth", "pair", d.address, d.name], "", (ok, text) => { target = null; say(text.trim(), !ok) })
+            pairer.command = [Run.root + "/bin/bluetooth-agent", "pair", d.address, d.name]
+            pairer.running = true
         }
     }
+
+    // --- pairing. bin/bluetooth-agent does it and says when there is a code to show or to ask for, PairWindow.qml shows it
+    property var question: null    // { ask: confirm | accept | pin | number | type, name, code, typed, from: the helper that asked }
+    readonly property bool incoming: question?.from === welcomer     // the other device began, not you
+    readonly property bool visibleNow: welcomer.running              // others can find this laptop
+    function answer(text: string): void {
+        const q = question
+        question = null
+        if (q) q.from.write(text + "\n")
+    }
+    function show(on: bool): void {
+        if (on) { if (adapter?.enabled) welcomer.running = true }
+        else if (welcomer.running) welcomer.write("stop\n")
+    }
+    component Helper: Process {
+        id: helper
+        property bool told: false
+        signal finished(bool ok, string text)
+        stdinEnabled: true
+        onStarted: told = false
+        stdout: SplitParser {
+            onRead: line => {
+                let e
+                try { e = JSON.parse(line) } catch (error) { return }
+                if (e.ask) {
+                    if (root.question && root.question.from !== helper) helper.write("no\n")
+                    else root.question = { ask: e.ask, name: e.name, code: e.code ?? "", typed: e.typed ?? 0, from: helper }
+                }
+                if ((e.gone || e.done !== undefined) && root.question?.from === helper) root.question = null
+                if (e.paired) root.say("Paired with " + e.paired, false)
+                if (e.done !== undefined) { helper.told = true; helper.finished(e.done, e.text) }
+            }
+        }
+        onExited: { if (root.question?.from === helper) root.question = null; if (!told) finished(false, "") }
+    }
+    Helper { id: pairer; onFinished: (ok, text) => { root.target = null; root.say(text || "That did not work", !ok) } }
+    Helper { id: welcomer; command: [Run.root + "/bin/bluetooth-agent", "visible"]; onFinished: (ok, text) => { if (text) root.say(text, !ok) } }
+
     function forget(d: var): void { status = "Forgot " + d.name; bad = false; d.forget() }
-    function leave(): void { if (!target) { status = ""; bad = false } }
+    function leave(): void { if (viewers === 0 && !target) { status = ""; bad = false } }
     function done(ok: bool): void {
         const name = target.name, want = goal
         limit.stop(); target = null

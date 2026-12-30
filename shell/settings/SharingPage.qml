@@ -18,6 +18,8 @@ Page {
     function load(): void { Run.job(["sharing", "json"], "", (ok, text) => { if (ok) try { s = JSON.parse(text) } catch (e) {} }) }
     onVisibleChanged: if (visible) load(); else code = []
     Component.onCompleted: if (visible) load()
+    property bool asked: false      // the search only finds what is known to be there
+    onQueryChanged: if (query && !asked) { asked = true; load() }
     function run(card: string, what: string, words: var, input: string, then: var): void {
         if (busy) return
         busy = what; errors = Object.assign({}, errors, { [card]: "" })
@@ -38,13 +40,6 @@ Page {
 
     component Hint: Label { width: parent?.width ?? 0; wrapMode: Text.Wrap; color: Theme.fgDim; font.pixelSize: Theme.smallPx }
     component Wrong: Hint { property string card; visible: text !== ""; text: page.errors[card] ?? ""; color: Theme.urgent }
-    component Line: Item {
-        property string text
-        default property alias inside: side.data
-        width: parent?.width ?? 0; height: 34
-        Label { text: parent.text; height: parent.height; color: Theme.fgDim }
-        Row { id: side; anchors { right: parent.right; verticalCenter: parent.verticalCenter } spacing: 8 }
-    }
 
     // --- hotspot
     Setting {
@@ -64,14 +59,14 @@ Page {
             Wrong { card: "hotspot" },
             Column {
                 width: parent.width; spacing: 2; visible: !hot.lacking; height: visible ? implicitHeight : 0
-                Line { text: "Name"; Field { id: ssid; width: 280; implicitHeight: 30; text: page.spot.name ?? ""; onAccepted: save.clicked() } }
-                Line { text: "Password"
+                FormLine { text: "Name"; Field { id: ssid; width: 280; implicitHeight: 30; text: page.spot.name ?? ""; onAccepted: save.clicked() } }
+                FormLine { text: "Password"
                        Button { filled: true; anchors.verticalCenter: pass.verticalCenter; text: pass.hidden ? "Show" : "Hide"; onClicked: pass.hidden = !pass.hidden }
                        Field { id: pass; width: 280; implicitHeight: 30; hidden: true; hint: "Automatic"; text: page.spot.password ?? ""; onAccepted: save.clicked() } }
-                Line { text: "Band"; visible: !page.spot.station   // next to a connection the channel is given
+                FormLine { text: "Band"; visible: !page.spot.station   // next to a connection the channel is given
                        Choices { options: [{ value: "auto", text: "2.4 GHz" }, { value: "a", text: "5 GHz" }]; value: page.spot.band === "a" ? "a" : "auto"
                                  onChosen: v => page.run("hotspot", "save", ["hotspot", "set", page.spot.name, v], "", null) } }
-                Line { text: ""; visible: hot.changed
+                FormLine { text: ""; visible: hot.changed
                        Button { id: save; filled: true; color: Theme.accent; ink: Theme.onAccent; text: page.busy === "save" ? "…" : page.spot.on ? "Save and restart it" : "Save"
                                 onClicked: if (hot.changed) { page.code = []; page.run("hotspot", "save", ["hotspot", "set", ssid.text, page.spot.band ?? "auto"], pass.text === page.spot.password ? "" : pass.text, null) } } }
             },
@@ -79,21 +74,7 @@ Page {
                 width: parent.width; spacing: 8; visible: page.spot.on ?? false
                 Button { filled: true; text: page.code.length ? "Hide QR code" : "Show QR code"
                          onClicked: if (page.code.length) page.code = []; else Run.job(["sharing", "hotspot", "code"], "", (ok, text) => page.code = ok ? text.trim().split("\n") : []) }
-                Rectangle {   // white with a margin, phones need that
-                    id: paper
-                    readonly property int unit: 6
-                    visible: page.code.length > 0
-                    width: (page.code.length + 8) * unit; height: width; color: "#ffffff"
-                    Canvas {
-                        anchors { fill: parent; margins: 4 * paper.unit }
-                        readonly property var rows: page.code
-                        onRowsChanged: requestPaint()
-                        onPaint: {
-                            const c = getContext("2d"); c.reset(); c.fillStyle = "#000000"
-                            rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === "1") c.fillRect(x * paper.unit, y * paper.unit, paper.unit, paper.unit) })
-                        }
-                    }
-                }
+                QrCode { rows: page.code }
             }
         ]
     }
@@ -115,9 +96,9 @@ Page {
             }
             Toggle { anchors { right: parent.right; verticalCenter: parent.verticalCenter } on: link.modelData.on; enabled: !page.busy && link.modelData.plugged; onToggled: on => link.change(on ? "connect" : "disconnect") }
         }
-        Line { text: "Internet"; visible: link.modelData.kind !== "bt" && link.modelData.plugged
+        FormLine { text: "Internet"; visible: link.modelData.kind !== "bt" && link.modelData.plugged
                Choices { options: [{ value: false, text: "Use theirs" }, { value: true, text: "Share mine" }]; value: link.modelData.gives; enabled: !page.busy; onChosen: v => link.change(v ? "give" : "take") } }
-        Line { text: "Priority"; visible: link.modelData.on && !link.modelData.gives
+        FormLine { text: "Priority"; visible: link.modelData.on && !link.modelData.gives
                Choices { options: [{ value: false, text: "Over Wi-Fi" }, { value: true, text: "Without Wi-Fi" }]; value: link.modelData.spare; enabled: !page.busy; onChosen: v => link.change(v ? "spare" : "first") } }
     }
     component Links: Setting {
