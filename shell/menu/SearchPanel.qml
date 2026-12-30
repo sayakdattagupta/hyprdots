@@ -4,6 +4,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import qs.common
+import qs.settings
 import "match.js" as Match
 
 // one search for programs, files, windows, the scratchpad and the clipboard, and it calculates. bin/search does files and sums
@@ -11,10 +12,12 @@ Overlay {
     id: root
     WlrLayershell.namespace: "hyprdots-menu"
     boxWidth: 760
-    readonly property var kinds: [{ value: "all", text: "All" }, { value: "apps", text: "Programs" }, { value: "files", text: "Files" }, { value: "clips", text: "Clipboard" }, { value: "scratch", text: "Scratchpad" }]
+    readonly property var kinds: [{ value: "all", text: "All" }, { value: "apps", text: "Programs" }, { value: "files", text: "Files" }, { value: "settings", text: "Settings" }, { value: "keys", text: "Keys" }, { value: "clips", text: "Clipboard" }, { value: "scratch", text: "Scratchpad" }]
     property string kind: "all"
     readonly property string typed: field.text.trim()
     property var clips: []
+    property var settings: []          // these do not change while the shell runs
+    property var keys: []
     property int asked: 0
     property var found: ({ n: 0, sum: null, files: [] })
     readonly property bool pending: found.n !== asked
@@ -26,6 +29,8 @@ Overlay {
         kind = "all"; field.text = ""; clips = []; found = { n: asked, sum: null, files: [] }; moved = false; eager = false; at = ""
         Hyprland.refreshToplevels()
         Run.job(["clip", "json"], "", (ok, text) => { try { clips = JSON.parse(text) } catch (e) { clips = [] } })
+        if (!settings.length) Run.job(["settings-list"], "", (ok, text) => { if (ok) settings = JSON.parse(text) })
+        Run.job(["keys", "json"], "", (ok, text) => { if (ok) keys = JSON.parse(text) })
         show()
         field.forceActiveFocus()
     }
@@ -65,9 +70,10 @@ Overlay {
         for (const k in kinds) if (kinds[k].split(" ").includes(end)) return Theme.ic["f_" + k] ?? ""
         return Theme.ic.f_file ?? ""
     }
-    // how well a name fits: 60 begins with it, 45 a word does, 12 somewhere inside, 8 only in the keywords, 0 not at all
+    // how well a name fits: 70 is it, 60 begins with it, 45 a word does, 12 somewhere inside, 8 only in the keywords, 0 not at all
     function fit(name: string, more: string): real {
         const needle = typed.toLowerCase(), words = needle.split(/\s+/), text = name.toLowerCase(), starts = (hay, w) => hay.split(/[\s\-_.,:;()\/\[\]"']+/).some(part => part.startsWith(w))
+        if (text === needle) return 70
         if (text.startsWith(needle)) return 60
         if (words.every(w => starts(text, w) || text.includes(" " + w))) return 45
         if (words.every(w => text.includes(w))) return 12
@@ -97,6 +103,26 @@ Overlay {
                      run: () => { if (scratch) Windows.bring(w); else Hyprland.dispatch(focus) } }
         })
     }
+    function options(): var {
+        const all = []
+        for (const g of Settings.groups) for (const p of g.pages) all.push({ title: p, page: p, words: g.name, icon: g.icon, side: g.pages.length > 1 ? g.name : "", whole: true })
+        for (const s of settings) { const g = Settings.groups.find(g => g.pages.includes(s.page)); if (g) all.push({ title: s.title, page: s.page, words: s.words + " " + s.page + " " + g.name, icon: g.icon, side: g.name === s.page ? s.page : g.name + ", " + s.page, whole: false }) }
+        return (typed ? pick(all, s => s.title, s => s.words, s => s.whole ? 3 : 0) : all.filter(s => s.whole)).map(s => ({ key: "setting " + s.page + " " + s.title + s.whole, type: "setting", fits: typed ? fit(s.title, s.words) : 0, text: s.title, side: s.side, glyph: Theme.ic["set_" + s.icon] ?? "",
+            run: () => { if (s.whole) Settings.show(s.page); else Settings.reveal(s.page, s.title) } }))
+    }
+    function shortcuts(): var {
+        const all = []
+        const also = { "Power menu": "reboot restart shut down shutdown turn off log out suspend sleep", "Lock": "screen", "Hide this window. The bar brings it back": "minimise minimize", "Files": "file manager folders", "Everything about capturing": "record video webcam screenshot" }
+        for (const g of keys) for (const k of g.rows) all.push({ about: k.about, run: k.run, also: also[k.about] ?? "", words: (also[k.about] ?? "") + " " + g.name + " shortcut key " + k.keys.map(c => c.join("+") + " " + c.join(" ")).join(" "), keys: k.keys.map(c => c.join("+")).join("  ") })
+        // "reboot" means the power menu, not a file with that name
+        const meant = k => { const names = k.also.split(" "); return k.also !== "" && typed.toLowerCase().split(/\s+/).every(w => w.length > 2 && names.some(n => n.startsWith(w)) || names.includes(w)) }
+        const combo = typed.includes("+") ? typed.toLowerCase().split("+").map(t => t.trim()).filter(t => t) : []     // "alt+m": what is on this key
+        const exactly = k => k.keys.split("  ").some(c => c.split("+").length === combo.length)
+        const list = combo.length ? all.filter(k => k.keys.toLowerCase().split("  ").some(c => { const parts = c.split("+"); return combo.every(q => parts.includes(q)) })) : typed ? pick(all, k => k.about, k => k.words, k => meant(k) ? 12 : 0) : all
+        const sorted = typed && !combo.length ? [...list.filter(meant), ...list.filter(k => !meant(k))] : combo.length ? [...list.filter(exactly), ...list.filter(k => !exactly(k))] : list
+        return sorted.map(k => ({ key: "key " + k.about + k.keys, type: k.run ? "key" : "look", fits: combo.length ? 60 : typed ? Math.max(meant(k) ? 55 : 0, fit(k.about, k.words)) : 0, text: k.about, side: k.keys, glyph: Theme.ic.set_keys ?? "",
+            run: () => { if (k.run) Quickshell.execDetached(["hyprctl", "eval", "PRESS(" + Run.lua(k.about) + ")"]); else Settings.show("Keybinds") } }))
+    }
     function copied(): var {
         const words = typed.toLowerCase().split(/\s+/)
         return clips.filter(c => words.every(w => c.text.toLowerCase().includes(w))).map(c => ({
@@ -110,6 +136,8 @@ Overlay {
     readonly property var rows: {
         if (kind === "apps") return programs()
         if (kind === "files") return files()
+        if (kind === "settings") return options()
+        if (kind === "keys") return shortcuts()
         if (kind === "clips") return copied()
         if (kind === "scratch") return windows(true)
         const out = [], add = (head, list) => { if (list.length) out.push({ head: head, key: "" }, ...list) }
@@ -119,7 +147,7 @@ Overlay {
             return out
         }
         // the kind with the best result comes first, otherwise in this order
-        const kinds = [["Programs", programs(), 5], ["Scratchpad", windows(true), 4], ["Open windows", windows(false), 4], ["Files", typed.length > 1 ? files() : [], 6], ["Clipboard", copied(), 4]]
+        const kinds = [["Programs", programs(), 5], ["Scratchpad", windows(true), 4], ["Open windows", windows(false), 4], ["Keys", shortcuts(), 4], ["Settings", options(), 4], ["Files", typed.length > 1 ? files() : [], 6], ["Clipboard", copied(), 4]]
             .map(([head, list, most], i) => ({ head, nth: i, list: list.slice(0, most), points: head === "Clipboard" || !list.length ? 0 : list[0].fits - i * 2 }))
         kinds.sort((a, b) => b.points - a.points || a.nth - b.nth)
         for (const k of kinds) add(k.head, k.list)
@@ -149,7 +177,7 @@ Overlay {
     function later(run: var): void { waiting = run; hideNow() }
     function accept(folder: bool): void {
         // typed faster than it calculates or finds files: a program is there at once, the rest is worth the moment
-        if (pending && !moved && !(row?.type === "app" && row.fits >= 45)) { eager = true; return }
+        if (pending && !moved && !(["app", "setting", "key"].includes(row?.type) && row.fits >= 45)) { eager = true; return }
         if (!row || row.head) return
         later(folder && row.folder ? row.folder : row.run)
     }
@@ -205,7 +233,7 @@ Overlay {
         }
         Label {
             leftPadding: 12; height: 18; color: Theme.muted; font.pixelSize: Theme.smallPx
-            text: ({ sum: "Enter copies the result", app: "Enter starts it", window: "Enter goes there", scratch: "Enter brings it here", clip: "Enter copies it   Delete forgets it", file: "Enter opens it   Ctrl+Enter its folder   Ctrl+C copies the path" })[root.row?.type] ?? ""
+            text: ({ sum: "Enter copies the result", setting: "Enter opens it", key: "Enter does it now", look: "Enter shows all keys", app: "Enter starts it", window: "Enter goes there", scratch: "Enter brings it here", clip: "Enter copies it   Delete forgets it", file: "Enter opens it   Ctrl+Enter its folder   Ctrl+C copies the path" })[root.row?.type] ?? ""
             Label { visible: root.kind === "all"; x: root.boxWidth - 40 - width; height: parent.height; text: "Tab: only one kind"; color: Theme.muted; font.pixelSize: Theme.smallPx }
         }
     }

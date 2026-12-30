@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+# usage: settings-list   every setting with its page and the words it is found by, as JSON. Read from the pages themselves, so new ones are in it
+import glob, json, os, re
+
+here = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "shell", "settings")
+TEXT = r'"((?:[^"\\]|\\.)*)"'
+found, seen = [], set()
+NOT = {"Printing is not installed yet", "Saved", "Effects are off right now", "Right now"}   # only there sometimes
+for path in sorted(glob.glob(os.path.join(here, "*.qml"))):
+    with open(path) as f:
+        text = f.read()
+    # where a page begins, and where a setting has its title
+    pages = [(m.start(), m[1]) for m in re.finditer(r'\bname: ' + TEXT + r'(?:; query:|\n)', text) if re.search(r"Page \{\s*(?:id: \w+\s*)?$", text[:m.start()])]
+    titles = list(re.finditer(r'(?<![\w.])title: ' + TEXT, text))
+    for i, m in enumerate(titles):
+        page = next((name for at, name in reversed(pages) if at < m.start()), "")
+        if not page or m[1] in NOT or (page, m[1]) in seen:
+            continue
+        seen.add((page, m[1]))
+        part = text[m.end():min(titles[i + 1].start() if i + 1 < len(titles) else len(text), m.end() + 1500)]
+        get = lambda key: (re.search(r"(?<![\w.])" + key + ": " + TEXT, part) or [0, ""])[1]
+        found.append({"page": page, "title": m[1], "words": f"{get('words')} {get('about')}".strip()})
+print(json.dumps(found, ensure_ascii=False))

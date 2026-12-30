@@ -8,12 +8,12 @@ list() {
                     "mouse:272": "Left mouse button", "mouse:273": "Right mouse button", "XF86AudioRaiseVolume": "Volume +", "XF86AudioLowerVolume": "Volume -", "XF86AudioMute": "Mute",
                     "XF86AudioMicMute": "Mic mute", "XF86MonBrightnessUp": "Brightness +", "XF86MonBrightnessDown": "Brightness -", "XF86Launch1": "Armoury Crate" }[.] // .;
         [ .[] | select(.has_description) | (.description | index(": ")) as $i
-          | { group: (if $i then .description[:$i] else "Other" end), about: (if $i then .description[$i + 2:] else .description end), keys: ((.modmask | mods) + [.key | nice]) } ]
-        + [ { group: "Workspaces", about: "Next or previous workspace", keys: ["Three fingers sideways"] }, { group: "Programs", about: "Overview of all workspaces", keys: ["Three fingers up"] } ]
+          | { run: ((.mouse | not) and .submap == "" and (.description | test("workspace 1 to 10|Log out at once") | not)), group: (if $i then .description[:$i] else "Other" end), about: (if $i then .description[$i + 2:] else .description end), keys: ((.modmask | mods) + [.key | nice]) } ]
+        + [ { run: false, group: "Workspaces", about: "Next or previous workspace", keys: ["Three fingers sideways"] }, { run: true, group: "Programs", about: "Overview of all workspaces", keys: ["Three fingers up"] } ]
         | reduce .[] as $b ([]; (map(.name) | index($b.group)) as $g
-            | if $g == null then . + [{ name: $b.group, rows: [{ about: $b.about, keys: [$b.keys] }] }]
+            | if $g == null then . + [{ name: $b.group, rows: [{ about: $b.about, run: $b.run, keys: [$b.keys] }] }]
               else (.[$g].rows | map(.about) | index($b.about)) as $r
-                | if $r == null then .[$g].rows += [{ about: $b.about, keys: [$b.keys] }] else .[$g].rows[$r].keys += [$b.keys] end end)
+                | if $r == null then .[$g].rows += [{ about: $b.about, run: $b.run, keys: [$b.keys] }] else .[$g].rows[$r].keys += [$b.keys] end end)
         # a row of numbers is shown as first … last
         | map(.rows |= map(if (.keys | length) > 4 then .keys = [.keys[0], ["…"], .keys[-1]] else . end))'
 }

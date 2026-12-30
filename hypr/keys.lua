@@ -5,8 +5,15 @@ local bin = ROOT .. "/bin/"
 
 local group = ""
 local function section(name) group = name end
+-- what each key does, by its description, so the search can do the same: PRESS("Files")
+local actions = {}
+function PRESS(about)
+    local action = actions[about]
+    if type(action) == "function" then action() elseif action then hl.dispatch(action) end
+end
 local function bind(keys, about, action, options)
     options = options or {}
+    actions[about] = action
     options.description = group .. ": " .. about
     hl.bind(keys:gsub("MOD", mod), action, options)
 end
@@ -28,7 +35,7 @@ section("Programs")
 bind("MOD + Return", "Terminal", run(terminal))
 bind("MOD + SHIFT + Return", "Files", run("thunar"))
 -- with both keys, some keyboards swap them
-for _, key in ipairs({ "ALT", "SUPER" }) do bind(key .. " + space", "Search: programs, files, clipboard, scratchpad, sums", shell("search", bin .. "fuzzel")) end
+for _, key in ipairs({ "ALT", "SUPER" }) do bind(key .. " + space", "Search everything: programs, files, settings, keys, clipboard, sums", shell("search", bin .. "fuzzel")) end
 bind("MOD + D", "Launcher", shell("launcher", bin .. "fuzzel"))
 bind("MOD + SHIFT + D", "Plain launcher, works without the shell", run(bin .. "fuzzel"))
 bind("MOD + Tab", "Window switcher", shell("windows"))

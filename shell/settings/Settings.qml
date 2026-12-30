@@ -25,5 +25,7 @@ Singleton {
         target: "settings"
         function open(name: string): void { if (root.groups.some(g => g.pages.includes(name))) root.show(name) }
     }
+    property string wanted: ""         // the setting to scroll to
+    function reveal(name: string, title: string): void { wanted = ""; show(name); wanted = title }
     function toggle(name: string): void { if (open && page === name && Hyprland.activeToplevel === Windows.ours("settings")) open = false; else show(name) }
 }

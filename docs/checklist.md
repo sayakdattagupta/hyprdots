@@ -77,3 +77,4 @@ Done and tested in a sandbox unless noted. "real" means it still has to be tried
 - [x] hiding windows with a key and from the bar, corner buttons in settings and calendar, both also beside other windows
 - [x] the network page reads the firewall without asking for a password
 - [x] fonts tab: font and size for desktop, bar, programs, terminal, lock screen and subtitles
+- [x] settings and shortcuts in the search, shortcuts can be run from there

@@ -74,6 +74,22 @@ FloatingWindow {
             contentHeight: body.height
             boundsBehavior: Flickable.StopAtBounds
             clip: true
+            // came from the search: go to that setting and light it up. Again a little later, some pages grow while they load
+            function reveal() {
+                const look = item => { for (const c of item.children) { if (!c.visible) continue; if (c.title === Settings.wanted && c.available !== undefined) return c; const inside = look(c); if (inside) return inside } return null }
+                const it = Settings.wanted ? look(body) : null
+                if (!it) return
+                const y = it.mapToItem(body, 0, 0).y
+                contentY = Math.max(0, Math.min(contentHeight - height, y - 12))
+                spot.y = y; spot.height = it.height
+                if (!glow.running) glow.start()
+            }
+            Connections { target: Settings; function onWantedChanged() { if (Settings.wanted) { search.text = ""; soon.restart(); later.restart() } } }
+            Component.onCompleted: if (Settings.wanted) { soon.restart(); later.restart() }
+            Timer { id: soon; interval: 120; onTriggered: view.reveal() }
+            Timer { id: later; interval: 700; onTriggered: { view.reveal(); Settings.wanted = "" } }
+            Rectangle { id: spot; z: 2; width: body.width; color: Theme.alpha(Theme.accent, 0.12); border { width: 1; color: Theme.accent } opacity: 0
+                        SequentialAnimation { id: glow; PropertyAction { target: spot; property: "opacity"; value: 1 } PauseAnimation { duration: 900 } NumberAnimation { target: spot; property: "opacity"; to: 0; duration: 400 } } }
             Column {
                 id: body
                 width: view.width

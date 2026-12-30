@@ -52,6 +52,8 @@ optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot), usbmuxd (internet 
 `alt+space` or `super+space` opens one search for everything. type and press `enter`:
 - **programs**, open windows and what is in the **scratchpad**, which comes to the workspace you are on
 - **files** and folders by name, several words in any order. your own files come first, then hidden folders and the system. start with `/` to look through the whole system. `ctrl+enter` opens the folder, `ctrl+c` copies the path. nothing about your files is stored, it looks through the folders each time it opens
+- **settings**: every single one. `enter` opens its page and shows where it is
+- **keys**: type what you want to do and see its shortcut, `enter` does it right away. or type a shortcut like `alt+m` to see what it does
 - the **clipboard** history, `enter` copies something again, `delete` forgets it
 - **sums**: `(12+8)*3.5`, `15% of 1,240`, `80+15%`, `20% off 80`, `2^10`, `sqrt(2)`, `sin(30°)`, `17 mod 5`, `0xff`. `enter` copies the result
 - `tab` switches between everything and only one kind. without typing, files shows the newest ones
