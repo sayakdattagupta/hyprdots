@@ -18,6 +18,7 @@ what everything does and how to reach it. every setting explains itself when the
 - [devices and webcam](#devices-and-webcam)
 - [printing and scanning](#printing-and-scanning)
 - [storage](#storage)
+- [backup](#backup)
 - [updates and going back](#updates-and-going-back)
 - [laptop settings](#laptop-settings)
 - [theming](#theming)
@@ -186,6 +187,22 @@ in the settings under `devices`, or "printers" and "scan a document" in the laun
 
 in the settings under `storage`: all drives with their health and temperature, usb drives can be ejected. `usage` shows what takes the space, lets you walk through the folders by size, and lists the largest files and packages
 
+## backup
+
+in the settings under `storage`, `backup`. everything you select goes into one compressed and encrypted file in `~/Backups`.
+- **password**: you choose it for each backup, at least 16 characters (10 without keys). five or six random words are a good one. it is not saved anywhere, so without it nobody can open the file, not even you
+- **folders**: tick what you want. a click on the name opens a folder, so you can leave out parts of it. new files in a ticked folder are included by themselves, a new folder in your home is marked `new` until you decide
+- **settings and programs**: the list of installed programs, theme, neovim, calendar, firefox bookmarks and more, each with a switch
+- **keys and password files**: ssh and gnupg keys, and `.env` files, private keys and password databases in the selected folders. they are listed after each backup. switch this off if the file goes somewhere you do not trust
+- **never included**: wi-fi passwords, saved logins (browser, github, `.netrc`), terminal history and secret calendar addresses. files that were left out are listed too
+- **get it off the laptop**: `show files` opens the folder for uploading, `open cloud` opens the address you set. with a usb drive plugged in there is a button to copy it. the last two backups stay on the laptop, older ones go to the bin
+- **check** reads a backup completely and tells you if it is intact and the password is right. a new one is always checked
+- **reminder**: every two weeks if something has changed, or as often as you like
+- **restore**: choose a file, enter its password and tick what you want back, down to single files. files go to `~/Restored`, so nothing is overwritten. settings go back to their places, the ones from before are kept. a key that is here already is never replaced, the one from the backup is then in `~/Restored/Keys`
+- each backup also makes a [restore point](#updates-and-going-back) with the versions of all packages
+- without hyprdots: `gpg --decrypt <file> | tar --zstd -x -C <folder>`. `HOW-TO-OPEN.txt` next to the backups has the steps for linux, macos, windows and android. put it next to the uploaded file too
+- in a terminal: `~/.config/hyprdots/bin/backup`
+
 ## updates and going back
 
 in the settings under `updates`:
@@ -205,7 +222,7 @@ in the settings under `updates`:
 
 ## laptop settings
 
-- `alt+shift+p` or the armoury crate key. the first page shows what needs attention (a restart after an update, a service that failed, a full drive, an old backup), updates, battery health, storage and what is in this laptop
+- `alt+shift+p` or the armoury crate key. the first page shows what needs attention (a restart after an update, a service that failed, a full drive, a backup that is due), updates, battery health, storage and what is in this laptop
 - **screen**: brightness, refresh rate, scale, night light with its warmth and hours. an external screen can go left, right, above or below or show the same picture, and is remembered by its name. a new scale or refresh rate goes back after 15 seconds if you don't confirm it
 - **power**: presets with asus mode, cpu limits and fan curves. a preset can also switch blur, shadows and animations off, battery saver does
 - **battery**: charge over the last day or week, how long a full charge lasts, its health and the charge limit

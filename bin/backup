@@ -1,52 +1,870 @@
-#!/usr/bin/env bash
-# usage: backup save [--network] [<file>] | restore <file>
-#   save packs what is yours and not in the repository: settings, looks, wallpapers, calendars, sleep and lid, power presets, charge limit
-#   and the list of installed programs. --network adds Wi-Fi with its passwords, VPNs and the firewall, and asks for your password
-#   restore puts it back, "setup <file>" does that on a new system
-set -euo pipefail
-start=$PWD; cd "$HOME"
-from() { [[ $1 == /* ]] && echo "$1" || echo "$start/$1"; }   # file names count from where it was started
-EXTRA=.hyprdots-restore   # what does not belong into the home folder waits here for setup
-umask 077
+#!/usr/bin/env python3
+# usage: backup save                         packs what is chosen into one encrypted file in ~/Backups and reads it back to check it
+#        backup check <file>                 is it complete, and is the password right?
+#        backup look <file>                  what is in it. "inside [<folder>]" then lists its folders
+#        backup restore <file> [<what>...]   everything, or only: <path>, -<path> for all but this, settings:<group>. Files go to ~/Restored
+#        backup programs                     installs the programs from the restored backup that are missing
+#        backup json | size | due | folder [<path>] | choose <path> on|off | set <group|remind|cloud|uploaded> <value> | delete <file>     for the settings
+# The password is asked for, or is the first line of stdin. It is not kept anywhere. Keys can be switched off, saved logins are never packed
+import fnmatch, getpass, glob, hashlib, io, json, os, re, shutil, signal, sqlite3, subprocess, sys, tarfile, tempfile, threading, time
+from html import escape
 
-case ${1:-} in
-save)
-    shift; network=""
-    [[ ${1:-} == --network ]] && { network=1; shift; }
-    file=$(from "${1:-$HOME/hyprdots-settings-$(date +%F).tar.gz}")
-    [[ ! -e $file ]] || { echo "$file is there already" >&2; exit 1; }
-    stage=$(mktemp -d); trap 'rm -rf "$stage"' EXIT
-    mkdir "$stage/$EXTRA"
-    pacman -Qqen > "$stage/$EXTRA/packages" || true
-    pacman -Qqem > "$stage/$EXTRA/aur" || true
-    cat /var/lib/battery-charge-limit/limit > "$stage/$EXTRA/charge" 2>/dev/null || rm -f "$stage/$EXTRA/charge"
-    if [[ $network ]]; then
-        sudo tar -C / -cf - $(for d in etc/NetworkManager/system-connections etc/firewalld; do sudo test -d "/$d" && echo "$d"; done) > "$stage/$EXTRA/network.tar"
-    fi
-    mine=()
-    for path in .config/hyprdots/{theme/theme.conf,defaults.list,theme/palettes,looks,walls,screens.json,effects-off} .config/autostart .config/laptop-sleep.conf .config/laptop-presets \
-                .local/share/hyprdots .local/share/applications/hyprdots-own-*.desktop .local/share/mime/packages/hyprdots-*.xml .local/state/laptop-menu .local/state/laptop-preset .local/state/quickshell/by-shell/*/{launches,capture,reminders,emoji,hints,windows,logins,quiet}.json .local/state/hyprdots/{read-language,sound.json}; do
-        [[ ! -e $path ]] || mine+=("$path")
-    done
-    (( ${#mine[@]} )) || { echo "There is nothing to save, hyprdots is not installed here" >&2; exit 1; }
-    tar -czf "$file.part" -C "$HOME" "${mine[@]}" -C "$stage" "$EXTRA"
-    tar -tzf "$file.part" >/dev/null && mv "$file.part" "$file"
-    mkdir -p .local/state/hyprdots; date +%s > .local/state/hyprdots/last-backup   # the overview reminds you when it gets old
-    echo "Saved: $file ($(du -h "$file" | cut -f1)). Copy it to another drive"
-    [[ -z $network && ! -d .local/share/hyprdots/calendars ]] || echo "Keep it private: it holds your calendars${network:+ and your Wi-Fi passwords}"
-    ;;
-restore)
-    [[ ${2:-} ]] || { echo "Which file?" >&2; exit 1; }
-    file=$(from "$2")
-    list=$(tar -tzf "$file" 2>/dev/null) || { echo "$file cannot be read" >&2; exit 1; }
-    grep -q '^\.config/hyprdots/theme/theme.conf$' <<< "$list" || { echo "That is not a file from \"backup save\"" >&2; exit 1; }
-    # only what save puts in, whatever else may be in the file
-    if grep -vE '^(\.config/(hyprdots|autostart|laptop-sleep\.conf|laptop-presets)|\.local/share/(hyprdots|applications/hyprdots-own-[^/]*\.desktop$|mime/packages/hyprdots-[^/]*\.xml$)|\.local/state/(laptop-menu|laptop-preset|quickshell/by-shell|hyprdots/(read-language|sound\.json))|\.hyprdots-restore)(/|$)' <<< "$list" || grep -E '(^|/)\.\.(/|$)' <<< "$list"; then
-        echo "These do not belong into such a file, so nothing was restored" >&2; exit 1
-    fi
-    tar -xzf "$file" -C "$HOME"
-    [[ ! -d $HOME/.local/share/mime/packages ]] || update-mime-database "$HOME/.local/share/mime" 2>/dev/null || true      # file types you added
-    echo "Restored your settings"
-    ;;
-*) sed -n '2,5s/^# //p' "$0" >&2; exit 1 ;;
-esac
+HOME = os.path.expanduser("~")
+BIN = os.path.dirname(os.path.realpath(__file__))
+STATE = os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state"
+KEPT = STATE + "/hyprdots/backup.json"
+POINTS = STATE + "/hyprdots/restore-points"
+RUN = os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()
+LOOKED = f"{RUN}/hyprdots/backup-look.json"        # what is in the file that was opened last. Gone after a restart
+EXTRA = HOME + "/.hyprdots-restore"                # what setup picks up
+PLACE = HOME + "/Backups"
+FORMAT = 1
+SHORTEST, WITH_KEYS = 10, 16      # characters of the password
+KEEP = 2
+os.umask(0o077)
+
+GROUPS = [("programs", "Installed programs"), ("theme", "Theme, fonts and wallpapers"), ("neovim", "Neovim"), ("defaults", "Default programs"), ("calendar", "Calendar"),
+          ("power", "Power presets and charge limit"), ("sleep", "Sleep and lid"), ("startup", "Startup programs"), ("sound", "Equaliser"), ("git", "Git name and email"), ("bookmarks", "Firefox bookmarks"), ("keys", "Keys and password files")]
+PATHS = {"theme": [".config/hyprdots/theme/palettes", ".config/hyprdots/looks", ".config/hyprdots/walls", ".config/hyprdots/effects-off", ".local/share/fonts"],
+         "neovim": [".config/nvim"], "defaults": [".config/hyprdots/defaults.list", ".local/share/applications/hyprdots-own-*.desktop", ".local/share/mime/packages/hyprdots-*.xml"],
+         "calendar": [".local/share/hyprdots/calendars/*.ics"], "power": [".config/laptop-presets", ".local/state/laptop-preset"], "sleep": [".config/laptop-sleep.conf"],
+         "startup": [".config/autostart"], "sound": [".local/state/hyprdots/sound.json"], "keys": [".ssh", ".gnupg", ".password-store"]}
+CONF, BOOK = ".config/hyprdots/theme/theme.conf", ".local/share/hyprdots/calendars/calendars.json"
+NOT_THEME = re.compile(r"^(KB_|CLOCK_FORMAT)")     # keyboard and time are set up anew
+
+# never packed, whatever is chosen: logins and what gives something away
+LOCKED = [".pki", ".aws", ".azure", ".kube", ".docker", ".mozilla", ".thunderbird", ".config/mozilla", ".config/gh", ".config/glab-cli", ".config/chromium", ".config/google-chrome*",
+          ".config/BraveSoftware", ".config/vivaldi*", ".config/microsoft-edge*", ".config/rclone", ".config/gcloud", ".config/op", ".config/Bitwarden*", ".config/keepassxc", ".local/share/keyrings", ".local/share/kwalletd",
+          ".*_history", ".lesshst", ".viminfo", BOOK]
+LOGIN = re.compile(r"^(\.netrc|\.pgpass|\.git-credentials|\.?credentials(\.json)?|logins\.json|key[34]\.db|\.npmrc|\.pypirc|\.my\.cnf)$", re.I)
+LOGIN_INSIDE = re.compile(rb"^\s*url\s*=\s*\w+://[^/\s:@]+:[^/\s@]+@", re.M)
+# only packed with the group "keys"
+KEY = re.compile(r"^(\.env(\.(?!example|sample|template).+)?|id_(rsa|dsa|ecdsa|ed25519)(_sk)?|.*\.(kdbx?|p12|pfx|jks|keystore|ppk))$", re.I)
+KEY_INSIDE = re.compile(rb"^\s*(-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----|PuTTY-User-Key-File|PrivateKey\s*=\s*\S{20,})", re.M)
+PASSING = re.compile(r"^(S\..*|\.#lk.*|.*\.lock|random_seed)$")      # what gpg only needs while it runs
+with_keys = True
+REBUILT = {"node_modules", ".venv", "venv", "__pycache__", ".tox", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".gradle", ".cache"}
+APART = {"Backups", ".local/share/Trash", ".hyprdots-restore"}
+
+
+class Problem(Exception): pass
+def run(*words, **more):
+    try: return subprocess.run(words, capture_output=True, text=True, errors="replace", timeout=more.pop("timeout", 20), **more)
+    except (OSError, subprocess.TimeoutExpired): return subprocess.CompletedProcess(words, 1, "", "")
+def full(path): return path if path.startswith("/") else f"{HOME}/{path}"
+def short(path):
+    path = os.path.normpath(path)
+    return os.path.relpath(path, HOME) if path.startswith(HOME + "/") else path
+def matches(path, patterns): return any(fnmatch.fnmatchcase(path, p) for p in patterns)
+plain = sys.stdout.isatty()        # somebody reads it, not the settings
+def tell(**what):
+    if not plain: print(json.dumps(what, ensure_ascii=False), flush=True)
+    elif what.get("total"): print(f"\r{dict(save='Packing', check='Checking', restore='Reading')[what['step']]} {what['done'] * 100 // what['total']}% ", end="", flush=True)
+
+
+# ---------------------------------------------------------------- what is chosen
+def load():
+    try:
+        with open(KEPT) as f: data = json.load(f)
+    except (OSError, ValueError): data = {}
+    global with_keys
+    with_keys = "keys" not in data.get("off", [])
+    data.setdefault("remind", 14); data.setdefault("cloud", ""); data.setdefault("off", []); data.setdefault("files", {})
+    if "rules" not in data:      # the first time: what lies in the home folder, but not what is on a server anyway
+        names = top()
+        data["rules"] = {n: True for n in names if not n.startswith(".") and n != "Downloads" and n not in APART and not n.startswith("Restored") and git(full(n)) != "Pushed to its server"}
+        data["seen"] = names
+    return data
+def keep(data):
+    os.makedirs(os.path.dirname(KEPT), exist_ok=True)
+    with open(KEPT + ".new", "w") as f: json.dump(data, f, indent=1, ensure_ascii=False)
+    os.replace(KEPT + ".new", KEPT)
+def top(): return sorted(os.listdir(HOME))
+
+
+def rebuilt(path):
+    name = os.path.basename(path)
+    return name in REBUILT or name == "target" and os.path.exists(os.path.join(os.path.dirname(full(path)), "Cargo.toml"))
+def locked(path):
+    """at any depth, so also in a copy of an old home folder"""
+    name = os.path.basename(path)
+    if name in PATHS["keys"] and (path == name or not with_keys): return True      # those of the home folder belong to the group
+    return any(fnmatch.fnmatchcase(path, p) or fnmatch.fnmatchcase(path, "*/" + p) if "/" in p else fnmatch.fnmatchcase(name, p) for p in LOCKED)
+def reason(path, head=b""):
+    """why a file stays out, or nothing"""
+    name = os.path.basename(path)
+    if LOGIN.match(name) or LOGIN_INSIDE.search(head): return "holds a login"
+    if not with_keys and (KEY.match(name) or KEY_INSIDE.search(head)): return "holds a password or key"
+    return ""
+def closed(path): return path in APART or locked(path) or any(path.startswith(p + "/") for p in APART)
+def wanted(path, rules):
+    """the nearest rule above it counts"""
+    p = path
+    while p and p != "/":
+        if p in rules: return rules[p]
+        if rebuilt(p): return False
+        p = os.path.dirname(p)
+    return False
+
+
+def git(path):
+    """for a git repository, whether all of it is on a server"""
+    if not os.path.exists(path + "/.git"): return ""
+    ask = lambda *w: run("git", "-C", path, "-c", "core.fsmonitor=false", *w, timeout=8)
+    if not ask("remote").stdout.strip(): return "Not on a server"
+    if ask("status", "--porcelain").stdout.strip() or ask("log", "--branches", "--not", "--remotes", "--oneline", "-1").stdout.strip(): return "Not all pushed"
+    return "Pushed to its server"
+
+
+def walk(path, rules, skipped=None):
+    """every file, folder and link below that is chosen, as path and stat"""
+    def go(p, on):
+        if closed(p):
+            if on and locked(p) and skipped is not None and not (with_keys and p in PATHS["keys"]): skipped.append([p, "holds passwords or history"])
+            return
+        try: s = os.lstat(full(p))
+        except OSError: return
+        on = rules[p] if p in rules else False if rebuilt(p) else on
+        folder = os.path.isdir(full(p)) and not os.path.islink(full(p))
+        if folder:
+            if not on and not any(r.startswith(p + "/") for r in rules): return
+            if on: yield p, s
+            try: names = sorted(os.listdir(full(p)))
+            except OSError:
+                if skipped is not None: skipped.append([p, "cannot be read"])
+                return
+            for n in names: yield from go(f"{p}/{n}", on)
+        elif on and (os.path.isfile(full(p)) or os.path.islink(full(p))):
+            if why := reason(p):
+                if skipped is not None: skipped.append([p, why])
+            else: yield p, s
+    yield from go(path, wanted(os.path.dirname(path), rules) if os.path.dirname(path) else False)
+def roots(rules):
+    """where to begin, without anything twice"""
+    out = []
+    for r in sorted(rules):
+        if not any(r.startswith(o + "/") for o in out): out.append(r)
+    return out
+def chosen(data, skipped=None):
+    for r in roots(data["rules"]): yield from walk(r, data["rules"], skipped)
+
+
+def weigh(path):
+    total = 0
+    stack = [path]
+    while stack:
+        try:
+            with os.scandir(stack.pop()) as items:
+                for i in items:
+                    try:
+                        if i.is_dir(follow_symlinks=False): stack.append(i.path)
+                        else: total += i.stat(follow_symlinks=False).st_size
+                    except OSError: pass
+        except NotADirectoryError: return os.lstat(path).st_size
+        except OSError: pass
+    return total
+
+
+def folder(path):
+    data, items = load(), []
+    base = short(path) if path else ""
+    names = os.listdir(full(base) if base else HOME)
+    if not base: names += [r for r in data["rules"] if r.startswith("/")]
+    for n in names:
+        p = n if not base else f"{base}/{n}"
+        where = full(p)
+        if p in APART or not os.path.lexists(where): continue
+        on, below = wanted(p, data["rules"]), [v for r, v in data["rules"].items() if r.startswith(p + "/")]
+        is_folder = os.path.isdir(where) and not os.path.islink(where)
+        secret = locked(p) or not is_folder and bool(reason(p))
+        items.append({"path": p, "name": p if p.startswith("/") else n, "folder": is_folder, "size": weigh(where), "hidden": n.startswith("."),
+                      "state": "locked" if secret else "part" if any(v != on for v in below) else "on" if on else "off",
+                      "new": not base and not n.startswith((".", "/", "Restored")) and n not in data["seen"] and p not in data["rules"],
+                      "note": "With the keys" if with_keys and p in PATHS["keys"] else "Passwords or history" if secret else "Key or password" if not is_folder and KEY.match(n) else "Can be rebuilt" if rebuilt(p) else git(where) if is_folder else ""})
+    return sorted(items, key=lambda i: -i["size"])
+
+
+def choose(path, on):
+    path = os.path.normpath(full(path))
+    data, p = load(), short(os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path)))      # by its real name: a detour must not lead past the locked folders
+    if with_keys and p in PATHS["keys"]: raise Problem("This is in the backup already, with the keys")
+    if closed(p): raise Problem("This holds passwords, it is never packed")
+    if not os.path.lexists(full(p)): raise Problem("This is not there")
+    if (HOME + "/").startswith(full(p).rstrip("/") + "/"): raise Problem("Choose a folder in it, not all of it")
+    data["rules"] = {r: v for r, v in data["rules"].items() if not r.startswith(p + "/") and r != p}
+    if wanted(p, data["rules"]) != on: data["rules"][p] = on
+    keep(data)
+
+
+# ---------------------------------------------------------------- settings, by group
+def shared(group):
+    """its files in the home folder"""
+    for pattern in PATHS.get(group, []):
+        for path in sorted(glob.glob(f"{HOME}/{pattern}")):
+            for where, _, names in os.walk(path) if os.path.isdir(path) else [(os.path.dirname(path), [], [os.path.basename(path)])]:
+                if "/.git" in where + "/": continue
+                for n in sorted(names):
+                    p = short(f"{where}/{n}")
+                    if os.path.isfile(full(p)) and not (PASSING.match(n) if group == "keys" else LOGIN.match(n) or KEY.match(n)): yield p
+
+
+def firefox():
+    """the bookmarks as a page that every browser can import. The passwords lie next to them and are not touched"""
+    found = [p for base in (".config/mozilla/firefox", ".mozilla/firefox") for p in glob.glob(f"{HOME}/{base}/*/places.sqlite")]
+    if not found: return b""
+    with tempfile.TemporaryDirectory(dir=RUN) as d:
+        source = max(found, key=os.path.getmtime)
+        for end in ("", "-wal"):
+            if os.path.exists(source + end): shutil.copy(source + end, f"{d}/places.sqlite{end}")
+        db = sqlite3.connect(f"{d}/places.sqlite")
+        try: rows = db.execute("SELECT b.id, b.type, b.parent, b.title, p.url FROM moz_bookmarks b LEFT JOIN moz_places p ON p.id = b.fk ORDER BY b.parent, b.position").fetchall()
+        except sqlite3.Error: return b""
+        finally: db.close()
+    children, count = {}, 0
+    for i, kind, parent, title, url in rows: children.setdefault(parent, []).append((i, kind, title or "", url or ""))
+    names = {"menu": "Bookmarks menu", "toolbar": "Bookmarks toolbar", "unfiled": "Other bookmarks", "mobile": "Mobile bookmarks"}
+    def draw(parent, depth):
+        nonlocal count
+        out = []
+        for i, kind, title, url in children.get(parent, []):
+            if kind == 1 and re.match(r"(https?|ftp|file|about|javascript):", url):
+                count += 1
+                url = re.sub(r"^(\w+://)[^/@\s]+:[^/@\s]+@", r"\1", url)      # a password in the address
+                out.append(f'{"  " * depth}<DT><A HREF="{escape(url)}">{escape(title or url)}</A>')
+            elif kind == 2 and title != "tags":
+                inner = draw(i, depth + 1)
+                if inner: out += [f'{"  " * depth}<DT><H3>{escape(names.get(title, title))}</H3>', f'{"  " * depth}<DL><p>', *inner, f'{"  " * depth}</DL><p>']
+        return out
+    lines = draw(next((i for i, _, parent, _, _ in rows if parent == 0), 1), 1)
+    return ("<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">\n<TITLE>Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n" + "\n".join(lines) + "\n</DL><p>\n").encode() if count else b""
+
+
+def read(path):
+    try:
+        with open(path, errors="replace") as f: return f.read()
+    except OSError: return ""
+def packed(group):
+    """what a group puts in: name and bytes, or name and None for a file as it is"""
+    if group == "programs":
+        yield "packages", run("pacman", "-Qqen").stdout.encode(); yield "aur", run("pacman", "-Qqem").stdout.encode()
+    if group == "theme" and (conf := read(f"{HOME}/{CONF}")):
+        yield CONF, "".join(l + "\n" for l in conf.splitlines() if not NOT_THEME.match(l)).encode()
+    if group == "calendar" and (book := read(f"{HOME}/{BOOK}")):
+        try: found = json.loads(book)
+        except ValueError: found = {}
+        for e in found.get("list", []):
+            for k in ("url", "etag", "failed", "updated"): e.pop(k, None)      # some addresses are as good as a password
+        yield BOOK, json.dumps(found, indent=1, ensure_ascii=False).encode()
+    if group == "power" and (limit := read("/var/lib/battery-charge-limit/limit").strip()): yield "charge", limit.encode()
+    if group == "git":
+        who = {k: run("git", "config", "--global", k).stdout.strip() for k in ("user.name", "user.email")}
+        if any(who.values()): yield "git", json.dumps(who).encode()
+    if group == "bookmarks" and (page := firefox()): yield "bookmarks.html", page
+    for p in shared(group): yield p, None
+def there(group):
+    if group in ("programs", "git", "keys"): return True
+    if group == "bookmarks": return bool(glob.glob(f"{HOME}/.config/mozilla/firefox/*/places.sqlite") + glob.glob(f"{HOME}/.mozilla/firefox/*/places.sqlite"))
+    return next(shared(group), None) is not None or group == "theme" and os.path.exists(f"{HOME}/{CONF}")
+
+
+# ---------------------------------------------------------------- the encrypted file
+class Gpg:
+    """gpg with a folder of its own in memory, so it neither uses nor remembers anything"""
+    def __enter__(self):
+        self.home = tempfile.mkdtemp(prefix="hyprdots-gpg-", dir=RUN); self.running = []
+        return self
+    def start(self, password, *words, stdin, stdout):
+        r, w = os.pipe()
+        p = subprocess.Popen(["gpg", "--homedir", self.home, "--batch", "--no-tty", "--quiet", "--no-symkey-cache", "--pinentry-mode", "loopback", "--passphrase-fd", str(r), *words], stdin=stdin, stdout=stdout, stderr=subprocess.PIPE, pass_fds=(r,), env={**os.environ, "LC_ALL": "C"})
+        os.close(r); os.write(w, password.encode() + b"\n"); os.close(w)
+        self.running.append(p)
+        return p
+    def __exit__(self, *_):
+        for p in self.running:
+            if p.poll() is None: p.kill()
+        run("gpgconf", "--homedir", self.home, "--kill", "all")
+        shutil.rmtree(self.home, ignore_errors=True)
+
+
+class Steady(io.RawIOBase):
+    """a file of exactly the size it had when it was looked up, even if somebody writes to it meanwhile"""
+    def __init__(self, file, size, seen): self.file, self.left, self.seen, self.hash, self.changed = file, size, seen, hashlib.sha256(), False
+    def read(self, n=-1):
+        n = self.left if n < 0 else min(n, self.left)
+        data = self.file.read(n) if n else b""
+        if len(data) < n: self.changed = True; data += b"\0" * (n - len(data))
+        self.left -= n; self.hash.update(data); self.seen(n)
+        return data
+
+
+def progress(total, step):
+    state = {"done": 0, "said": 0.0}
+    def seen(n):
+        state["done"] += n
+        if time.time() - state["said"] > 0.25:
+            state["said"] = time.time(); tell(step=step, done=state["done"], total=total)
+    return seen
+
+
+def opened(path, password, use):
+    """decrypts and unpacks it, and gives the archive to use(tar). Whatever use() did counts only when this comes back"""
+    if not os.path.isfile(path): raise Problem("This file is not there")
+    with Gpg() as gpg, open(path, "rb", buffering=0) as source:      # gpg goes on reading where this stands
+        if source.read(2) == b"\x1f\x8b": raise Problem("This is an older backup without a password. It can be restored in a terminal: backup restore <file>")
+        source.seek(0)
+        g = gpg.start(password, "--decrypt", stdin=source, stdout=subprocess.PIPE)
+        z = subprocess.Popen(["zstd", "-dc", "-q"], stdin=g.stdout, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL); g.stdout.close()
+        gpg.running.append(z)
+        try:
+            with tarfile.open(fileobj=z.stdout, mode="r|") as tar: result = use(tar)
+            if result == "enough": return
+            while z.stdout.read(1 << 20): pass
+            good = z.wait() == 0
+        except (tarfile.TarError, OSError, EOFError, ValueError) as e:
+            if isinstance(e, OSError) and e.errno == 28: raise Problem("There is not enough space")
+            good = False
+        z.stdout.close()
+        said = g.stderr.read().decode(errors="replace"); code = g.wait()
+        if "ad session key" in said or "ad passphrase" in said: raise Problem("The password is wrong")
+        if "no valid OpenPGP" in said: raise Problem("This is not a backup")
+        if code or not good: raise Problem("The file is damaged or not complete")
+
+
+HOWTO = """How to open a backup
+====================
+
+Without the password nobody can open it, not even you. In the commands, put the
+name of your file in place of backup-2026-01-01.tar.zst.gpg.
+
+
+Arch Linux, with everything put back
+------------------------------------
+
+    sudo pacman -S git
+    git clone https://github.com/sayakdattagupta/hyprdots.git ~/hyprdots
+    cd ~/hyprdots
+    ./setup /path/to/backup-2026-01-01.tar.zst.gpg
+
+A fresh Arch has no browser to download the file with. Bring it on a USB drive,
+or run ./setup without a file first, restart, log in, download the file and run
+./setup with it then.
+
+
+Any other Linux
+---------------
+
+Needs gpg, zstd and tar.
+
+    mkdir restored
+    gpg --decrypt backup-2026-01-01.tar.zst.gpg | tar --zstd -x -C restored
+
+
+macOS
+-----
+
+Needs Homebrew (https://brew.sh).
+
+    brew install gnupg zstd
+    mkdir restored
+    gpg --pinentry-mode loopback --decrypt backup-2026-01-01.tar.zst.gpg | zstd -d | tar -x -C restored
+
+
+Windows
+-------
+
+Decrypt it with Gpg4win (https://gpg4win.org), then unpack it with 7-Zip 24 or
+newer (https://7-zip.org). Names with characters like : or ? may cause trouble.
+
+
+Android
+-------
+
+With Termux (https://termux.dev), and the file in the downloads of the phone:
+
+    termux-setup-storage
+    pkg install gnupg zstd tar
+    cd ~/storage/downloads
+    mkdir restored
+    gpg --pinentry-mode loopback --decrypt backup-2026-01-01.tar.zst.gpg | zstd -d | tar -x -C restored
+
+Or decrypt it with OpenKeychain and unpack it with ZArchiver.
+
+
+What is in it
+-------------
+
+    files/       your folders, as they were in your home folder
+    outside/     folders from elsewhere
+    settings/    settings by group:
+                 programs/packages          the list of installed programs
+                 bookmarks/bookmarks.html   can be imported in any browser
+                 keys/                      .ssh and .gnupg (hidden folders)
+"""
+
+
+def shortest(): return WITH_KEYS if with_keys else SHORTEST
+
+
+def save(password):
+    data, skipped, members, keys = load(), [], [], []
+    if len(password) < shortest(): raise Problem(f"The password needs at least {shortest()} characters")
+    tell(step="look", done=0, total=0)
+    for p, s in chosen(data, skipped):
+        if os.path.isfile(full(p)) and not os.path.islink(full(p)):
+            try:
+                with open(full(p), "rb") as f: head = f.read(4096)
+            except OSError: skipped.append([p, "cannot be read"]); continue
+            if why := reason(p, head): skipped.append([p, why]); continue
+            if KEY.match(os.path.basename(p)) or KEY_INSIDE.search(head): keys.append(p)
+        members.append((("outside" + p) if p.startswith("/") else "files/" + p, full(p), None, s))
+    groups = [g for g, _ in GROUPS if g not in data["off"]]
+    day, made_points = time.strftime("%Y-%m-%d"), []
+    if "programs" in groups:      # the versions, for going back on this laptop
+        before = set(glob.glob(POINTS + "/*.txt"))
+        run(BIN + "/updates", "save", f"Backup {day}")
+        for new in set(glob.glob(POINTS + "/*.txt")) - before:
+            made_points.append(os.path.basename(new))
+            members.append(("settings/programs/point/" + os.path.basename(new), new, None, os.lstat(new)))
+    try: pack(password, data, groups, members, skipped, keys, day, made_points)
+    except BaseException:
+        for p in made_points: os.unlink(f"{POINTS}/{p}")
+        raise
+
+
+def pack(password, data, groups, members, skipped, keys, day, made_points):
+    here = []
+    for g in groups:
+        count = len(members)
+        for name, text in packed(g):
+            if text is not None: members.append((f"settings/{g}/{name}", "", text, None)); continue
+            with open(full(name), "rb") as f:
+                head = f.read(4096)
+            if g == "keys": keys.append(name)
+            elif LOGIN_INSIDE.search(head) or KEY_INSIDE.search(head): skipped.append([name, "holds a password or key"]); continue
+            members.append((f"settings/{g}/{name}", full(name), None, os.lstat(full(name))))
+        if len(members) > count: here.append(g)
+    size = lambda m: len(m[2]) if m[2] is not None else m[3].st_size if os.path.isfile(m[1]) and not os.path.islink(m[1]) else 0
+    total = sum(size(m) for m in members)
+    os.makedirs(PLACE, exist_ok=True)
+    if shutil.disk_usage(PLACE).free < total + (200 << 20): raise Problem("There is not enough space for this backup")
+    name = f"backup-{day}.tar.zst.gpg"; n = 1
+    while os.path.exists(f"{PLACE}/{name}"): n += 1; name = f"backup-{day}-{n}.tar.zst.gpg"
+    part, made = f"{PLACE}/.{name}.part", {}
+    manifest = {"format": FORMAT, "time": int(time.time()), "groups": here, "size": total, "skipped": skipped,
+                "files": [[m[0], size(m), os.path.isdir(m[1]) and not os.path.islink(m[1])] for m in members if not m[0].startswith("settings/")]}
+    try:
+        with Gpg() as gpg, open(part, "wb") as target:
+            z = subprocess.Popen(["zstd", "-9", "-T0", "-c", "-q"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+            gpg.running.append(z)
+            g = gpg.start(password, "--symmetric", "--cipher-algo", "AES256", "--s2k-mode", "3", "--s2k-digest-algo", "SHA512", "--s2k-count", "65011712", "--compress-algo", "none", "--output", "-", stdin=z.stdout, stdout=target)
+            z.stdout.close()
+            seen = progress(total, "save")
+            with tarfile.open(fileobj=z.stdin, mode="w|", format=tarfile.PAX_FORMAT, bufsize=1 << 18) as tar:
+                def put(name, text):
+                    info = tarfile.TarInfo(name); info.size, info.mtime, info.mode = len(text), int(time.time()), 0o600
+                    made[name] = hashlib.sha256(text).digest(); tar.addfile(info, io.BytesIO(text))
+                put("manifest.json", json.dumps(manifest, ensure_ascii=False).encode())
+                for arc, path, text, _ in members:
+                    if text is not None: put(arc, text); seen(len(text)); continue
+                    try:
+                        s = os.lstat(path); info = tar.gettarinfo(path, arc)
+                        if info is None: continue
+                        if info.islnk(): info.type, info.linkname, info.size = tarfile.REGTYPE, "", s.st_size      # each stands for itself
+                        if not info.isreg(): tar.addfile(info); made[arc] = None; continue
+                        source = open(path, "rb")
+                    except OSError: skipped.append([short(path), "was gone or cannot be read"]); continue
+                    with source:
+                        steady = Steady(source, info.size, seen); tar.addfile(info, steady)
+                        made[arc] = steady.hash.digest()
+                        if steady.changed: skipped.append([short(path), "changed while it was read"])
+            z.stdin.close()
+            if z.wait() or g.wait(): raise Problem("The file could not be written: " + (g.stderr.read().decode(errors="replace").strip().split("\n")[-1] or "zstd failed"))
+            target.flush(); os.fsync(target.fileno())
+        compare(part, password, total, made)
+    except BrokenPipeError: raise Problem("The file could not be written")
+    except OSError as e: raise Problem("There is not enough space for this backup" if e.errno == 28 else str(e))
+    finally:
+        if sys.exc_info()[0] and os.path.exists(part): os.unlink(part)
+    os.rename(part, f"{PLACE}/{name}")
+    with open(PLACE + "/HOW-TO-OPEN.txt", "w") as f: f.write(HOWTO)
+    now = load()      # somebody may have chosen something meanwhile
+    points = [*now.get("points", []), *made_points]
+    for old in points[:-3]:
+        if os.path.exists(f"{POINTS}/{old}"): os.unlink(f"{POINTS}/{old}")
+    now["points"], now["seen"] = points[-3:], sorted(set(now.get("seen", [])) | set(top()))
+    now["files"][name] = {"time": manifest["time"], "uploaded": 0, "content": total}
+    ours = sorted((f for f in now["files"] if os.path.exists(f"{PLACE}/{f}")), key=lambda f: now["files"][f]["time"])
+    for old in ours[:-KEEP]: run("gio", "trash", f"{PLACE}/{old}")
+    now["files"] = {f: v for f, v in now["files"].items() if os.path.exists(f"{PLACE}/{f}")}
+    now["skipped"] = skipped
+    keep(now)
+    with open(STATE + "/hyprdots/last-backup", "w") as f: f.write(str(manifest["time"]))
+    tell(step="done", file=f"{PLACE}/{name}", size=os.path.getsize(f"{PLACE}/{name}"), skipped=skipped, keys=keys)
+    if plain: print(f"\rSaved and checked: {PLACE}/{name}", *(f"With a key or password: {p}" for p in keys), *(f"Left out: {p} ({why})" for p, why in skipped), sep="\n")
+
+
+def compare(path, password, total, made):
+    left = dict(made); seen = progress(total, "check")
+    def use(tar):
+        for m in tar:
+            if m.name not in left: raise ValueError(m.name)
+            want = left.pop(m.name)
+            if not m.isreg(): continue
+            got, f = hashlib.sha256(), tar.extractfile(m)
+            while data := f.read(1 << 20): got.update(data); seen(len(data))
+            if got.digest() != want: raise ValueError(m.name)
+    opened(path, password, use)
+    if left: raise Problem("The backup is not complete: " + next(iter(left)))
+
+
+def check(path, password):
+    found = {}
+    def use(tar):
+        first = tar.next()
+        if not first or first.name != "manifest.json": raise ValueError
+        found.update(json.load(tar.extractfile(first)))
+        seen, files = progress(found["size"], "check"), 0
+        for m in tar:
+            if m.isreg() and m is not first:      # it comes by once more, but a stream cannot go back
+                f = tar.extractfile(m); files += 1
+                while data := f.read(1 << 20): seen(len(data))
+        found["count"] = files
+    opened(path, password, use)
+    tell(step="done", time=found["time"], files=found["count"])
+    if plain: print(f"\rComplete, from {time.strftime('%d %B %Y', time.localtime(found['time']))}")
+
+
+def look(path, password):
+    found = {}
+    def use(tar):
+        first = tar.next()
+        if not first or first.name != "manifest.json": raise ValueError
+        found.update(json.load(tar.extractfile(first)))
+        return "enough"
+    opened(path, password, use)
+    if found.get("format", 0) > FORMAT: raise Problem("This backup was made by a newer version of hyprdots")
+    os.makedirs(os.path.dirname(LOOKED), exist_ok=True)
+    with open(LOOKED, "w") as f: json.dump({**found, "path": path}, f)
+    tell(time=found["time"], size=found["size"], groups=[{"id": g, "title": t} for g, t in GROUPS if g in found["groups"]], items=inside(""))
+
+
+def inside(base):
+    """one folder of the file that was opened, like folder()"""
+    try:
+        with open(LOOKED) as f: files = json.load(f)["files"]
+    except (OSError, ValueError): raise Problem("Open the backup again")
+    out = {}
+    for arc, size, is_folder in files:
+        p = arc.removeprefix("files/") if arc.startswith("files/") else arc.removeprefix("outside")
+        if base:
+            if not p.startswith(base + "/"): continue
+            name = p[len(base) + 1:].split("/")[0]; key = f"{base}/{name}"
+        elif p.startswith("/"): key = name = p if not any(p.startswith(o + "/") for o in out) else next(o for o in out if p.startswith(o + "/"))
+        else: key = name = p.split("/")[0]
+        e = out.setdefault(key, {"path": key, "name": name, "folder": False, "size": 0})
+        e["size"] += size; e["folder"] = e["folder"] or is_folder or p != key
+    return sorted(out.values(), key=lambda i: -i["size"])
+
+
+# ---------------------------------------------------------------- restoring
+def restore(path, password, what, setup=False):
+    global plain
+    plain = plain or setup
+    if what: groups, picked = {w[9:] for w in what if w.startswith("settings:")}, {w.removeprefix("-"): not w.startswith("-") for w in what if not w.startswith("settings:")}
+    else: groups, picked = {g for g, _ in GROUPS}, None
+    def taken(p):
+        while p and p != "/":
+            if p in picked: return picked[p]
+            p = os.path.dirname(p)
+        return False
+    stage = tempfile.mkdtemp(prefix=".restored-", dir=HOME)
+    count = {"files": 0}
+    def use(tar):
+        first = tar.next()
+        if not first or first.name != "manifest.json": raise ValueError
+        manifest = json.load(tar.extractfile(first))
+        if manifest["format"] > FORMAT: raise Problem("This backup was made by a newer version of hyprdots")
+        if shutil.disk_usage(HOME).free < manifest["size"] + (200 << 20): raise Problem("There is not enough space")
+        seen = progress(manifest["size"], "restore")
+        for m in tar:
+            seen(m.size)
+            kind, _, rest = m.name.partition("/")
+            if kind == "settings":
+                if rest.split("/")[0] not in groups: continue
+            elif kind in ("files", "outside"):
+                p = rest if kind == "files" else "/" + rest
+                if picked is not None and not taken(p): continue
+                count["files"] += m.isreg()
+            else: continue
+            if m.isdir(): m.mode |= 0o700
+            tar.extract(m, stage, filter="tar")
+    try:
+        opened(path, password, use)
+        place, notes = "", []
+        files = [d for d in ("files", "outside") if os.path.isdir(f"{stage}/{d}")]
+        if setup and "files" in files:      # a new system: what is not there yet goes to its own place
+            merge(f"{stage}/files", HOME)
+            if not os.listdir(f"{stage}/files"): files.remove("files")
+        settings = f"{stage}/settings"
+        if os.path.exists(f"{settings}/bookmarks/bookmarks.html"): files.append("bookmarks")
+        if files:
+            place = spot()
+            if "files" in files:
+                for f in os.listdir(f"{stage}/files"): os.rename(f"{stage}/files/{f}", f"{place}/{f}")
+            if "outside" in files: os.rename(f"{stage}/outside", f"{place}/outside")
+            if "bookmarks" in files: os.rename(f"{settings}/bookmarks/bookmarks.html", f"{place}/Firefox bookmarks.html"); notes.append("Import the bookmarks in Firefox: Bookmarks, Manage bookmarks, Import and backup")
+        if os.path.isdir(settings + "/keys"):
+            both = keys_back(settings + "/keys", notes)
+            if both:      # never over a key that is here
+                place = place or spot()
+                for p in both: os.makedirs(os.path.dirname(f"{place}/Keys/{p}"), exist_ok=True); os.rename(f"{settings}/keys/{p}", f"{place}/Keys/{p}")
+                notes.append(f"Other keys are here already and were kept. Those from the backup are in {place}/Keys".replace(HOME, "~"))
+            shutil.rmtree(settings + "/keys")
+        missing = back(settings, setup, notes) if os.path.isdir(settings) else []
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+    if plain:
+        print("\rRestored" + (f" to {place}" if place else ""), *notes, sep="\n")
+        if missing and not setup: print(f"{len(missing)} programs are missing here. Install them with: backup programs")
+    else: tell(step="done", place=place, files=count["files"], notes=notes, missing=missing)
+
+
+def spot():
+    """a folder for what comes back"""
+    place = HOME + "/Restored"; n = 1
+    while os.path.exists(place): n += 1; place = f"{HOME}/Restored {n}"
+    os.mkdir(place)
+    return place
+
+
+def keys_back(base, notes):
+    """puts in place what is not here yet, and says what is here in another form"""
+    both, ring = [], os.path.isdir(HOME + "/.gnupg")
+    gpg = lambda home, *w, **more: subprocess.run(["gpg", "--homedir", home, "--batch", "--quiet", *w], capture_output=True, timeout=60, **more)
+    if ring and os.path.isdir(base + "/.gnupg"):      # gpg makes a list of its own at once, so the keys are added to that
+        os.chmod(base + "/.gnupg", 0o700)
+        try:
+            public, trust = gpg(base + "/.gnupg", "--export").stdout, gpg(base + "/.gnupg", "--export-ownertrust").stdout
+            if public: gpg(HOME + "/.gnupg", "--import", input=public); gpg(HOME + "/.gnupg", "--import-ownertrust", input=trust)
+        except (OSError, subprocess.TimeoutExpired): notes.append("The GnuPG keys could not be added")
+        finally: run("gpgconf", "--homedir", base + "/.gnupg", "--kill", "all")
+    for where, _, names in os.walk(base):
+        for n in names:
+            source, p = f"{where}/{n}", os.path.relpath(f"{where}/{n}", base)
+            if os.path.islink(source) or not os.path.isfile(source) or not allowed("keys", p) or PASSING.match(n): continue
+            if ring and p.startswith(".gnupg/") and not p.startswith((".gnupg/private-keys-v1.d/", ".gnupg/openpgp-revocs.d/")): continue
+            target = f"{HOME}/{p}"
+            if os.path.lexists(target):
+                with open(source, "rb") as a, open(target, "rb") as b: same = a.read() == b.read()
+                if not same: both.append(p)
+                continue
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            shutil.copyfile(source, target); os.chmod(target, 0o600)
+    return both
+
+
+def merge(source, target):
+    """moves what is not there yet, and leaves the rest"""
+    for n in os.listdir(source):
+        s, t = f"{source}/{n}", f"{target}/{n}"
+        if not os.path.lexists(t): os.rename(s, t)
+        elif os.path.isdir(s) and os.path.isdir(t) and not os.path.islink(s) and not os.path.islink(t):
+            merge(s, t)
+            if not os.listdir(s): os.rmdir(s)
+
+
+def allowed(group, p):
+    """only to where this group keeps its things, whatever the file says"""
+    if ".." in p.split("/"): return False
+    return p in {"theme": [CONF], "calendar": [BOOK]}.get(group, []) or any(fnmatch.fnmatchcase(p, w) or p.startswith(w + "/") for w in PATHS.get(group, []))
+
+
+def back(settings, setup, notes):
+    old, missing = f"{STATE}/hyprdots/before-restore/{time.strftime('%Y-%m-%d-%H%M%S')}", []
+    kept = False
+    for group in os.listdir(settings):
+        base = f"{settings}/{group}"
+        for where, _, names in os.walk(base):
+            for n in names:
+                p, source = os.path.relpath(f"{where}/{n}", base), f"{where}/{n}"
+                if os.path.islink(source) or not allowed(group, p): continue
+                target = f"{HOME}/{p}"
+                if os.path.isfile(target):
+                    with open(target, "rb") as a, open(source, "rb") as b:
+                        if a.read() == b.read(): continue
+                    os.makedirs(os.path.dirname(f"{old}/{p}"), exist_ok=True); shutil.copy2(target, f"{old}/{p}"); kept = True
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                if p == CONF and os.path.isfile(target): source = theme(source, target)
+                if p == BOOK and os.path.isfile(target): source = calendars(source, target)
+                shutil.copyfile(source, target)
+                os.chmod(target, 0o700 if os.access(source, os.X_OK) else 0o600)
+        if group == "git":
+            for k, v in json.loads(read(base + "/git") or "{}").items():
+                if k in ("user.name", "user.email") and v: run("git", "config", "--global", k, v)
+        if group == "power" and re.fullmatch(r"\d{2,3}", limit := read(base + "/charge").strip()):
+            if setup: extra("charge", limit)
+            elif limit != read("/var/lib/battery-charge-limit/limit").strip(): run(BIN + "/charge", limit)
+        if group == "programs":
+            os.makedirs(POINTS, exist_ok=True)
+            for f in glob.glob(base + "/point/*.txt"):
+                if not os.path.exists(t := f"{POINTS}/{os.path.basename(f)}"): shutil.copyfile(f, t)
+            valid = lambda f: [w for w in read(f).split() if re.fullmatch(r"[A-Za-z0-9@_+][A-Za-z0-9@._+-]*", w)]
+            packages, aur = valid(base + "/packages"), valid(base + "/aur")
+            if setup: extra("packages", "\n".join(packages) + "\n"); extra("aur", "".join(a + "\n" for a in aur))
+            elif packages:
+                missing = run("pacman", "-T", *packages).stdout.split()
+                with open(f"{STATE}/hyprdots/restored-programs", "w") as f: f.write("\n".join(missing) + "\n")
+                gone = run("pacman", "-T", *aur).stdout.split() if aur else []
+                if gone: notes.append("From the AUR you had: " + " ".join(gone))
+    if kept: notes.append("Your settings from before are in " + old.replace(HOME, "~"))
+    if not setup:      # and use them
+        have = set(os.listdir(settings))
+        if "theme" in have and os.path.exists(f"{HOME}/.config/hyprdots/theme/apply.sh"):
+            run("fc-cache", timeout=60); run(f"{HOME}/.config/hyprdots/theme/apply.sh", timeout=60)
+        if "defaults" in have: run("update-mime-database", HOME + "/.local/share/mime"); run(BIN + "/defaults", "write")
+        if have & {"sleep", "sound"}: run("systemctl", "--user", "try-restart", "hyprdots-idle", "hyprdots-lid", "hyprdots-equaliser", "hyprdots-microphone")
+    return missing
+
+
+def extra(name, text):
+    os.makedirs(EXTRA, exist_ok=True)
+    with open(f"{EXTRA}/{name}", "w") as f: f.write(text)
+def theme(source, target):
+    """the values from the backup in the file that is here, so nothing that is new gets lost"""
+    values = {m[1]: line for line in read(source).splitlines() if (m := re.match(r"([A-Z0-9_]+)=", line)) and not NOT_THEME.match(line)}
+    out = [values.pop(m[1], line) if (m := re.match(r"([A-Z0-9_]+)=", line)) else line for line in read(target).splitlines()]
+    with open(source + ".new", "w") as f: f.write("\n".join(out + list(values.values())) + "\n")
+    return source + ".new"
+def calendars(source, target):
+    """an address that is still known here stays"""
+    try: new, old = json.loads(read(source)), {e["id"]: e for e in json.loads(read(target)).get("list", [])}
+    except (ValueError, KeyError): return source
+    for e in new.get("list", []):
+        for k in ("url", "etag", "updated"):
+            if k in old.get(e.get("id"), {}): e[k] = old[e["id"]][k]
+    with open(source + ".new", "w") as f: json.dump(new, f, indent=1, ensure_ascii=False)
+    return source + ".new"
+
+
+OLD = re.compile(r"^(\.config/(hyprdots|autostart|laptop-sleep\.conf|laptop-presets)|\.local/share/(hyprdots|applications/hyprdots-own-[^/]*\.desktop$|mime/packages/hyprdots-[^/]*\.xml$)|\.local/state/(laptop-menu|laptop-preset|quickshell/by-shell|hyprdots/(read-language|sound\.json))|\.hyprdots-restore)(/|$)")
+def restore_old(path):
+    """a file from before backups had a password"""
+    try:
+        with tarfile.open(path) as tar:
+            names = tar.getnames()
+            if CONF not in names: raise Problem("That is not a backup")
+            if any(not OLD.match(n) or ".." in n.split("/") for n in names): raise Problem("There are things in it that do not belong into a backup, so nothing was restored")
+            tar.extractall(HOME, filter="data")
+    except tarfile.TarError: raise Problem(f"{path} cannot be read")
+    run("update-mime-database", HOME + "/.local/share/mime")
+    print("Restored your settings")
+
+
+# ----------------------------------------------------------------
+def age(data):
+    """is it time for a new one? Only when something was changed since"""
+    last = max([v["time"] for v in data["files"].values()] or [int(read(STATE + "/hyprdots/last-backup").strip() or 0)])
+    days = int((time.time() - last) / 86400)
+    def changed():
+        for _, s in chosen(data):
+            if s.st_mtime > last: return True
+        return any(os.path.getmtime(full(p)) > last for g, _ in GROUPS if g not in data["off"] for p in shared(g))
+    newest = max(data["files"].values(), key=lambda v: v["time"], default=None)
+    return {"last": last, "days": days, "remind": data["remind"], "due": bool(data["remind"]) and (not last or days >= data["remind"] and changed()),
+            "here": bool(data["remind"]) and bool(newest) and not newest["uploaded"] and days >= 1}
+
+
+def secret():
+    if sys.stdin.isatty(): return getpass.getpass("Password of the backup: ")
+    return sys.stdin.readline().rstrip("\n")
+
+
+def main(a):
+    what, rest = a[0] if a else "", a[1:]
+    here = lambda p: os.path.abspath(os.path.expanduser(p))
+    if what == "save" and not rest:
+        password = secret()
+        if sys.stdin.isatty() and getpass.getpass("Once more: ") != password: raise Problem("These are not the same")
+        save(password)
+    elif what == "check" and len(rest) == 1: check(here(rest[0]), secret())
+    elif what == "look" and len(rest) == 1:
+        look(here(rest[0]), secret())
+        if plain: print(*(f"{i['size'] / 1e6:10.1f} MB  {i['path']}" for i in inside("")), sep="\n")
+    elif what == "restore" and rest:
+        setup = rest[0] == "--setup"
+        rest = rest[setup:]
+        if not rest: raise Problem("Which file?")
+        path = here(rest[0])
+        if not os.path.isfile(path): raise Problem("This file is not there")
+        with open(path, "rb") as f: old = f.read(2) == b"\x1f\x8b"
+        restore_old(path) if old else restore(path, secret(), rest[1:], setup)
+    elif what == "programs":
+        missing = run("pacman", "-T", *read(STATE + "/hyprdots/restored-programs").split()).stdout.split()
+        known = set(run("pacman", "-Slq").stdout.split())
+        missing = [m for m in missing if m in known]
+        if missing: subprocess.run(["sudo", "pacman", "-Syu", "--needed", *missing])
+        else: print("All of them are installed")
+        if os.environ.get("HYPRDOTS_WAIT"): input("\nEnter closes this window ")
+    elif what == "json":
+        data = load()
+        if not os.path.exists(KEPT): keep(data)
+        files = [{"path": f"{PLACE}/{n}", "name": n, "size": os.path.getsize(f"{PLACE}/{n}"), **v} for n, v in data["files"].items() if os.path.exists(f"{PLACE}/{n}")]
+        tell(groups=[{"id": g, "title": t, "on": g not in data["off"]} for g, t in GROUPS if there(g)], remind=data["remind"], cloud=data["cloud"], skipped=data.get("skipped", []),
+             files=sorted(files, key=lambda f: -f["time"]), shortest=shortest(),
+             found=[p for d in (PLACE, HOME + "/Downloads", HOME) for p in sorted(glob.glob(d + "/*.tar.zst.gpg"), reverse=True)])
+    elif what == "size":
+        data, skipped = load(), []
+        total = count = 0
+        for p, s in chosen(data, skipped):
+            if not os.path.isdir(full(p)): total += s.st_size; count += 1
+        for g, _ in GROUPS:
+            if g not in data["off"]: total += sum(os.path.getsize(full(p)) for p in shared(g))
+        loose = [n for n in top() if os.path.isdir(full(n)) and n not in APART and not wanted(n, data["rules"]) and git(full(n)) in ("Not on a server", "Not all pushed")]
+        tell(size=total, files=count, skipped=skipped, loose=loose)
+    elif what == "due": tell(**age(load()))
+    elif what == "folder" and len(rest) < 2: print(json.dumps(folder(rest[0] if rest else ""), ensure_ascii=False))
+    elif what == "inside" and len(rest) < 2: print(json.dumps(inside(rest[0] if rest else ""), ensure_ascii=False))
+    elif what == "close":
+        if os.path.exists(LOOKED): os.unlink(LOOKED)
+    elif what == "choose" and len(rest) == 2 and rest[1] in ("on", "off"): choose(here(rest[0]) if rest[0].startswith(("/", "~")) else rest[0], rest[1] == "on")
+    elif what == "set" and len(rest) == 2:
+        data, (name, value) = load(), rest
+        if name in dict(GROUPS) and value in ("on", "off"): data["off"] = [g for g in data["off"] if g != name] + ([name] if value == "off" else [])
+        elif name == "remind" and value.isdigit(): data["remind"] = int(value)
+        elif name == "cloud":
+            value = value.strip()
+            if value and "://" not in value: value = "https://" + value
+            if value and not re.fullmatch(r"https?://[^\s/@]+\.[^\s@]+", value): raise Problem("This is not a web address")
+            data["cloud"] = value
+        elif name == "uploaded" and value in data["files"]: data["files"][value]["uploaded"] = 0 if data["files"][value]["uploaded"] else int(time.time())
+        else: raise Problem("There is no such setting")
+        keep(data)
+    elif what == "copy" and len(rest) == 2:      # to a drive, given by its part
+        found = run(BIN + "/plugged", "open", rest[1], timeout=60)
+        place = found.stdout.strip()
+        if found.returncode or not os.path.isdir(place): raise Problem(found.stderr.strip().split("\n")[-1] or "The drive cannot be opened")
+        source = here(rest[0]); target = f"{place}/{os.path.basename(source)}"
+        if os.path.exists(target): raise Problem("It is on this drive already")
+        try:
+            shutil.copyfile(source, target + ".part")
+            with open(target + ".part", "rb") as f: os.fsync(f.fileno())
+            os.replace(target + ".part", target); shutil.copyfile(PLACE + "/HOW-TO-OPEN.txt", place + "/HOW-TO-OPEN.txt")
+        except OSError as e:
+            if os.path.exists(target + ".part"): os.unlink(target + ".part")
+            raise Problem("There is not enough space on the drive" if e.errno == 28 else "A file of this size does not fit on this kind of drive (FAT32)" if e.errno == 27 else "It could not be copied")
+        data = load()
+        if os.path.basename(source) in data["files"]: data["files"][os.path.basename(source)]["uploaded"] = int(time.time()); keep(data)
+    elif what == "delete" and len(rest) == 1:
+        path = here(rest[0])
+        if os.path.dirname(path) != PLACE or not re.fullmatch(r"backup-[\d-]+\.tar\.zst\.gpg", os.path.basename(path)): raise Problem("This is not a backup")
+        if run("gio", "trash", path).returncode: raise Problem("It could not be moved to the bin")
+    else:
+        with open(__file__) as f: sys.exit("".join(line[2:] for line in f.readlines()[1:8]))
+
+
+def ended(*_): raise SystemExit(143)      # so everything cleans up behind itself
+if __name__ == "__main__":
+    for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT): signal.signal(s, ended)
+    try: main(sys.argv[1:])
+    except Problem as e: sys.exit(str(e))
+    except EOFError: sys.exit("No password")

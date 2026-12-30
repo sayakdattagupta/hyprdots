@@ -20,6 +20,7 @@ my personal desktop for [hyprland](https://hypr.land) on arch, made using [quick
 - **capture**: screenshots, recordings of the screen or a single window, and copying text or qr codes from the screen
 - **keyboard**: every menu and window works without a mouse. `ctrl+/` shows the shortcuts of the one you are in
 - **laptop**: power presets with fan curves, a charge limit, battery history and touchpad gestures
+- **backup**: your files and settings in one compressed, encrypted file, for a cloud or a usb drive
 - **going back**: if an update breaks something, return to the package versions from before it
 
 ### install

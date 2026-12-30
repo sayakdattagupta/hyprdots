@@ -254,6 +254,8 @@ the first comment of each file, so you find the right one.
 
 | file | what it is |
 |---|---|
+| `BackupPage.qml` | choosing, making, checking and restoring a backup |
+| `BackupState.qml` | the backup that is running. goes on when the page is closed |
 | `BatteryPage.qml` | charge, history and health of the battery |
 | `BluetoothPage.qml` | the same list as in the bar. It only looks for new devices when asked, that can disturb the sound of what is connected |
 | `ChargeGraph.qml` | the charge over time. entries: [[time, percent, state]], the oldest first. The pointer shows a moment |
@@ -265,6 +267,7 @@ the first comment of each file, so you find the right one.
 | `EqBand.qml` | one band of the equaliser: drag it, or press Enter and use up and down |
 | `FanCurve.qml` | eight points to drag: temperature to the right, fan speed up. The red line is the least the firmware allows |
 | `FindList.qml` | a long list with a search field. items: [{ value, text, note, more }], more: only for the search |
+| `FolderTree.qml` | folders with a box in front of each, which can be on, off or partly on |
 | `FontsPage.qml` | a font and a size for each place. Without its own, a place follows the desktop |
 | `FormLine.qml` | a line inside a card: text on the left, what can be changed on the right |
 | `GesturesPage.qml` | what the fingers do on the touchpad. hypr/gestures.lua recognises them and says so here |

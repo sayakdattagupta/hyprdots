@@ -335,6 +335,7 @@ FloatingWindow {
                 // ---------------------------------------------------------------- look and animations, in their own files
                 DrivesPage { query: root.query }
                 UsagePage { query: root.query }
+                BackupPage { query: root.query }
                 UpdatesPage { query: root.query }
                 HistoryPage { query: root.query }
                 PointsPage { query: root.query }

@@ -15,7 +15,6 @@ Page {
         const words = what.split(" ")
         if (words[0] === "restart") Menus.confirm("Reboot?", () => Run.script("power", "reboot"))
         else if (words[0] === "page") Settings.show(words.slice(1).join(" "))
-        else if (words[0] === "backup") Run.task(["sh", "-c", '"$1" save; printf "\\nEnter closes this window "; read -r _', "sh", Run.root + "/bin/backup"])
         else if (words[0] === "log") Run.task(["journalctl", ...(words[1] === "user" ? ["--user"] : []), "-b", "-e", "-u", words[2]])
     }
 

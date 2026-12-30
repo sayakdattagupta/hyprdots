@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: ./setup [--show] [<file from "bin/backup save">]      a whole system, from a fresh Arch to the login screen
+# usage: ./setup [--show] [<backup file>]      a whole system, from a fresh Arch to the login screen
 #        ./setup [--show] <packages | services | laptop | login>    only one part
 # --show only prints what it would do. Asks for your password where it needs root. Can be run again at any time.
 set -euo pipefail
@@ -113,11 +113,12 @@ files() {
 
 case ${1:-} in
     packages|services|laptop|login) "$1" ;;
-    ""|*.tar.gz)
+    ""|*.gpg|*.tar.gz)
         if [[ ${1:-} ]]; then
             [[ -f $1 ]] || die "$1 is not there"
             title "Your settings"
-            if [[ $SHOW ]]; then echo "  would restore: $1"; else "$SRC/bin/backup" restore "$1"; fi
+            command -v python3 >/dev/null || root pacman -Syu --needed python
+            if [[ $SHOW ]]; then echo "  would restore: $1"; else "$SRC/bin/backup" restore --setup "$1"; fi
         fi
         packages; files; services; laptop; login
         [[ $SHOW || ! -d $EXTRA ]] || rm -r "$EXTRA"   # only what "backup restore" put there

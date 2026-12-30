@@ -195,7 +195,7 @@ playing on several devices is something else: a `combine-sink` that `bin/outputs
 | volume and brightness display | `osd/Osd.qml` | `brightness` | |
 | password window | `polkit/Password.qml` | | polkit |
 | settings window | `settings/SettingsWindow.qml`, the list on the left is in `settings/Settings.qml` | | |
-| settings: overview | `settings/OverviewPage.qml` | `system`, `backup` | systemd, `/sys` |
+| settings: overview | `settings/OverviewPage.qml` | `system` | systemd, `/sys` |
 | settings: wi-fi, bluetooth, security | `WifiPage.qml`, `BluetoothPage.qml`, `SecurityPage.qml`, what they know is in `NetState.qml`. the lists are the ones from the bar | `wifi`, `bluetooth`, `network` | networkmanager, bluez, firewalld, systemd-resolved |
 | settings: sharing | `SharingPage.qml`, `QrCode.qml` | `sharing` | networkmanager |
 | settings: screen | `SettingsWindow.qml`, `Screens.qml`, `KeepIt.qml` | `laptop`, `screens`, `screen-try`, `night` | hyprland, hyprsunset |
@@ -212,6 +212,7 @@ playing on several devices is something else: a `combine-sink` that `bin/outputs
 | settings: battery | `BatteryPage.qml`, `ChargeGraph.qml` | `battery`, `charge` | upower, `/sys` |
 | settings: monitor, graphics memory | `MonitorPage.qml`, `MemoryPage.qml` | `stats`, `laptop` | `/proc`, `/sys` |
 | settings: storage | `DrivesPage.qml`, `UsagePage.qml` | `storage` | udisks |
+| settings: backup | `BackupPage.qml`, `BackupState.qml`, `FolderTree.qml` | `backup` | tar, zstd, gpg |
 | settings: updates | `UpdatesPage.qml`, `HistoryPage.qml`, `PointsPage.qml`, `PlanCard.qml` | `updates` | pacman |
 | settings: theme, look, fonts, animations | `SettingsWindow.qml`, `LookPage.qml`, `FontsPage.qml`, `MotionPage.qml` | `look`, `theme-set`, `palettes`, `fonts`, `wallpaper` | `theme/apply.sh` |
 | settings: keybinds | `KeysPage.qml` | `keys` | hyprland |
@@ -241,6 +242,8 @@ parts that many others use: `shell/common/Theme.qml` (colours and sizes), `shell
 | your own looks, palettes, wallpapers | `~/.config/hyprdots/looks`, `theme/palettes`, `walls` |
 | calendars | `~/.local/share/hyprdots/calendars` |
 | restore points, waiting updates, held packages | `~/.local/state/hyprdots` |
+| what goes into a backup | `~/.local/state/hyprdots/backup.json` |
+| settings from before a backup was restored | `~/.local/state/hyprdots/before-restore` |
 | sleep and lid | `~/.config/laptop-sleep.conf` |
 | power presets | `~/.config/laptop-presets` |
 | last choices of the panels, reminders, notification list | `~/.local/state/quickshell/by-shell` |

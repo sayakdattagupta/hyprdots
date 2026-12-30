@@ -594,13 +594,19 @@ systemd-timedated. changing something asks for the password
 ### backup
 
 ```
-usage: backup save [--network] [<file>] | restore <file>
-  save packs what is yours and not in the repository: settings, looks, wallpapers, calendars, sleep and lid, power presets, charge limit
-  and the list of installed programs. --network adds Wi-Fi with its passwords, VPNs and the firewall, and asks for your password
-  restore puts it back, "setup <file>" does that on a new system
+usage: backup save                         packs what is chosen into one encrypted file in ~/Backups and reads it back to check it
+       backup check <file>                 is it complete, and is the password right?
+       backup look <file>                  what is in it. "inside [<folder>]" then lists its folders
+       backup restore <file> [<what>...]   everything, or only: <path>, -<path> for all but this, settings:<group>. Files go to ~/Restored
+       backup programs                     installs the programs from the restored backup that are missing
+       backup json | size | due | folder [<path>] | choose <path> on|off | set <group|remind|cloud|uploaded> <value> | delete <file>     for the settings
+The password is asked for, or is the first line of stdin. It is not kept anywhere. Keys can be switched off, saved logins are never packed
 ```
 
-a new personal file has to be added in `save` **and** to the pattern in `restore`
+`tar`, `zstd` and `gpg` (aes-256). files are in `files/`, settings in `settings/<group>/`, and `manifest.json` comes first, so `look` does not have to read all of it. progress is one line of json at a time
+
+- a new personal setting: add its path to `PATHS`. restoring only writes to these paths
+- what is never packed: `LOCKED` (folders), `LOGIN` (names of files) and `LOGIN_INSIDE` (what a file begins with). `KEY` and `KEY_INSIDE` are only packed with the group `keys`
 
 ## for tests
 

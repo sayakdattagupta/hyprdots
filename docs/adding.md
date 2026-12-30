@@ -181,7 +181,7 @@ bind("MOD + CTRL + G", "Clear the note", run(bin .. "note clear"))
 
 **6. install and look:** `./install.sh`, then `journalctl --user -u hyprdots-shell -b | tail`. if the bar does not come back, the last lines name the file and line. see [debugging](debugging.md).
 
-**7. finish it:** the note is something personal, so it belongs into the backup: `bin/backup` has a list of files in `save` **and** a pattern in `restore` that refuses everything else, both need it. then describe the new files in these documents, `docs/check.py` tells you which are missing.
+**7. finish it:** the note is something personal, so it belongs into the backup: add its path to a group in `PATHS` in `bin/backup`. then describe the new files in these documents, `docs/check.py` tells you which are missing.
 
 ## more recipes
 
@@ -221,5 +221,5 @@ add it to `packages`, so `setup` installs it and `install.sh` says when it is mi
 - [ ] it can be used without a mouse
 - [ ] it looks right with another palette and a round look (settings, theme)
 - [ ] the script does something sensible without arguments, with wrong ones, and when the program it needs is not there
-- [ ] what is personal is in the backup, in both places
+- [ ] what is personal is in the backup (`PATHS` in `bin/backup`)
 - [ ] `docs/check.py` finds nothing missing

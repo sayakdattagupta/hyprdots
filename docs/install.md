@@ -87,15 +87,18 @@ then it checks the hyprland config, restarts the shell, and tells you if the bar
 
 ## moving to a new system
 
+make a backup in the settings under `storage`, `backup`, and copy the file to a usb drive or a cloud ([what is in it](using.md#backup)). on the new system:
+
 ```sh
-~/.config/hyprdots/bin/backup save             # or: save --network
+git clone https://github.com/sayakdattagupta/hyprdots.git ~/hyprdots
+cd ~/hyprdots && ./setup ~/Downloads/backup-2026-01-01.tar.zst.gpg
 ```
 
-packs what is yours into one file: settings, looks, palettes, wallpapers, calendars, default and startup programs, sleep and lid, power presets, the charge limit and the list of installed programs. with `--network` also wi-fi with its passwords, vpns and the firewall. **it is not encrypted**, keep it private.
+it asks for the password of the backup, puts your files and settings in their places, and asks whether to install your other programs too. if a file exists already, the one from the backup goes to `~/Restored` instead.
 
-on the new system run `./setup <file>` instead of `./setup`. it asks whether to install your other programs too.
+a fresh arch has no browser to download the file with. bring it on a usb drive, or run `./setup` without a file first, restart, log in, download the file and run `./setup <file>` then.
 
-not in it: documents, browser profiles, settings of other programs.
+to set up again by hand: wi-fi, logins, keyboard language and time zone. they are not in a backup.
 
 ## on another laptop
 

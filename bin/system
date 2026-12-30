@@ -64,11 +64,11 @@ def attention():
     wall, now = net.get("firewall") or {}, net.get("net") or {}
     if wall.get("installed") and not wall.get("on") and now and run("nmcli", "-g", "connection.zone", "connection", "show", now.get("name", "")) != "home":
         out.append({"id": "firewall " + now.get("name", ""), "text": f"The firewall is off on {now.get('name', 'this network')}", "action": "page Security", "button": "Show"})
-    last = read(os.path.join(STATE, "last-backup"))
-    if not last.isdigit():
-        out.append({"id": "backup never", "text": "No backup of your settings yet", "action": "backup", "button": "Back up"})
-    elif time.time() - int(last) > 60 * 86400:
-        out.append({"id": f"backup {last}", "text": f"Last backup of your settings: {int((time.time() - int(last)) / 86400)} days ago", "action": "backup", "button": "Back up"})
+    kept = from_script("backup", "due")
+    if kept.get("due"):
+        out.append({"id": f"backup {kept['last']}", "text": f"Last backup: {kept['days']} days ago" if kept["last"] else "No backup yet", "action": "page Backup", "button": "Show"})
+    elif kept.get("here"):
+        out.append({"id": f"backup here {kept['last']}", "text": "The last backup is only on this laptop", "action": "page Backup", "button": "Show"})
     b = battery()
     if b and b["health"] and b["health"] < 70:
         out.append({"id": "battery", "text": f"The battery holds {b['health']}% of what it did when new", "action": "", "button": ""})

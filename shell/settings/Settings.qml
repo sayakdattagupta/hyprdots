@@ -14,7 +14,7 @@ Singleton {
         { name: "Overview", icon: "overview", pages: ["Overview", "Date and time"] }, { name: "Network", icon: "network", pages: ["Wi-Fi", "Bluetooth", "Sharing", "Security"] }, { name: "Screen", icon: "screen", pages: ["Screen"] }, { name: "Sound", icon: "sound", pages: ["Sound"] }, { name: "Programs", icon: "programs", pages: ["Default programs", "Startup", "Notifications"] },
         { name: "Devices", icon: "devices", pages: ["Connected", "Webcam", "Printing", "Scanning"] },
         { name: "Power", icon: "power", pages: ["Power", "Battery", "Sleep and lid"] }, { name: "Performance", icon: "memory", pages: ["Monitor", "Graphics memory"] },
-        { name: "Storage", icon: "storage", pages: ["Drives", "Usage"] }, { name: "Updates", icon: "updates", pages: ["Updates", "History", "Restore points"] },
+        { name: "Storage", icon: "storage", pages: ["Drives", "Usage", "Backup"] }, { name: "Updates", icon: "updates", pages: ["Updates", "History", "Restore points"] },
         { name: "Theme", icon: "theme", pages: ["Theme", "Look", "Fonts", "Animations"] },
         { name: "Controls", icon: "keys", pages: ["Pointer", "Gestures", "Keyboard", "Keybinds"] }]
     readonly property var group: groups.find(g => g.pages.includes(page)) ?? groups[0]
