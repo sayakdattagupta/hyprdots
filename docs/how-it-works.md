@@ -10,9 +10,9 @@ one idea explains most of it: **the shell only shows things, small scripts do th
 - [what happens when you click something](#what-happens-when-you-click-something)
 - [what happens when the theme changes](#what-happens-when-the-theme-changes)
 - [updates and going back](#updates-and-going-back)
+- [sound](#sound)
 - [which file does what](#which-file-does-what)
 - [where things are saved](#where-things-are-saved)
-- [repairing something](#repairing-something)
 
 ## the big picture
 
@@ -58,7 +58,7 @@ sequenceDiagram
     participant S as systemd
     participant Q as shell (qs)
     L->>H: starts it
-    H->>H: ~/.config/hypr/hyprland.lua loads<br/>keys, session, input, monitors, windows, look
+    H->>H: ~/.config/hypr/hyprland.lua loads<br/>keys, session, input, gestures,<br/>monitors, windows, look
     H->>S: start hyprland-session.target
     S->>S: hyprdots-session: gtk theme on
     S->>Q: hyprdots-shell: bar and menus
@@ -147,6 +147,18 @@ flowchart TB
 
 everything is in one file, `bin/updates`. it needs nothing but python and pacman, so it also works on a text console when the desktop does not start.
 
+## sound
+
+```mermaid
+flowchart LR
+    app["a program"] --> eq["equaliser<br/>hyprdots_eq"] --> out["the output in use"]
+    mic["the microphone in use"] --> noise["noise filter<br/>hyprdots_mic"] --> call["a call, a recording"]
+```
+
+both are filters of pipewire in a process of their own (`hyprdots-equaliser`, `hyprdots-microphone`), and only run when they are switched on. they are marked as `filter.smart`, so wireplumber puts them in front of whichever device is in use. the chosen device itself stays the same, so volume keys and menus do not notice. `bin/sound` writes their config and changes values while they run.
+
+playing on several devices is something else: a `combine-sink` that `bin/outputs` makes.
+
 ## which file does what
 
 | what you see | file in `shell/` | script in `bin/` | what it talks to |
@@ -190,9 +202,9 @@ everything is in one file, `bin/updates`. it needs nothing but python and pacman
 | settings: storage | `DrivesPage.qml`, `UsagePage.qml` | `storage` | udisks |
 | settings: updates | `UpdatesPage.qml`, `HistoryPage.qml`, `PointsPage.qml`, `PlanCard.qml` | `updates` | pacman |
 | settings: theme, look, fonts, animations | `SettingsWindow.qml`, `LookPage.qml`, `FontsPage.qml`, `MotionPage.qml` | `look`, `theme-set`, `palettes`, `fonts`, `wallpaper` | `theme/apply.sh` |
-| settings: pointer, keybinds | `SettingsWindow.qml`, `KeysPage.qml` | `pointer`, `keys` | hyprland |
+| settings: keybinds | `KeysPage.qml` | `keys` | hyprland |
 
-in the background, started by `units/`:
+in the background, started by `units/` (what they have in common is in `hyprland-session.target`, they stop together at logout):
 
 | unit | runs | for |
 |---|---|---|
@@ -204,6 +216,7 @@ in the background, started by `units/`:
 | `hyprdots-lock` | `bin/lock-screen` | lock screen, comes back if it crashes |
 | `hyprdots-night` | `bin/night` | night light |
 | `hyprdots-clipboard` | `bin/clip` | clipboard history |
+| `hyprdots-equaliser`, `hyprdots-microphone` | `bin/sound` | equaliser and noise filter, only when they are on |
 | `hyprdots-guard` | waits for hyprland to end | cleans up if it crashes |
 
 parts that many others use: `shell/common/Theme.qml` (colours and sizes), `shell/common/Steer.qml` (the keyboard: it looks for everything that can be clicked inside it, so a new page or button needs nothing. its first lines say how an item can take part in its own way), `shell/common/KeyHelp.qml` (the shortcuts behind `ctrl+/`, each window passes its own list), `shell/common/Run.qml` (starts scripts), `shell/common/Laptop.qml` (battery, brightness, presets), `bin/lib.sh` (used by nearly every bash script).
@@ -219,27 +232,14 @@ parts that many others use: `shell/common/Theme.qml` (colours and sizes), `shell
 | sleep and lid | `~/.config/laptop-sleep.conf` |
 | power presets | `~/.config/laptop-presets` |
 | last choices of the panels, reminders, notification list | `~/.local/state/quickshell/by-shell` |
-| which program opens what | `~/.config/hyprland-mimeapps.list` |
+| which program opens what | `~/.config/hyprland-mimeapps.list`, your own choices in `~/.config/hyprdots/defaults.list` |
+| programs that start at login | `~/.config/autostart` |
+| equaliser and noise filter | `~/.local/state/hyprdots/sound.json` |
+| external screens | `~/.config/hyprdots/screens.json` |
 | the last five versions before an install | `~/.config/hyprdots-backup-<date>` |
 
-## repairing something
+## next
 
-1. **find the file** in the table above.
-2. **look at the errors**
-   - shell: `journalctl --user -u hyprdots-shell -b`, a mistake is shown with file and line
-   - a background part: `journalctl --user -u hyprdots-night -b`
-   - hyprland: `hyprctl configerrors`
-3. **run the script by hand.** most explain themselves without anything behind them, and `json` shows what the page gets: `~/.config/hyprdots/bin/network json | jq`
-4. **change it in `~/hyprdots`**, not in `~/.config/hyprdots`, that copy is replaced by the next install. then run `./install.sh`. it checks the hyprland config and that the bar shows up
-5. **go back** if it got worse
-   - to the last commit: `git restore <file>`, then `./install.sh`
-   - to before the last install: `cp -a ~/.config/hyprdots-backup-<date>/hyprdots/. ~/.config/hyprdots/`, then `alt+shift+r`
-
-if the bar and menus are gone, these still work: `alt+enter` terminal, `alt+shift+d` launcher, `alt+escape` power menu, `alt+shift+r` restart the shell, `ctrl+alt+shift+e` log out. without any desktop: `ctrl+alt+f3` and log in there.
-
-things that have gone wrong before:
-- two files in `shell/` with the same name in different folders can replace each other, without an error. give new ones a name of their own
-- a `//` comment in the middle of a line in qml swallows the brackets behind it
-- a page that does not load takes the whole shell with it, so look at the log after each change
-- after a qt update quickshell can crash until its package is rebuilt, `journalctl` says so. going back under `updates` helps until then
-- hyprland changes its config options now and then, `hyprctl configerrors` names the line
+- [the shell](shell.md), [hyprland](hyprland.md), [theme](theme.md) and [scripts](scripts.md) in detail
+- [debugging](debugging.md) when something is broken
+- [adding features](adding.md) with a complete example

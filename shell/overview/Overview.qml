@@ -130,7 +130,7 @@ PanelWindow {
             anchors.fill: parent
             visible: back.status === Image.Ready
             layer.enabled: true
-            Image { id: back; anchors.fill: parent; source: root.shown ? Theme.wallpaper : ""; sourceSize: Qt.size(root.desk.w, root.desk.h); fillMode: Theme.t.wallpaper_mode === "fit" ? Image.PreserveAspectFit : Image.PreserveAspectCrop; asynchronous: true; visible: !Theme.t.overview_blur }
+            Image { id: back; anchors.fill: parent; source: root.shown ? Theme.wallpaper : ""; sourceSize: Qt.size(root.desk.w, root.desk.h); fillMode: Theme.t.wallpaper_mode === "max" ? Image.PreserveAspectFit : Image.PreserveAspectCrop; asynchronous: true; visible: !Theme.t.overview_blur }
             MultiEffect { anchors.fill: parent; source: back; visible: Theme.t.overview_blur === true; autoPaddingEnabled: false; blurEnabled: true; blur: 1; blurMax: 48 }
         }
         Rectangle { anchors.fill: parent; color: Theme.bg; opacity: 0.55 * root.p }
