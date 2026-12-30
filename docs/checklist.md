@@ -63,6 +63,7 @@ Done and tested in a sandbox unless noted. "real" means it still has to be tried
 - [x] Wi-Fi and Bluetooth in the settings, the same lists as in the bar
 - [x] tabs for Wi-Fi, Bluetooth, sharing and security. Bar and settings can search at the same time
 - [x] options of saved networks, tested with a real NetworkManager and a pretend router in a network of their own (this laptop: real)
+- [x] touchpad gestures with a page of their own (tested with simulated movements, real fingers: real)
 - [x] default programs, startup programs (starting one at a real login: real)
 - [x] quiet hours and muted programs
 - [x] equaliser and noise removal, measured with test tones and speech in a sound system of their own (real devices: real)

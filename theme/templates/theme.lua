@@ -4,6 +4,8 @@ return {
     input = { natural = {{touchpad_natural}}, tap = {{touchpad_tap}}, typing = {{touchpad_typing}}, click = "{{touchpad_click}}", scroll = {{touchpad_scroll}},
               mouse_natural = {{mouse_natural}}, mouse_accel = {{mouse_accel}}, mouse_left = {{mouse_left}}, mouse_scroll = {{mouse_scroll}},
               layout = "{{kb_layout}}", variant = "{{kb_variant}}", caps = "{{kb_caps}}", compose = {{kb_compose}}, numlock = {{kb_numlock}}, delay = {{kb_delay}}, rate = {{kb_rate}} },
+    gestures = { on = {{gestures}}, reach = {{gesture_reach}}, natural = {{gesture_natural}}, new = {{gesture_new}}, together = "{{gesture_together}}", spread = "{{gesture_spread}}",
+                 three = { side = "{{gesture_3_side}}", up = "{{gesture_3_up}}", down = "{{gesture_3_down}}" }, four = { side = "{{gesture_4_side}}", up = "{{gesture_4_up}}", down = "{{gesture_4_down}}" } },
     font = "{{font}}", font_px = {{font_px}}, effects = {{effects}}, vrr = {{vrr}},
     gaps_inner = {{gaps_inner}}, gaps_outer = {{gaps_outer}}, smart_gaps = {{smart_gaps}},
     border = {{border}}, border_color = "{{border_color}}", border_idle = "{{border_idle}}",

@@ -1,15 +1,28 @@
 #!/usr/bin/env bash
 # usage: keys [json]   lists every key, as Hyprland has it bound right now
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
+# the gestures: [fingers, what, group when it is no shortcut]
+fingers() (
+    source "$CONF"; [[ ${GESTURES:-on} == on ]] || { echo '[]'; exit; }
+    put() { local what=$2 own=""
+        case $what in none|"") return ;; workspace) what="Next or previous workspace" ;; carry) what="Take the window to the next workspace" ;; windows) what="Focus left or right" ;; tracks) what="Next or previous track" ;;
+            desktop) what="Show the desktop" ;; larger) what="Fullscreen" ;; smaller) what="Leave fullscreen, or hide the window" ;; esac
+        [[ $what == "$2" || $what == Fullscreen ]] || own=Touchpad
+        jq -nc --arg a "$1" --arg b "$what" --arg c "$own" '[$a, $b, (if $c == "" then null else $c end)]'; }
+    { put "Three fingers sideways" "${GESTURE_3_SIDE:-}"; put "Three fingers up" "${GESTURE_3_UP:-}"; put "Three fingers down" "${GESTURE_3_DOWN:-}"
+      put "Four fingers sideways" "${GESTURE_4_SIDE:-}"; put "Four fingers up" "${GESTURE_4_UP:-}"; put "Four fingers down" "${GESTURE_4_DOWN:-}"
+      put "Pinch" "${GESTURE_TOGETHER:-}"; put "Spread" "${GESTURE_SPREAD:-}"; } | jq -sc .
+)
 list() {
-    hyprctl binds -j | jq -c '
+    hyprctl binds -j | jq -c --argjson fingers "$(fingers)" '
         def mods: . as $m | [[64, "Super"], [4, "Ctrl"], [8, "Alt"], [1, "Shift"]] | map(select((($m / .[0]) | floor) % 2 == 1) | .[1]);
         def nice: { "Return": "Enter", "Escape": "Esc", "semicolon": ";", "minus": "-", "grave": "`", "space": "Space", "left": "←", "right": "→", "up": "↑", "down": "↓",
                     "mouse:272": "Left mouse button", "mouse:273": "Right mouse button", "mouse_up": "Scroll up", "mouse_down": "Scroll down", "equal": "=", "XF86AudioRaiseVolume": "Volume +", "XF86AudioLowerVolume": "Volume -", "XF86AudioMute": "Mute",
                     "XF86AudioMicMute": "Mic mute", "XF86MonBrightnessUp": "Brightness +", "XF86MonBrightnessDown": "Brightness -", "XF86Launch1": "Armoury Crate" }[.] // .;
+        ([ .[] | select(.has_description) | (.description | index(": ")) as $i | select($i) | { key: .description[$i + 2:], value: .description[:$i] } ] | from_entries) as $where |
         [ .[] | select(.has_description) | (.description | index(": ")) as $i
           | { run: ((.mouse | not) and .submap == "" and (.description | test("workspace 1 to 10|Log out immediately") | not)), group: (if $i then .description[:$i] else "Other" end), about: (if $i then .description[$i + 2:] else .description end), keys: ((.modmask | mods) + [.key | nice]) } ]
-        + [ { run: false, group: "Workspaces", about: "Next or previous workspace", keys: ["Three fingers sideways"] }, { run: true, group: "Programs", about: "Overview", keys: ["Three fingers up"] } ]
+        + [ $fingers[] | { run: (.[2] | not), group: (.[2] // $where[.[1]] // "Touchpad"), about: .[1], keys: [.[0]] } ]
         + [ ["Move around", [["←"], ["→"], ["↑"], ["↓"]]], ["Next item", [["Tab"]]], ["Press", [["Enter"], ["Space"]]], ["Back or close", [["Esc"]]], ["Shortcuts of this window", [["Ctrl", "/"]]], ["Explain a setting", [["?"]]],
             ["Next tab in the settings", [["Tab"]]], ["Next topic in the settings", [["Ctrl", "↓"]]], ["Right click in the bar", [["Shift", "Enter"]]], ["Middle click in the bar", [["M"]]],
             ["Remove a notification", [["Delete"]]], ["Overview: choose a window", [["Tab"]]], ["Overview: move the window", [["Shift", "→"]]], ["Overview: close the window", [["Delete"]]],

@@ -32,6 +32,4 @@ function INPUT()
     devices:close()
 end
 INPUT()
-hl.config({ cursor = { no_warps = true, warp_on_monitor_change = 1 }, gestures = { workspace_swipe_create_new = false } })
-hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
-hl.gesture({ fingers = 3, direction = "up", action = function() hl.dispatch(hl.dsp.global("hyprdots:overview")) end })
+hl.config({ cursor = { no_warps = true, warp_on_monitor_change = 1 } })

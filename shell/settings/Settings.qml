@@ -16,7 +16,7 @@ Singleton {
         { name: "Power", icon: "power", pages: ["Power", "Battery", "Sleep and lid"] }, { name: "Performance", icon: "memory", pages: ["Monitor", "Graphics memory"] },
         { name: "Storage", icon: "storage", pages: ["Drives", "Usage"] }, { name: "Updates", icon: "updates", pages: ["Updates", "History", "Restore points"] },
         { name: "Theme", icon: "theme", pages: ["Theme", "Look", "Fonts", "Animations"] },
-        { name: "Controls", icon: "keys", pages: ["Pointer", "Keyboard", "Keybinds"] }]
+        { name: "Controls", icon: "keys", pages: ["Pointer", "Gestures", "Keyboard", "Keybinds"] }]
     readonly property var group: groups.find(g => g.pages.includes(page)) ?? groups[0]
     function there(name: string): string { return groups.some(g => g.pages.includes(name)) ? name : groups.find(g => g.name === name)?.pages[0] ?? "" }   // a topic opens its first page
     function show(name: string): void {

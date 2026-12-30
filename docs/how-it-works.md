@@ -181,6 +181,7 @@ everything is in one file, `bin/updates`. it needs nothing but python and pacman
 | settings: default programs, startup | `DefaultsPage.qml`, `StartupPage.qml` | `defaults`, `startup` | `~/.config/hyprland-mimeapps.list`, `~/.config/autostart`, systemd |
 | settings: notifications | `NoticesPage.qml`, `notifications/Notices.qml` | | kept in the state folder of quickshell |
 | settings: pointer, keyboard | `PointerPage.qml`, `KeyboardPage.qml`, `ControlState.qml`, `common/Languages.qml` | `controls`, `pointer` | theme.conf, `hypr/input.lua` |
+| settings: gestures | `GesturesPage.qml`, `ControlState.qml` | `controls`, `hypr/gestures.lua` | hyprland, theme.conf |
 | settings: date and time | `TimePage.qml` | `clock`, `theme-set` | systemd-timedated |
 | settings: printing, scanning | `PrintingPage.qml`, `ScanningPage.qml` | `printing`, `scan`, `paper.py` | cups, sane |
 | settings: power, sleep and lid | `SettingsWindow.qml`, `Editor.qml`, `FanCurve.qml` | `presets`, `charge`, `sleep-set` | laptop-power, hypridle |

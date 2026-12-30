@@ -129,6 +129,7 @@ all in the settings:
 - **notifications**: quiet hours, and for each program whether it pops up, only goes to the list, or is left out. important ones always show up, unless the program is off
 - **sound**: devices, noise removal for the microphone, and an equaliser that each device has for itself. both work in every program and only run when they are switched on. recordings of the screen are made without the equaliser
 - **pointer and keyboard**: scrolling, tapping, right click, acceleration, caps lock, a compose key for é and ñ, repeat rate, and more than one keyboard language. `alt+i` or `super+i` switches between them, the bar shows which one is on. the lock screen always begins with the first
+- **gestures** on the touchpad: three fingers for the desktop (sideways: workspaces, up: overview, down: search), four for the window in use (sideways: take it to the next workspace, up: fullscreen, down: leave fullscreen or hide it), pinch with three or more for the launcher, spread to show the desktop. each can run any shortcut. they act while you move, and moving back before lifting the fingers takes it back. `practise` shows what is recognised without doing it
 - **date and time**: time zone, 12 or 24 hours, and what the clock in the bar shows. the login screen follows after `./setup login`
 
 ### network

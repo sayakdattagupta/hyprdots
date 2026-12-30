@@ -29,10 +29,11 @@ end
 function REINPUT()
     read_theme()
     INPUT()
+    GESTURES()
 end
 
 -- the keys come first and do not depend on the look, so a mistake there never locks you out
-for _, part in ipairs({ "keys", "session", "input", "monitors", "windows", "look" }) do load("hypr/" .. part .. ".lua") end
+for _, part in ipairs({ "keys", "session", "input", "gestures", "monitors", "windows", "look" }) do load("hypr/" .. part .. ".lua") end
 
 if #problems > 0 then
     -- a way out, whatever went wrong above

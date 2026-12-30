@@ -58,7 +58,7 @@ if [[ $conf ]]; then
     fi
     # settings that are new since then
     while IFS= read -r line; do
-        [[ $line =~ ^([A-Z_]+)= ]] && ! grep -q "^${BASH_REMATCH[1]}=" "$DEST/theme/theme.conf" && printf '%s\n' "$line" >> "$DEST/theme/theme.conf"
+        [[ $line =~ ^([A-Z0-9_]+)= ]] && ! grep -q "^${BASH_REMATCH[1]}=" "$DEST/theme/theme.conf" && printf '%s\n' "$line" >> "$DEST/theme/theme.conf"
     done < "$SRC/theme/theme.conf"
 elif [[ -f $CONFIG/theme/theme.conf ]]; then
     # the first time: start with what i3 looks like now
