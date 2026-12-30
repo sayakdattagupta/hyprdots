@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.common
+import qs.drop
 
 // every workspace of this screen with its windows. Click one to go there, drag a window to move it
 PanelWindow {
@@ -11,6 +12,17 @@ PanelWindow {
     property bool open: false
     property var spaces: []        // { id, windows: [{ address, x, y, w, h, title, toplevel }] }
     property int chosen: 0
+    property int pick: -1          // the window in it that Tab has chosen
+    property string follow: ""     // one that was moved with the keyboard
+    onChosenChanged: pick = -1
+    readonly property var picked: spaces[chosen]?.windows[pick] ?? null
+    function carry(to: int): void {      // the chosen window, or the one in front, to the next tile
+        const w = picked ?? spaces[chosen]?.windows.slice(-1)[0], target = spaces[to]
+        if (!w || !target || to === chosen) return
+        follow = w.address
+        Hyprland.dispatch('hl.dsp.window.move({ workspace = ' + target.id + ', follow = false, window = "address:0x' + w.address + '" })')
+        refresh.restart()
+    }
     property string monitor: ""
     readonly property var desk: { const m = Hyprland.monitors.values.find(m => m.name === monitor); return m ? { x: m.x, y: m.y, w: m.width / m.scale, h: m.height / m.scale, name: m.name } : { x: 0, y: 0, w: 1600, h: 1000, name: "" } }
     readonly property int columns: Math.max(1, Math.min(spaces.length, spaces.length <= 4 ? 2 : spaces.length <= 9 ? 3 : 4))
@@ -19,6 +31,7 @@ PanelWindow {
     readonly property real k: tileW / desk.w
 
     function show() {
+        Drops.bar = ""
         const name = Hyprland.focusedMonitor?.name ?? ""
         monitor = name
         screen = Quickshell.screens.find(s => s.name === name) ?? Quickshell.screens[0]
@@ -88,7 +101,10 @@ PanelWindow {
         const used = Hyprland.workspaces.values.map(w => w.id)
         for (let i = 1; i <= 10; i++) if (!used.includes(i)) { list.push({ id: i, windows: [] }); break }   // one empty one to move things to
         spaces = list.sort((a, b) => a.id - b.id)
-        chosen = Math.max(0, spaces.findIndex(s => s.id === Hyprland.focusedWorkspace?.id))
+        const at = follow ? spaces.findIndex(s => s.windows.some(w => w.address === follow)) : -1
+        chosen = at >= 0 ? at : Math.max(0, spaces.findIndex(s => s.id === Hyprland.focusedWorkspace?.id))
+        if (at >= 0) pick = spaces[at].windows.findIndex(w => w.address === follow)
+        follow = ""
     }
     // what was picked happens below this window while it moves, a moment after it gave the keyboard back
     property string next: ""
@@ -128,9 +144,14 @@ PanelWindow {
         focus: true
         Keys.onPressed: event => {
             const n = root.spaces.length
+            const windows = root.spaces[root.chosen]?.windows ?? [], beside = { [Qt.Key_Left]: -1, [Qt.Key_Right]: 1, [Qt.Key_Up]: -root.columns, [Qt.Key_Down]: root.columns }[event.key]
             if (event.key === Qt.Key_Escape) root.hide()
+            else if (beside && event.modifiers & Qt.ShiftModifier) root.carry(Math.max(0, Math.min(n - 1, root.chosen + beside)))
+            else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) { if (windows.length) root.pick = event.key === Qt.Key_Tab ? (root.pick + 1) % windows.length : (Math.max(0, root.pick) + windows.length - 1) % windows.length }
+            else if (event.key === Qt.Key_Delete) { if (root.picked && !event.isAutoRepeat) { Hyprland.dispatch('hl.dsp.window.close({ window = "address:0x' + root.picked.address + '" })'); refresh.restart() } }
+            else if (root.picked && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) root.go('hl.dsp.focus({ window = "address:0x' + root.picked.address + '" })', root.chosen)
             else if (event.key === Qt.Key_Left) root.chosen = (root.chosen + n - 1) % n
-            else if (event.key === Qt.Key_Right || event.key === Qt.Key_Tab) root.chosen = (root.chosen + 1) % n
+            else if (event.key === Qt.Key_Right) root.chosen = (root.chosen + 1) % n
             else if (event.key === Qt.Key_Up) root.chosen = Math.max(0, root.chosen - root.columns)
             else if (event.key === Qt.Key_Down) root.chosen = Math.min(n - 1, root.chosen + root.columns)
             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.go("hl.dsp.focus({ workspace = " + root.spaces[root.chosen].id + " })", root.chosen)
@@ -169,15 +190,17 @@ PanelWindow {
                                 id: win
                                 required property var modelData
                                 readonly property bool complete: view.hasContent || !modelData.toplevel
+                                required property int index
+                                readonly property bool marked: space.on && root.pick === index
                                 readonly property bool held: root.held?.address === modelData.address
                                 x: modelData.x * root.k; y: modelData.y * root.k
                                 width: modelData.w * root.k; height: modelData.h * root.k
                                 color: Theme.bg
-                                border { width: 1; color: area.hovered ? Theme.accent : Theme.overlay }
+                                border { width: marked ? 3 : 1; color: area.hovered || marked ? Theme.accent : Theme.overlay }
                                 opacity: held ? 0.35 : 1
                                 ScreencopyView {
                                     id: view
-                                    anchors { fill: parent; margins: 1 } captureSource: again.off ? null : win.modelData.toplevel; live: false
+                                    anchors { fill: parent; margins: win.marked ? 3 : 1 } captureSource: again.off ? null : win.modelData.toplevel; live: false
                                     // a window that is being resized cannot be captured, a moment later it can
                                     Timer { id: again; property bool off: false; property int tries: 0
                                             interval: off ? 16 : 120; repeat: true; running: root.shown && tries < 8 && !view.hasContent && win.modelData.toplevel !== null
@@ -209,7 +232,7 @@ PanelWindow {
                                     }
                                 }
                                 Rectangle {
-                                    visible: area.hovered && !win.held
+                                    visible: (area.hovered || win.marked) && !win.held
                                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                                     height: 24; color: Theme.alpha(Theme.bg, 0.9)
                                     Label { anchors { fill: parent; leftMargin: 6; rightMargin: 6 } text: win.modelData.title; font.pixelSize: Theme.smallPx; elide: Text.ElideRight }
@@ -229,5 +252,5 @@ PanelWindow {
         }
     }
     Timer { id: refresh; interval: 120; onTriggered: { Hyprland.refreshToplevels(); Hyprland.refreshWorkspaces(); later.restart() } }
-    Timer { id: later; interval: 60; onTriggered: { if (!root.open) return; const at = root.chosen; root.collect(); root.chosen = Math.min(at, root.spaces.length - 1) } }
+    Timer { id: later; interval: 60; onTriggered: { if (!root.open) return; const at = root.chosen, moved = root.follow; root.collect(); if (!moved) root.chosen = Math.min(at, root.spaces.length - 1) } }
 }

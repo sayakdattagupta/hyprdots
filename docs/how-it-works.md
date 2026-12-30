@@ -160,7 +160,7 @@ everything is in one file, `bin/updates`. it needs nothing but python and pacman
 | hidden windows | `common/Windows.qml`, `bar/Hidden.qml` | | hyprland |
 | search (`alt+space`) | `menu/SearchPanel.qml` | `search`, `clip`, `keys`, `settings-list` | your files, cliphist |
 | launcher, window switcher, power menu, clipboard | `menu/Menus.qml`, `menu/MenuWindow.qml` | `power`, `lock`, `clip` | hyprland, systemd |
-| screenshots, recording | `menu/CapturePanel.qml` | `shot`, `record`, `share-picker` | grim, gpu-screen-recorder |
+| screenshots, recording | `menu/CapturePanel.qml`, `menu/AreaPicker.qml` | `shot`, `record`, `share-picker` | grim, gpu-screen-recorder |
 | notifications | `notifications/` | | |
 | overview of workspaces | `overview/Overview.qml` | | hyprland |
 | volume and brightness display | `osd/Osd.qml` | `brightness` | |
@@ -171,6 +171,7 @@ everything is in one file, `bin/updates`. it needs nothing but python and pacman
 | settings: screen | `SettingsWindow.qml`, `Screens.qml`, `KeepIt.qml` | `laptop`, `screens`, `screen-try`, `night` | hyprland, hyprsunset |
 | settings: printing, scanning | `PrintingPage.qml`, `ScanningPage.qml` | `printing`, `scan`, `paper.py` | cups, sane |
 | settings: power, sleep and lid | `SettingsWindow.qml`, `Editor.qml`, `FanCurve.qml` | `presets`, `charge`, `sleep-set` | laptop-power, hypridle |
+| settings: battery | `BatteryPage.qml`, `ChargeGraph.qml` | `battery`, `charge` | upower, `/sys` |
 | settings: monitor, graphics memory | `MonitorPage.qml`, `MemoryPage.qml` | `stats`, `laptop` | `/proc`, `/sys` |
 | settings: storage | `DrivesPage.qml`, `UsagePage.qml` | `storage` | udisks |
 | settings: updates | `UpdatesPage.qml`, `HistoryPage.qml`, `PointsPage.qml`, `PlanCard.qml` | `updates` | pacman |
@@ -191,7 +192,7 @@ in the background, started by `units/`:
 | `hyprdots-clipboard` | `bin/clip` | clipboard history |
 | `hyprdots-guard` | waits for hyprland to end | cleans up if it crashes |
 
-parts that many others use: `shell/common/Theme.qml` (colours and sizes), `shell/common/Run.qml` (starts scripts), `shell/common/Laptop.qml` (battery, brightness, presets), `bin/lib.sh` (used by nearly every bash script).
+parts that many others use: `shell/common/Theme.qml` (colours and sizes), `shell/common/Steer.qml` (the keyboard: it looks for everything that can be clicked inside it, so a new page or button needs nothing. its first lines say how an item can take part in its own way), `shell/common/Run.qml` (starts scripts), `shell/common/Laptop.qml` (battery, brightness, presets), `bin/lib.sh` (used by nearly every bash script).
 
 ## where things are saved
 

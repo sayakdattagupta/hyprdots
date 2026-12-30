@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Services.SystemTray
 import Quickshell.Widgets
 import qs.common
+import qs.drop
 
 Row {
     id: root
@@ -21,10 +22,19 @@ Row {
             source: modelData.icon
             QsMenuAnchor {
                 id: menu
+                onClosed: Drops.bar = ""
                 menu: icon.modelData.menu
                 anchor { item: icon; edges: Theme.barBottom ? Edges.Top : Edges.Bottom; gravity: Theme.barBottom ? Edges.Top : Edges.Bottom }
             }
             MouseArea {
+                function steer(event: var): bool {
+                    if (![Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) return false
+                    const item = icon.modelData
+                    if (event.isAutoRepeat) return true
+                    if (event.modifiers & Qt.ShiftModifier || item.onlyMenu) { if (item.hasMenu) menu.open() }
+                    else Drops.leave(() => item.activate())
+                    return true
+                }
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                 onClicked: mouse => {

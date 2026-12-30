@@ -11,6 +11,7 @@ Item {
     property bool available: true
     default property alias controls: side.data
     property alias below: under.data
+    property alias heading: over
     readonly property var page: { let p = parent; while (p && p.isPage === undefined) p = p.parent; return p }
     readonly property bool found: page ? page.matches(title + " " + about + " " + tip + " " + words) : true
     readonly property real pad: Theme.thin ? 14 : 0

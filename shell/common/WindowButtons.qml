@@ -10,6 +10,7 @@ Row {
     signal closed()
     readonly property bool aside: Windows.beside[name] ?? false
     height: 28
+    property bool sideways: true
     component One: Item {
         id: one
         property string sign

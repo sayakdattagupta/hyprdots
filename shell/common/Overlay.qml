@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.common
+import qs.drop
 
 // a box in the middle of the focused screen. Escape or a click beside it closes it
 PanelWindow {
@@ -16,6 +17,7 @@ PanelWindow {
     function show() {
         const name = Hyprland.focusedMonitor?.name
         screen = Quickshell.screens.find(s => s.name === name) ?? Quickshell.screens[0]
+        Drops.bar = ""
         open = true
         box.shown = true
     }

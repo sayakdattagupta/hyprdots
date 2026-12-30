@@ -48,6 +48,18 @@ optional: dnsmasq, iw, qrencode and wireless-regdb (hotspot), usbmuxd (internet 
 - click the bell for the notifications so far and do not disturb. the ones about a screenshot or a recording can still open the file
 - signs appear next to the volume while a program uses the **camera** or the **microphone**, while the **screen is shared**, and while a **recording** runs. click one to see which program it is, or to stop the recording
 
+### keyboard
+everything can be used without a mouse. the first arrow key shows a frame around what is chosen, moving the mouse hides it
+- arrows go to the nearest thing in that direction, `tab` to the next one. `enter` or `space` presses it, `esc` leaves a text field, then closes
+- on a slider, left and right change it (`shift` for bigger steps). on a point of the fan curve `enter` picks it up, the arrows move it, `enter` puts it down and `esc` undoes it
+- **bar**: `alt+b` or `super+b`, then left and right. `enter` is a click, `shift+enter` a right click, `m` a middle click, up and down are the wheel
+- **notifications**: `alt+ctrl+n` answers the ones on the screen. left and right choose a button, `delete` removes it. `alt+n` opens the list
+- **settings**: just type to search. `ctrl+tab` is the next tab, `ctrl+down` the next topic, `?` explains the setting you are at
+- **calendar**: arrows choose the day, `enter` goes to its events, `n` a new one, `m` month, `w` week, `t` today
+- **overview**: `tab` chooses a window, `shift` and an arrow moves it to another workspace, `delete` closes it
+- **screenshots and recording**: set "select with" to keyboard (`k`). windows come as a list. an area is moved with the arrows, sized with `shift`, `ctrl` goes in single steps
+- still for the mouse: picking a colour, drawing on a screenshot. a notification never takes the keyboard by itself
+
 ### search
 `alt+space` or `super+space` opens one search for everything. type and press `enter`:
 - **programs**, open windows and what is in the **scratchpad**, which comes to the workspace you are on
@@ -138,11 +150,12 @@ in the settings under `printing`, or "printers" and "scan a document" in the lau
 ### laptop settings
 - `alt+shift+p` or the armoury crate key. the first page shows what needs attention (a restart after an update, a service that failed, a full drive, an old backup), updates, battery health, storage and what is in this laptop
 - **screen**: brightness, refresh rate, scale, night light with its warmth and hours. an external screen can go left, right, above or below or show the same picture, and is remembered by its name. a new scale or refresh rate goes back after 15 seconds if you don't confirm it
-- **power**: presets with asus mode, cpu limits and fan curves, and the battery charge limit. a preset can also switch blur, shadows and animations off, battery saver does
+- **power**: presets with asus mode, cpu limits and fan curves. a preset can also switch blur, shadows and animations off, battery saver does
+- **battery**: charge over the last day or week, how long a full charge lasts, its health and the charge limit
 - **sleep and lid**: screen off, sleep and what shutting the lid does, separately for plugged in and on battery
 - **graphics memory**: how much ram an amd apu reserves for graphics. it asks for your password and works after a reboot. shut windows down fully before changing it, not hibernated
-- the left side has the main topics, some have tabs: power (sleep and lid), performance (monitor, graphics memory), theme (look, fonts, animations) and controls (pointer, keybinds)
-- **monitor**: graphs of processor, memory, graphics, power, network and disk for the last minute, and the programs that use the most. it only measures while it is open
+- the left side has the main topics, some have tabs: power (battery, sleep and lid), performance (monitor, graphics memory), theme (look, fonts, animations) and controls (pointer, keybinds)
+- **monitor**: graphs of processor, memory, graphics, power, fans, temperature, network and disk for the last minute, and the programs that use the most. it only measures while it is open
 - these are shared with i3dots: `~/.config/laptop-sleep.conf`, `~/.config/laptop-presets` and `~/.local/state/laptop-*`
 - `power-profiles-daemon` would overwrite the presets, `laptop-power-install` replaces it
 

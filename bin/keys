@@ -10,6 +10,10 @@ list() {
         [ .[] | select(.has_description) | (.description | index(": ")) as $i
           | { run: ((.mouse | not) and .submap == "" and (.description | test("workspace 1 to 10|Log out immediately") | not)), group: (if $i then .description[:$i] else "Other" end), about: (if $i then .description[$i + 2:] else .description end), keys: ((.modmask | mods) + [.key | nice]) } ]
         + [ { run: false, group: "Workspaces", about: "Next or previous workspace", keys: ["Three fingers sideways"] }, { run: true, group: "Programs", about: "Overview", keys: ["Three fingers up"] } ]
+        + [ ["Move around", [["←"], ["→"], ["↑"], ["↓"]]], ["Next item", [["Tab"]]], ["Press", [["Enter"], ["Space"]]], ["Back or close", [["Esc"]]], ["Explain a setting", [["?"]]],
+            ["Next tab in the settings", [["Ctrl", "Tab"]]], ["Next topic in the settings", [["Ctrl", "↓"]]], ["Right click in the bar", [["Shift", "Enter"]]], ["Middle click in the bar", [["M"]]],
+            ["Remove a notification", [["Delete"]]], ["Overview: choose a window", [["Tab"]]], ["Overview: move the window", [["Shift", "→"]]], ["Overview: close the window", [["Delete"]]],
+            ["Area: change its size", [["Shift", "→"]]], ["Area: single steps", [["Ctrl", "→"]]] ] | map(if type == "array" then .[0] as $about | .[1][] | { run: false, group: "In menus and settings", about: $about, keys: . } else . end)
         | reduce .[] as $b ([]; (map(.name) | index($b.group)) as $g
             | if $g == null then . + [{ name: $b.group, rows: [{ about: $b.about, run: $b.run, keys: [$b.keys] }] }]
               else (.[$g].rows | map(.about) | index($b.about)) as $r

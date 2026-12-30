@@ -18,11 +18,37 @@ FloatingWindow {
     readonly property string query: search.text.trim()
     function go(name: string): void { Settings.page = name; view.contentY = 0 }
 
-    Item {
+    function turn(list: var, now: string, by: int): string { return list[(list.indexOf(now) + by + list.length) % list.length] }
+    Steer {
         id: keys
         anchors.fill: parent
         focus: true
-        Keys.onEscapePressed: { if (search.text) search.text = ""; else Settings.open = false }
+        aside: side; opens: true; main: view
+        onClosed: Settings.open = false
+        onBefore: event => {
+            const typing = search.input.activeFocus, ctrl = event.modifiers & Qt.ControlModifier, back = event.modifiers & Qt.ShiftModifier || event.key === Qt.Key_Backtab
+            const topics = Settings.groups.map(g => g.name)
+            if (hint) { Settings.point(null, ""); hint = false; if (event.key === Qt.Key_Escape) { event.accepted = true; return } }
+            if (event.key === Qt.Key_Escape && root.query && (typing || !writing)) search.text = ""
+            else if (typing && root.query && [Qt.Key_Down, Qt.Key_Return, Qt.Key_Enter].includes(event.key)) enter(view, false)
+            // ctrl+tab: the next tab. ctrl+up and down: the next topic
+            else if (ctrl && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)) { search.text = ""; root.go(root.turn(Settings.group.pages, Settings.page, back ? -1 : 1)); enter(view, true) }
+            else if (ctrl && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) { search.text = ""; root.go(Settings.groups.find(g => g.name === root.turn(topics, Settings.group.name, event.key === Qt.Key_Up ? -1 : 1)).pages[0]); enter(view, true) }
+            else return
+            event.accepted = true
+        }
+        // opened from somewhere else
+        Connections { target: Settings; function onPageChanged() { if (keys.on && !keys.under(keys.at, side)) keys.enter(view, true) } }
+        property bool hint: false
+        onAfter: event => {
+            if (writing || event.modifiers & Qt.ControlModifier || !event.text || event.text < " " || event.text === "\x7f") return
+            if (event.text === "?") {      // what the pointer shows on a title
+                let s = at
+                while (s && s !== keys && s.tip === undefined) s = s.parent
+                if (s?.tip) { Settings.point(s.heading, s.tip); hint = true }
+            } else { search.grab(); search.input.insert(search.input.length, event.text) }     // everything else is searched for
+            event.accepted = true
+        }
 
         Look { active: root.visible; readings: root.visible && (root.query !== "" || Settings.page === "Power") }
 
@@ -42,7 +68,7 @@ FloatingWindow {
                     Rectangle { anchors.fill: parent; radius: Theme.radiusSmall; color: entry.on ? Theme.accent : over.containsMouse ? Theme.hover : "transparent"; Behavior on color { ColorAnimation { duration: Theme.fade } } }
                     Label { id: symbol; x: 10; width: text ? 28 : 0; height: parent.height; text: Theme.ic["set_" + entry.modelData.icon] ?? ""; color: entry.on ? Theme.onAccent : Theme.accent }
                     Label { x: 10 + symbol.width; height: parent.height; text: entry.modelData.name; color: entry.on ? Theme.onAccent : Theme.fg }
-                    MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { search.text = ""; if (!entry.on) root.go(entry.modelData.pages[0]) } }
+                    MouseArea { id: over; property bool current: entry.on; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { search.text = ""; if (!entry.on) root.go(entry.modelData.pages[0]) } }
                 }
             }
         }
@@ -62,7 +88,7 @@ FloatingWindow {
                     width: name.implicitWidth; height: 32
                     Label { id: name; text: tab.modelData; color: tab.on ? Theme.accent : hit.containsMouse ? Theme.fg : Theme.fgDim; font { bold: tab.on; pixelSize: Theme.fontPx + 4 } }
                     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 2; color: Theme.accent; opacity: tab.on ? 1 : 0; Behavior on opacity { NumberAnimation { duration: Theme.fade } } }
-                    MouseArea { id: hit; anchors { fill: parent; margins: -6 } hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go(tab.modelData) }
+                    MouseArea { id: hit; property bool current: tab.on; anchors { fill: parent; margins: -6 } hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go(tab.modelData) }
                 }
             }
         }
@@ -93,6 +119,7 @@ FloatingWindow {
                 if (!it) return
                 const y = it.mapToItem(body, 0, 0).y
                 contentY = Math.max(0, Math.min(contentHeight - height, y - 12))
+                keys.enter(it, true)      // the arrows go on from there
                 spot.y = y; spot.height = it.height
                 if (!glow.running) glow.start()
             }
@@ -206,18 +233,9 @@ FloatingWindow {
                             Loader { width: parent.width; active: !!power.active && !power.active.fixed; visible: active; sourceComponent: Editor { width: parent?.width ?? 0; preset: power.active } }
                         ]
                     }
-                    Setting {
-                        title: "Charge limit"; about: root.s.once ? "Charging to 100% until the next reboot" : ""; tip: "Charging to less than 100% keeps the battery healthy for longer"
-                        words: "battery 80 100 once"; available: (root.s.limit ?? null) !== null
-                        Choices {
-                            options: [60, 70, 80, 90].concat([60, 70, 80, 90, 100].includes(root.s.limit) ? [] : [root.s.limit]).sort().map(v => ({ value: v, text: v + "%" })).concat({ value: 100, text: "Off" })
-                            value: root.s.once ? -1 : root.s.limit
-                            onChosen: v => Laptop.run("charge", ["charge", v === 100 ? "off" : v], { limit: v, once: false })
-                        }
-                        Field { width: 56; implicitHeight: 28; hint: "%"; validator: IntValidator { bottom: 20; top: 100 } onAccepted: t => { Laptop.run("charge", ["charge", t]); text = "" } }
-                        Button { filled: true; visible: root.s.limit !== 100; text: "Charge to 100% once"; onClicked: Laptop.run("charge", ["charge", "once"]) }
-                    }
                 }
+
+                BatteryPage { query: root.query }
 
                 // ---------------------------------------------------------------- sleep
                 Page {

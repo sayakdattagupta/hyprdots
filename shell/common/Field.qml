@@ -23,6 +23,15 @@ Rectangle {
         font.family: Theme.font; font.pixelSize: Theme.fontPx
         echoMode: root.hidden ? TextInput.Password : TextInput.Normal; passwordCharacter: "•"
         selectByMouse: true; clip: true
+        // left and right lead out of it at its ends
+        Keys.onPressed: event => {
+            event.accepted = false
+            const by = event.key === Qt.Key_Left && cursorPosition === 0 ? -1 : event.key === Qt.Key_Right && cursorPosition === length ? 1 : 0
+            if (!by || event.modifiers !== Qt.NoModifier && event.modifiers !== Qt.KeypadModifier) return
+            let p = root.parent
+            while (p && p.isSteer === undefined) p = p.parent
+            if (p) { p.go(by, 0); event.accepted = true }
+        }
         onAccepted: root.accepted(text)
         onTextEdited: root.edited(text)
         Label { visible: input.text === ""; text: root.hint; color: Theme.muted; height: parent.height }

@@ -24,6 +24,14 @@ Item {
         for (let i = 1; i < c.length; i++) if (t <= c[i][0]) return c[i - 1][1] + (c[i][1] - c[i - 1][1]) * (t - c[i - 1][0]) / (c[i][0] - c[i - 1][0])
         return c[c.length - 1][1]
     }
+    function move(i: int, t: int, p: int): void {
+        const next = points.map(q => [...q])
+        const lowT = i ? next[i - 1][0] + 1 : 20, highT = i < 7 ? next[i + 1][0] - 1 : 100
+        const lowP = i ? next[i - 1][1] : 0, highP = i < 7 ? next[i + 1][1] : 100
+        next[i] = [Math.max(lowT, Math.min(highT, t)), Math.max(lowP, Math.min(highP, p))]
+        points = next
+    }
+    function drop(): void { held = -1; if (fine) changed(points.map(q => q.join(":")).join(" ")) }
     readonly property real leftPad: 44
     readonly property real wide: width - leftPad - 12
     readonly property real tall: height - 34
@@ -59,7 +67,7 @@ Item {
             readonly property var p: root.points[index] ?? [0, 0]
             x: root.px(p[0]) - 7; y: root.py(p[1]) - 7
             width: 14; height: 14; radius: Theme.round ? 7 : 0
-            color: area.containsMouse || area.pressed ? Theme.accent : Theme.bg
+            color: area.containsMouse || area.pressed || area.carried ? Theme.accent : Theme.bg
             border { width: 2; color: root.fine ? Theme.accent : Theme.urgent }
             MouseArea {
                 id: area
@@ -68,19 +76,23 @@ Item {
                 onPressed: root.held = dot.index
                 onPositionChanged: mouse => {
                     if (!pressed) return
-                    const at = mapToItem(root, mouse.x, mouse.y), i = dot.index, next = root.points.map(q => [...q])
-                    const lowT = i ? next[i - 1][0] + 1 : 20, highT = i < 7 ? next[i + 1][0] - 1 : 100
-                    const lowP = i ? next[i - 1][1] : 0, highP = i < 7 ? next[i + 1][1] : 100
-                    next[i] = [Math.max(lowT, Math.min(highT, Math.round(20 + (at.x - root.leftPad) / root.wide * 80))),
-                               Math.max(lowP, Math.min(highP, Math.round(100 - (at.y - 8) / root.tall * 100)))]
-                    root.points = next
+                    const at = mapToItem(root, mouse.x, mouse.y)
+                    root.move(dot.index, Math.round(20 + (at.x - root.leftPad) / root.wide * 80), Math.round(100 - (at.y - 8) / root.tall * 100))
                 }
-                onReleased: {
-                    root.held = -1
-                    if (root.fine) root.changed(root.points.map(q => q.join(":")).join(" "))
+                onReleased: root.drop()
+                // Enter takes the point, the arrows move it, Enter puts it down
+                property bool carried: false
+                function steer(event: var): bool {
+                    const enter = [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)
+                    if (!carried) { if (enter && !event.isAutoRepeat) { carried = true; root.held = dot.index } return enter }
+                    const [dt, dp] = { [Qt.Key_Left]: [-1, 0], [Qt.Key_Right]: [1, 0], [Qt.Key_Up]: [0, 1], [Qt.Key_Down]: [0, -1] }[event.key] ?? [0, 0]
+                    if (dt || dp) root.move(dot.index, dot.p[0] + dt, dot.p[1] + dp)
+                    else if (event.key === Qt.Key_Escape) { carried = false; root.held = -1; root.points = root.parse(root.curve) }
+                    else if (enter || event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) { carried = false; root.drop(); return enter }
+                    return true
                 }
             }
-            Label { visible: area.containsMouse || area.pressed; anchors { bottom: parent.top; bottomMargin: 4; horizontalCenter: parent.horizontalCenter } text: dot.p[0] + "° " + dot.p[1] + "%"; font.pixelSize: Theme.fontPx - 3 }
+            Label { visible: area.containsMouse || area.pressed || area.carried; anchors { bottom: parent.top; bottomMargin: 4; horizontalCenter: parent.horizontalCenter } text: dot.p[0] + "° " + dot.p[1] + "%"; font.pixelSize: Theme.fontPx - 3 }
         }
     }
     Label { visible: !root.fine && root.held < 0; anchors { right: parent.right; bottom: parent.bottom; bottomMargin: 26; rightMargin: 14 }

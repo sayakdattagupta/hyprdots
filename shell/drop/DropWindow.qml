@@ -33,20 +33,26 @@ PanelWindow {
         Binding { target: Drops; property: "right"; value: box.x + box.width }
         Behavior on height { enabled: box.opacity === 1; NumberAnimation { duration: Theme.fade; easing.type: Easing.OutCubic } }
 
-        Flickable {
-            anchors { fill: parent; leftMargin: -10; rightMargin: -10 }   // room for the highlight of list entries
-            contentHeight: content.height
-            boundsBehavior: Flickable.StopAtBounds
-            interactive: contentHeight > height + 1
-            clip: true
-            Loader {
-                id: content
-                x: 10
-                focus: true
-                active: root.visible
-                source: ({ sound: "Sound.qml", wifi: "Wifi.qml", bluetooth: "Buds.qml", quick: "Quick.qml", privacy: "PrivacyList.qml", notes: "Notes.qml", month: "Month.qml", hidden: "Hidden.qml" })[root.last] ?? ""
-                onLoaded: item.forceActiveFocus()
-                Keys.onEscapePressed: Drops.close()
+        Steer {
+            id: keys
+            anchors.fill: parent; focus: true; out: 0
+            onClosed: Drops.goBack()
+            onAfter: event => { if (content.item?.typed?.(event, at)) event.accepted = true }
+            Flickable {
+                anchors { fill: parent; leftMargin: -10; rightMargin: -10 }   // room for the highlight of list entries
+                contentHeight: content.height
+                boundsBehavior: Flickable.StopAtBounds
+                interactive: contentHeight > height + 1
+                clip: true
+                Loader {
+                    id: content
+                    x: 10
+                    active: root.visible
+                    source: ({ sound: "Sound.qml", wifi: "Wifi.qml", bluetooth: "Buds.qml", quick: "Quick.qml", privacy: "PrivacyList.qml", notes: "Notes.qml", month: "Month.qml", hidden: "Hidden.qml" })[root.last] ?? ""
+                    // opened with the keyboard: show at once where it begins
+                    onLoaded: { keys.forceActiveFocus(); keys.on = false; keys.at = item.start ?? null; if (Drops.back) begin.restart() }
+                    Timer { id: begin; interval: 60; onTriggered: if (!keys.on && !keys.writing) keys.pick(keys.at ?? keys.first(), true) }
+                }
             }
         }
     }

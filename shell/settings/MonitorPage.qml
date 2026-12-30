@@ -16,6 +16,8 @@ Page {
         try { now = JSON.parse(line) } catch (e) { return }
         const next = {}
         for (const k of ["cpu", "gpu", "down", "up", "reads", "writes", "chip"]) next[k] = [...(past[k] ?? []), now[k] ?? 0].slice(-60)
+        next.fan = [...(past.fan ?? []), now.fans?.[0] ?? 0].slice(-60); next.fan2 = [...(past.fan2 ?? []), now.fans?.[1] ?? 0].slice(-60)
+        next.temp = [...(past.temp ?? []), now.temp ?? 0].slice(-60); next.gpuTemp = [...(past.gpuTemp ?? []), now.gpuTemp ?? 0].slice(-60)
         next.mem = [...(past.mem ?? []), 100 * now.mem / now.memAll].slice(-60)
         past = next; s = now
     }
@@ -36,6 +38,7 @@ Page {
         id: card
         property string title
         property string value
+        property bool available: true      // so the search can point at it
         default property alias inside: rest.data
         width: (parent.width - 10) / 2; height: rest.y + rest.height + 12
         color: Theme.alpha(Theme.overlay, 0.18)
@@ -87,13 +90,24 @@ Page {
             Card {
                 title: "Chip power"; value: page.s.chip !== null && page.s.chip !== undefined ? page.s.chip.toFixed(1) + " W" : ""; visible: page.s.chip !== null
                 Graph { width: parent.width; values: page.past.chip ?? []; ceiling: 0; least: 20 }
-                Foot { text: page.join(page.s.status === "Discharging" ? "laptop " + (page.s.battery ?? 0).toFixed(1) + " W" : page.s.status === "Charging" ? "charging with " + (page.s.battery ?? 0).toFixed(0) + " W" : "plugged in",
-                                       (page.s.fans ?? []).some(f => f > 0) ? "fans " + page.s.fans.map(f => Math.round(f)).join(" / ") : "fans off") }
+                Foot { text: page.s.status === "Discharging" ? "laptop " + (page.s.battery ?? 0).toFixed(1) + " W" : page.s.status === "Charging" ? "charging with " + (page.s.battery ?? 0).toFixed(0) + " W" : "plugged in" }
+            }
+            Card {
+                title: "Fans"; visible: (page.s.fans ?? []).length > 0
+                readonly property var f: (page.s.fans ?? []).map(f => Math.round(f))
+                value: f.some(v => v > 0) ? Math.max(...f) + " rpm" : "Off"
+                Graph { width: parent.width; values: page.past.fan ?? []; second: page.past.fan2 ?? []; ceiling: 0; least: 3000 }
+                Foot { text: parent.parent.f.length > 1 && parent.parent.f.some(v => v > 0) ? "processor " + parent.parent.f[0] + "   graphics " + parent.parent.f[1] : "" }
+            }
+            Card {
+                title: "Temperature"; value: page.round(page.s.temp, " °C"); visible: !!page.s.temp
+                Graph { width: parent.width; values: page.past.temp ?? []; second: page.past.gpuTemp ?? [] }
+                Foot { text: page.join(page.s.gpuTemp ? "graphics " + page.round(page.s.gpuTemp, " °C") : "", page.s.diskTemp ? "disk " + page.round(page.s.diskTemp, " °C") : "") }
             }
             Card {
                 title: "Network"; value: "↓ " + page.rate(page.s.down)
                 Graph { width: parent.width; values: page.past.down ?? []; second: page.past.up ?? []; ceiling: 0; least: 65536 }
-                Foot { text: "↑ " + page.rate(page.s.up) + ", the thin line" }
+                Foot { text: "↑ " + page.rate(page.s.up) }
             }
             Card {
                 title: "Disk" + (page.s.diskAll ? ", " + Math.round(100 * page.s.disk / page.s.diskAll) + "% full" : ""); value: page.rate((page.s.reads ?? 0) + (page.s.writes ?? 0))

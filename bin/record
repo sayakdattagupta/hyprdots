@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: record <screen | area | window | camera> [sound] [voice] [nopointer] [face] | record stop | record toggle [the same]
+# usage: record <screen | area | window | camera> [sound] [voice] [nopointer] [face] [at=<area or window>] | record stop | record toggle [the same]
 #   a window is recorded wherever it is, also covered or on another workspace
 #   sound is what the laptop plays, voice is the microphone, both can be used together. face puts the webcam in a corner. The bar shows a running recording, a click there stops it
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
@@ -26,8 +26,8 @@ sorry() { say "Nothing was recorded" record "$1"; fail "$1"; }
 
 start() {
     running && fail "A recording is running already"
-    local what=$1 file folder source=() sound=() area window="" pointer=yes face="" fps=60 cam="" busy word tracks=()
-    for word in "${@:2}"; do case $word in sound) tracks+=(default_output) ;; voice) tracks+=(default_input) ;; nopointer) pointer=no ;; face) face=1 ;; *) fail "What is $word?" ;; esac; done
+    local what=$1 file folder source=() sound=() area window="" pointer=yes face="" fps=60 cam="" at="" busy word tracks=()
+    for word in "${@:2}"; do case $word in sound) tracks+=(default_output) ;; voice) tracks+=(default_input) ;; nopointer) pointer=no ;; face) face=1 ;; at=*) at=${word#at=} ;; *) fail "What is $word?" ;; esac; done
     (( ${#tracks[@]} == 0 )) || sound=(-a "$(IFS="|"; echo "${tracks[*]}")")   # mixed into one track, or players only play the first
     if [[ $what == camera || $face ]]; then
         cam=$(camera | cut -f1); [[ $cam ]] || sorry "There is no webcam"
@@ -36,10 +36,11 @@ start() {
     folder=$(folder_of VIDEOS Videos)/Recordings; mkdir -p "$folder"
     file="$folder/$(date +%Y-%m-%d_%H-%M-%S).mp4"
     if [[ $what == area ]]; then
-        area=$(choose_area -f '%wx%h+%x+%y') || exit 0
+        if [[ $at =~ ^(-?[0-9]+),(-?[0-9]+)\ ([0-9]+x[0-9]+)$ ]]; then area="${BASH_REMATCH[3]}+${BASH_REMATCH[1]}+${BASH_REMATCH[2]}"   # chosen with the keyboard
+        else area=$(choose_area -f '%wx%h+%x+%y') || exit 0; fi
         source=(-w region -region "$area")
     elif [[ $what == window ]]; then
-        window=$(choose_window) && [[ $window == 0x* ]] || exit 0
+        window=${at:-$(choose_window)}; [[ $window ]] && [[ $window == 0x* ]] || exit 0
         printf %s "$window" > "$RUN/share-window"   # answers the question of the portal, see share-picker
         keep_drawing "$window" 1; printf %s "$window" > "$RUN/recorded-window"
         source=(-w portal -restore-portal-session no)

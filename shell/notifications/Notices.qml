@@ -14,6 +14,9 @@ Singleton {
     property int nextKey: 1
     property int unread: 0
     property bool quiet: false  // do not disturb: only critical ones pop up, the others go straight to the list
+    property bool steered: false       // the ones on the screen are being answered with the keyboard
+    onPopupsChanged: if (!popups.length) steered = false
+    onSteeredChanged: if (steered) Drops.close(), Drops.bar = ""
     onQuietChanged: save()
     onHistoryChanged: save()
 
@@ -100,6 +103,7 @@ Singleton {
         }
     }
 
+    GlobalShortcut { appid: "hyprdots"; name: "notifications-answer"; description: "Answer the notification on the screen"; onPressed: root.steered = !root.steered && root.popups.length > 0 }
     GlobalShortcut { appid: "hyprdots"; name: "notifications-close"; description: "Close all notifications"; onPressed: root.closeAll() }
     GlobalShortcut { appid: "hyprdots"; name: "notifications"; description: "Notifications so far"; onPressed: { const s = Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]; Drops.at = s.width; if (Drops.name === "notes") Drops.close(); else { Drops.screen = s; Drops.name = "notes" } } }
     GlobalShortcut { appid: "hyprdots"; name: "notifications-last"; description: "Last notification again"; onPressed: root.last() }

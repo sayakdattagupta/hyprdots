@@ -12,7 +12,7 @@ Overlay {
     boxWidth: 620
 
     property var saved: ({})
-    readonly property var now: Object.assign({ mode: "picture", picture: "area", video: "screen", draw: false, sound: true, voice: false, pointer: true, face: false, cam_sound: false, cam_voice: true }, saved)
+    readonly property var now: Object.assign({ mode: "picture", picture: "area", video: "screen", draw: false, sound: true, voice: false, pointer: true, face: false, by: "pointer", cam_sound: false, cam_voice: true }, saved)
     readonly property bool video: now.mode === "video"
     readonly property string what: now[now.mode]
     readonly property bool webcam: video && what === "camera"
@@ -20,7 +20,9 @@ Overlay {
     property string camera: ""      // its name, empty when there is none
     readonly property bool recording: Privacy.recording !== null
     readonly property bool stops: video && recording      // there is only one recording at a time
-    readonly property var rows: stops ? ["mode"] : webcam ? ["mode", "what", "sound", "voice"] : video ? ["mode", "what", "sound", "voice", "pointer", "face"] : ["mode", "what", "draw"]
+    readonly property var rows: stops ? ["mode"] : webcam ? ["mode", "what", "sound", "voice"] : video ? ["mode", "what", ...by, "sound", "voice", "pointer", "face"] : ["mode", "what", ...by, "draw"]
+    readonly property var by: what === "window" || what === "area" ? ["by"] : []
+    signal ask(string kind, var words)      // choose the window or area with the keyboard, then run this
     property int at: 0
     readonly property string row: rows[Math.min(at, rows.length - 1)]
 
@@ -35,6 +37,7 @@ Overlay {
     readonly property var modes: [{ value: "picture", text: "Picture" }, { value: "video", text: "Video" }]
     readonly property var targets: [{ value: "screen", text: "Screen" }, { value: "window", text: "Window" }, { value: "area", text: "Area" }, ...(video ? [{ value: "camera", text: "Webcam" }] : [])]
     function change(by: int): void {
+        if (row === "by") return put("by", now.by === "keys" ? "pointer" : "keys")
         if (row !== "mode" && row !== "what") return flip(row)
         const list = (row === "mode" ? modes : targets).map(o => o.value), key = row === "mode" ? "mode" : now.mode
         put(key, list[(list.indexOf(now[key]) + by + list.length) % list.length])
@@ -58,6 +61,7 @@ Overlay {
     onBackingWindowVisibleChanged: if (!backingWindowVisible && waiting) { const words = waiting; waiting = null; Qt.callLater(() => Run.script(...words)) }
     function later(...words): void { waiting = words; hideNow() }
     function go(): void {
+        const later = !stops && by.length && now.by === "keys" ? (...words) => { hideNow(); ask(what, words) } : root.later
         if (stops) later("record", "stop")
         else if (video) later("record", what, ...["sound", "voice"].filter(k => now[key(k)]), ...(webcam || now.pointer ? [] : ["nopointer"]), ...(now.face && !webcam ? ["face"] : []))
         else later("shot", { screen: "screen", window: "choose", area: "pick" }[what], ...(now.draw ? ["draw"] : []))
@@ -113,6 +117,7 @@ Overlay {
                 case Qt.Key_D: root.put("draw", !root.now.draw); break
                 case Qt.Key_L: root.flip("sound"); break
                 case Qt.Key_M: root.flip("voice"); break
+                case Qt.Key_K: if (root.by.length) root.put("by", root.now.by === "keys" ? "pointer" : "keys"); break
                 case Qt.Key_C: root.later("pick-color"); break
                 default: return
                 }
@@ -121,6 +126,7 @@ Overlay {
         }
         Line { key: "mode"; title: "Capture"; Choices { options: root.modes; value: root.now.mode; onChosen: v => root.put("mode", v) } }
         Line { key: "what"; title: "Source"; note: root.about; Choices { options: root.targets; value: root.what; onChosen: v => root.put(root.now.mode, v) } }
+        Line { key: "by"; title: "Select with"; Choices { options: [{ value: "pointer", text: "Pointer" }, { value: "keys", text: "Keyboard" }]; value: root.now.by; onChosen: v => root.put("by", v) } }
         Switch { key: "draw"; title: "Edit before copying" }
         Switch { key: "sound"; title: "System sound" }
         Switch { key: "voice"; title: "Microphone"

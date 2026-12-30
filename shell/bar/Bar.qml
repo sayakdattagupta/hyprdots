@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.common
+import qs.drop as Below   // by name: both folders have a Hidden and a Wifi
 
 PanelWindow {
     id: bar
@@ -26,7 +27,15 @@ PanelWindow {
             color: Theme.overlay
         }
     }
-    Item {
+    readonly property bool steered: Below.Drops.bar !== "" && Below.Drops.bar === screen?.name
+    WlrLayershell.keyboardFocus: steered ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    onSteeredChanged: if (steered) steer.pick(steer.at?.visible ? steer.at : steer.first(), true); else steer.on = false
+    Steer {
+        id: steer
+        main: right; out: 0
+        onClosed: Below.Drops.bar = ""
+        onPressed: Below.Drops.bar = ""
+        onAfter: event => event.accepted = true
         x: bar.side; width: parent.width - 2 * bar.side
         y: Theme.barBottom ? Theme.barBorder : Theme.barMargin
         height: Theme.barHeight

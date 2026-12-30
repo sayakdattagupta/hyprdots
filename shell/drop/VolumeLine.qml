@@ -6,6 +6,7 @@ Item {
     id: root
     required property var node
     property bool mic: false
+    property alias slider: slider
     property alias button: mute.filled   // looks like a button
     readonly property var audio: node?.audio ?? null
     readonly property bool muted: audio?.muted ?? false

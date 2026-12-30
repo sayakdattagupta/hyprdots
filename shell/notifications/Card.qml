@@ -21,10 +21,30 @@ Panel {
     shown: false
     Component.onCompleted: shown = true
 
+    function act(button: int): void {
+        if (button >= 0) actions[button].invoke()
+        else if (note.file) Run.script("open", note.file)
+    }
+    // left and right choose a button, Enter presses it, Delete takes the notification away
+    function steer(event: var): bool {
+        const n = actions.length
+        if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) { if (n) hot = Math.max(0, Math.min(n - 1, hot + (event.key === Qt.Key_Left ? -1 : 1))) }
+        else if (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) Notices.drop(note, true)
+        else if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) {
+            if (event.isAutoRepeat) return true
+            const button = hot
+            Notices.steered = false
+            if (button < 0 && !note.file) note.notification?.actions.find(a => a.identifier === "default")?.invoke(); else act(button)
+            Notices.drop(note, true)
+        }
+        else return false
+        return true
+    }
+    Connections { target: Notices; function onSteeredChanged() { root.hot = -1 } }
     // waits while it is being read: the pointer has to move on it. One that just happens to be in this corner does not hold it
     property bool read: false
     property int hot: -1               // the button under the pointer
-    Timer { interval: (root.read ? 2 : root.note.seconds) * 1000; running: root.note.seconds > 0 && !(root.read && over.containsMouse); onTriggered: Notices.drop(root.note, true) }
+    Timer { interval: (root.read ? 2 : root.note.seconds) * 1000; running: root.note.seconds > 0 && !Notices.steered && !(root.read && over.containsMouse); onTriggered: Notices.drop(root.note, true) }
     // one area above everything, or text and buttons keep the pointer to themselves and it looks as if it had left
     MouseArea {
         id: over
@@ -45,9 +65,8 @@ Panel {
             if (mouse.button === Qt.MiddleButton) root.note.notification?.actions.find(a => a.identifier === "default")?.invoke()
             else {
                 const button = find(mouse.x, mouse.y), at = mapToItem(body, mouse.x, mouse.y), link = body.visible ? body.linkAt(at.x, at.y) : ""
-                if (button >= 0) root.actions[button].invoke()
-                else if (/^https?:/.test(link)) Run.command(["xdg-open", link], "")
-                else if (root.note.file) Run.script("open", root.note.file)
+                if (button < 0 && /^https?:/.test(link)) Run.command(["xdg-open", link], "")
+                else root.act(button)
             }
             Notices.drop(root.note, true)
         }

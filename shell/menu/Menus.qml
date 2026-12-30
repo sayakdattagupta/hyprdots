@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import qs.common
+import qs.drop
 import qs.settings
 
 // launcher, window switcher and power menu: all of them are lists in the same window
@@ -81,7 +82,18 @@ Singleton {
     }
 
     // --- capture
-    CapturePanel { id: capturing }
+    CapturePanel { id: capturing; onAsk: (kind, words) => { if (kind === "area") { area.words = words; area.present() } else root.pickWindow(words) } }
+    AreaPicker { id: area; property var words: []; onChosen: where => Run.script(...words, "at=" + where) }
+    // a picture needs a window that can be seen, a recording works with all of them
+    function pickWindow(words: var): void {
+        const seen = Hyprland.monitors.values.map(m => m.activeWorkspace?.id), order = w => w.lastIpcObject?.focusHistoryID ?? 999
+        const list = Hyprland.toplevels.values.filter(w => w.workspace && (words[0] === "record" || seen.includes(w.workspace.id))).sort((a, b) => order(a) - order(b))
+        window.present({
+            name: "pick", prompt: Theme.ic.ws_occupied ?? "", search: list.length ? "Window…" : "No windows",
+            rows: () => list.map(w => { const kind = w.lastIpcObject?.class ?? w.wayland?.appId ?? ""; return { text: w.title || kind, more: kind, icon: DesktopEntries.heuristicLookup(kind)?.icon ?? "", side: w.workspace.name.replace(/^special:.*/, "scratch"),
+                                    run: () => Run.script(...words, "at=0x" + w.address.replace(/^0x/, "")) } })
+        })
+    }
     // --- one search for everything
     SearchPanel { id: searching }
     // --- clipboard
@@ -106,6 +118,7 @@ Singleton {
     Key { name: "capture"; description: "Capture"; onPressed: { if (capturing.open) return capturing.hide(); window.hide(); capturing.present() } }
     Key { name: "search"; description: "Search everything"; onPressed: { if (searching.open) return searching.hide(); window.hide(); searching.present() } }
     Key { name: "clipboard"; description: "Clipboard history"; onPressed: root.toggle("clipboard", root.clipboard) }
+    Key { name: "bar"; description: "Bar with the keyboard"; onPressed: { const s = Hyprland.focusedMonitor?.name ?? ""; const to = Drops.bar ? "" : s; Drops.close(); Drops.bar = to } }
     Key { name: "keys"; description: "List of keys"; onPressed: Settings.toggle("Keybinds") }
     Key { name: "theme"; description: "Theme"; onPressed: Settings.toggle("Theme") }
     Key { name: "settings"; description: "Laptop settings"; onPressed: Settings.toggle("Overview") }

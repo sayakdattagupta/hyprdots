@@ -17,6 +17,11 @@ Column {
         const m = Math.floor((now - time) / 60000)
         return m < 1 ? "now" : m < 60 ? m + " min" : m < 1440 ? Math.floor(m / 60) + " h" : Qt.formatDateTime(new Date(time), "ddd d MMM")
     }
+    function typed(event: var, at: var): bool {      // Delete takes away the one you are at
+        if (event.key !== Qt.Key_Delete && event.key !== Qt.Key_Backspace) return false
+        for (let p = at; p && p !== root; p = p.parent) if (p.modelData?.key !== undefined) { Notices.remove(p.modelData.key); return true }
+        return false
+    }
     Head { text: "Do not disturb"; hasSwitch: true; on: Notices.quiet; onToggled: on => Notices.quiet = on }
     Repeater {
         model: Notices.history.slice(0, 30)

@@ -1,5 +1,6 @@
 import QtQuick
 import qs.common
+import qs.drop
 
 // symbol and text in the bar, with clicks and scrolling
 Item {
@@ -14,6 +15,14 @@ Item {
     signal clicked(int button)
     signal scrolled(int steps)
 
+    // Enter: left click. Shift+Enter: right click. M: middle click. Up and down: the wheel
+    function steer(event: var): bool {
+        if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) { if (!event.isAutoRepeat) { const right = event.modifiers & Qt.ShiftModifier; Drops.leave(() => clicked(right ? Qt.RightButton : Qt.LeftButton)) } }
+        else if (event.key === Qt.Key_M) clicked(Qt.MiddleButton)
+        else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) scrolled(event.key === Qt.Key_Up ? 1 : -1)
+        else return false
+        return true
+    }
     implicitWidth: row.implicitWidth + 20
     implicitHeight: Theme.barHeight
 

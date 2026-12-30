@@ -25,14 +25,23 @@ PanelWindow {
     implicitHeight: Math.max(1, column.implicitHeight + 2 * room)
     mask: Region { item: column }
 
-    Column {
-        id: column
-        x: root.room; y: root.room
-        width: 370
-        spacing: 8
-        Repeater {
-            model: ScriptModel { values: Notices.popups; objectProp: "key" }
-            Card {}
+    // only after its shortcut, a notification never takes the keyboard by itself
+    WlrLayershell.keyboardFocus: Notices.steered ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    Connections { target: Notices; function onSteeredChanged() { if (Notices.steered) steer.pick(steer.first(), true); else steer.on = false } }
+    Steer {
+        id: steer
+        anchors.fill: parent
+        onClosed: Notices.steered = false
+        onAfter: event => event.accepted = true
+        Column {
+            id: column
+            x: root.room; y: root.room
+            width: 370
+            spacing: 8
+            Repeater {
+                model: ScriptModel { values: Notices.popups; objectProp: "key" }
+                Card {}
+            }
         }
     }
 }

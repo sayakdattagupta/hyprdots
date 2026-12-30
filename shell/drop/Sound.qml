@@ -44,13 +44,8 @@ Column {
     }
     Timer { id: soon; interval: 150; onTriggered: ports.running = true }
 
-    Keys.onPressed: event => {
-        if (event.key === Qt.Key_Left || event.key === Qt.Key_Down) output.nudge(-1)
-        else if (event.key === Qt.Key_Right || event.key === Qt.Key_Up) output.nudge(1)
-        else if (event.key === Qt.Key_M) output.toggle()
-        else return
-        event.accepted = true
-    }
+    readonly property Item start: output.slider      // left and right change the volume right away
+    function typed(event: var, at: var): bool { if (event.key !== Qt.Key_M) return false; output.toggle(); return true }
 
     component Devices: Repeater {
         id: list

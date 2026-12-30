@@ -27,6 +27,14 @@ Item {
     function take(v) { v = snap(v); if (v === held && (dragging || settling)) return; held = v; moved(v) }
     function settle() { settling = true; quiet.restart() }
     function nudge(steps) { held = shown; settling = true; take(shown + steps * jump); released(held); quiet.restart() }
+    // with the keyboard: released() comes when the keys rest, not for every step
+    function steer(event: var): bool {
+        const by = { [Qt.Key_Left]: -1, [Qt.Key_Right]: 1, [Qt.Key_Minus]: -1, [Qt.Key_Plus]: 1 }[event.key]
+        if (!by || event.modifiers & Qt.ControlModifier) return false
+        held = shown; settling = true; take(shown + by * jump * (event.modifiers & Qt.ShiftModifier ? 3 : 1)); quiet.restart(); rest.restart()
+        return true
+    }
+    Timer { id: rest; interval: 300; onTriggered: root.released(root.held) }
     onValueChanged: if (settling && Math.abs(value - held) < step) settling = false
     Timer { id: quiet; interval: 1500; onTriggered: root.settling = false }
 

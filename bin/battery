@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+# usage: battery [day | week]     the battery and its history as JSON, for the settings. The history is kept by upower
+import glob, json, os, re, subprocess, sys, time
+
+SPANS = {"day": 86400, "week": 7 * 86400}
+
+
+def read(path):
+    try:
+        with open(path, errors="replace") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def number(path):
+    text = read(path)
+    return int(text) / 1e6 if re.fullmatch(r"-?\d+", text) else None
+
+
+def bus(*words):
+    try:
+        out = subprocess.run(["busctl", "--system", "--allow-interactive-authorization=no", "--json=short", *words], capture_output=True, text=True, timeout=8).stdout
+        return json.loads(out)["data"][0]
+    except (OSError, ValueError, KeyError, IndexError, subprocess.TimeoutExpired):
+        return []
+
+
+def history(name, what, span):
+    """[(time, value, state)], the oldest first. State 1 charges, 2 is in use, 0 marks a start of the laptop"""
+    path = "/org/freedesktop/UPower/devices/battery_" + re.sub(r"[^A-Za-z0-9]", "_", name)
+    found = bus("call", "org.freedesktop.UPower", path, "org.freedesktop.UPower.Device", "GetHistory", "suu", what, str(span), "400")
+    return sorted((int(t), round(float(v), 2), int(s)) for t, v, s in found)
+
+
+def main(args):
+    span = SPANS.get(args[0] if args else "day")
+    if span is None:
+        sys.exit("usage: battery [day | week]")
+    folder = next(iter(sorted(glob.glob("/sys/class/power_supply/BAT*"))), None)
+    if not folder:
+        print("null")
+        return
+    volt = number(folder + "/voltage_min_design") or number(folder + "/voltage_now") or 0
+    if os.path.exists(folder + "/energy_full"):
+        now, full, new = (number(f"{folder}/energy_{k}") for k in ("now", "full", "full_design"))
+    else:       # some report ampere hours
+        now, full, new = ((number(f"{folder}/charge_{k}") or 0) * volt or None for k in ("now", "full", "full_design"))
+    name, cycles = os.path.basename(folder), read(folder + "/cycle_count")
+    charge, rate = history(name, "charge", span), history(name, "rate", span)
+    used = [v for _, v, state in rate if state == 2 and v > 0.5]
+    average = sum(used) / len(used) if len(used) >= 5 else None
+    print(json.dumps({
+        "now": now, "full": full, "new": new, "health": min(100, round(full * 100 / new)) if full and new else None, "cycles": int(cycles) if cycles.isdigit() else 0,
+        "voltage": number(folder + "/voltage_now"), "maker": read(folder + "/manufacturer"), "model": read(folder + "/model_name"), "average": average, "lasts": full / average if full and average else None,
+        "span": span, "until": int(time.time()), "charge": charge}))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

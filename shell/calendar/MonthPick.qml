@@ -1,7 +1,7 @@
 import QtQuick
 import qs.common
 
-// jump to any month: the arrows, the wheel or typing change the year, a click chooses the month
+// jump to any month: the buttons, the wheel or typing change the year. The arrow keys lead to the months
 Column {
     id: root
     property int year: Number(Dates.month.slice(0, 4))
@@ -17,8 +17,8 @@ Column {
     }
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Escape) done()
-        else if (event.key === Qt.Key_Up || event.key === Qt.Key_PageUp) turn(-1)
-        else if (event.key === Qt.Key_Down || event.key === Qt.Key_PageDown) turn(1)
+        else if (event.key === Qt.Key_PageUp) turn(-1)
+        else if (event.key === Qt.Key_PageDown) turn(1)
         else if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return   // the field had it, nobody else may act on it
         event.accepted = true
     }

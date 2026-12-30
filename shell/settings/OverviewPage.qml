@@ -51,6 +51,7 @@ Page {
         about: page.s.battery ? "Health " + page.s.battery.health + "%" + (page.s.battery.cycles ? ", " + page.s.battery.cycles + " cycles" : "") : ""
         tip: "How much the battery still holds, compared with when it was new"
         Label { height: 28; text: [Laptop.percent + "%", Laptop.power, Laptop.left].filter(t => t).join("   "); color: Theme.fgDim }
+        Button { filled: true; text: "Show"; onClicked: Settings.show("Battery") }
     }
     Setting {
         title: "Storage"; words: "disk drive space free"

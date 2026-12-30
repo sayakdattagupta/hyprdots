@@ -26,6 +26,7 @@ ShellRoot {
     Popups {}
     Password {}
     DropWindow {}
+    Away {}
     LazyLoader {
         active: Settings.open   // takes no memory while closed
         SettingsWindow {}

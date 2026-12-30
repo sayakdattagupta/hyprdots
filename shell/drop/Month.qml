@@ -10,20 +10,12 @@ Column {
     readonly property var list: Dates.of(Dates.day)
     Component.onCompleted: { Dates.error = ""; if (!Dates.open) Dates.day = Dates.today; Dates.load() }
     property bool picking: false       // a month instead of a day
-    function pick(on: bool): void { picking = on; if (on) months.start(); else forceActiveFocus() }
+    function pick(on: bool): void { picking = on; if (on) months.start(); else keys?.pick(days, true) }
     function window(): void { Drops.close(); Dates.leave(); Dates.show() }
 
-    Keys.onPressed: event => {
-        if (line.input.activeFocus || picking) return
-        const steps = { [Qt.Key_Left]: -1, [Qt.Key_Right]: 1, [Qt.Key_Up]: -7, [Qt.Key_Down]: 7 }[event.key]
-        if (steps) Dates.day = Dates.add(Dates.day, steps)
-        else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) Dates.day = Dates.addMonths(Dates.day, event.key === Qt.Key_PageUp ? -1 : 1)
-        else if (event.key === Qt.Key_T || event.key === Qt.Key_Home) Dates.day = Dates.today
-        else if (event.key === Qt.Key_N) line.grab()
-        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) window()
-        else return
-        event.accepted = true
-    }
+    readonly property Item start: days
+    readonly property var keys: { let p = parent; while (p && p.isSteer === undefined) p = p.parent; return p }
+    function typed(event: var, at: var): bool { if (event.key !== Qt.Key_N || picking) return false; line.grab(); return true }
 
     Item {
         width: parent.width; height: 30
@@ -42,7 +34,19 @@ Column {
         MonthPick { id: months; y: 4; width: parent.width; onDone: root.pick(false) }
     }
     Item {
+        id: days
         visible: !root.picking; width: parent.width; height: 238
+        property bool bare: true       // the chosen day has a frame
+        function steer(event: var): bool {
+            const by = { [Qt.Key_Left]: -1, [Qt.Key_Right]: 1, [Qt.Key_Up]: -7, [Qt.Key_Down]: 7 }[event.key]
+            if (event.modifiers & Qt.ControlModifier) return false
+            if (by) Dates.day = Dates.add(Dates.day, by)
+            else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) Dates.day = Dates.addMonths(Dates.day, event.key === Qt.Key_PageUp ? -1 : 1)
+            else if (event.key === Qt.Key_T || event.key === Qt.Key_Home) Dates.day = Dates.today
+            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.window()
+            else return false
+            return true
+        }
         Turner { anchors.fill: parent; onSteps: n => Dates.day = Dates.addMonths(Dates.day, -n) }
         Column {
             Row { Repeater { model: Dates.weekOf(Dates.today); Label { required property string modelData; width: 54; height: 22; horizontalAlignment: Text.AlignHCenter; text: Qt.formatDate(Dates.dated(modelData), "ddd"); color: Theme.muted; font.pixelSize: Theme.smallPx } } }
@@ -68,7 +72,7 @@ Column {
                                 spacing: 3
                                 Repeater { model: cell.marks; Rectangle { required property string modelData; width: 6; height: 3; color: cell.now ? Theme.onAccent : Dates.colour(modelData) } }
                             }
-                            MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Dates.day = cell.modelData; root.forceActiveFocus() } onDoubleClicked: root.window() }
+                            MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Dates.day = cell.modelData; root.keys?.forceActiveFocus() } onDoubleClicked: root.window() }
                         }
                     }
                 }
@@ -85,7 +89,7 @@ Column {
     Field {
         id: line
         width: parent.width; hint: "Add event"
-        onAccepted: text => { if (text.trim() && !Dates.busy) Dates.act(["quick", Dates.day], text, ok => { if (ok) { line.text = ""; root.forceActiveFocus() } }) }
+        onAccepted: text => { if (text.trim() && !Dates.busy) Dates.act(["quick", Dates.day], text, ok => { if (ok) { line.text = ""; root.keys?.pick(days, true) } }) }
     }
     Label { visible: text !== ""; width: parent.width; wrapMode: Text.Wrap; text: Dates.error; color: Theme.urgent; font.pixelSize: Theme.smallPx }
     Button { width: parent.width; stretch: true; ink: Theme.fgDim; text: "Open calendar"; onClicked: root.window() }

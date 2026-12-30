@@ -12,7 +12,7 @@ Singleton {
     // the left side: name, symbol and the pages it holds. More than one become tabs
     readonly property var groups: [
         { name: "Overview", icon: "overview", pages: ["Overview"] }, { name: "Network", icon: "network", pages: ["Network", "Sharing"] }, { name: "Screen", icon: "screen", pages: ["Screen"] }, { name: "Printing", icon: "print", pages: ["Printing", "Scanning"] },
-        { name: "Power", icon: "power", pages: ["Power", "Sleep and lid"] }, { name: "Performance", icon: "memory", pages: ["Monitor", "Graphics memory"] },
+        { name: "Power", icon: "power", pages: ["Power", "Battery", "Sleep and lid"] }, { name: "Performance", icon: "memory", pages: ["Monitor", "Graphics memory"] },
         { name: "Storage", icon: "storage", pages: ["Drives", "Usage"] }, { name: "Updates", icon: "updates", pages: ["Updates", "History", "Restore points"] },
         { name: "Theme", icon: "theme", pages: ["Theme", "Look", "Fonts", "Animations"] },
         { name: "Controls", icon: "keys", pages: ["Pointer", "Keybinds"] }]
