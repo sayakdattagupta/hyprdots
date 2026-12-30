@@ -2,10 +2,11 @@
 # usage: updates                       in a terminal: what was updated lately, and going back to before one of them. Works on a text console too
 #        updates run                   installs all updates, and keeps a restore point first
 #        updates check [daily] | json | history | plan <where> | back <where>
+#        updates pause <on|off>        paused updates ask before they start, for after going back
 #        updates save [<name>] | delete <point> | hold|unhold <package> | daily <on|off>
 # <where> is before:<number from history>, only:<number>[:<package>] or point:<name of the file>
 # Restore points are lists of package versions, nothing else. Old versions come from pacman's cache or from archive.archlinux.org.
-import concurrent.futures, glob, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
+import concurrent.futures, glob, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime
 from xml.etree import ElementTree
 
@@ -157,7 +158,16 @@ def cached(name, version):
         for path in glob.glob(f"{CACHE}/{glob.escape(f'{name}-{version}-{arch}')}.pkg.tar.*"):
             if not path.endswith((".sig", ".part")):
                 return path
+    for home in ("~/.cache/yay", "~/.cache/paru/clone"):       # built on this computer, from the AUR
+        for path in glob.glob(os.path.join(os.path.expanduser(home), glob.escape(name), glob.escape(f"{name}-{version}-") + "*.pkg.tar.*")):
+            if not path.endswith((".sig", ".part")):
+                return path
     return ""
+
+
+def from_arch():
+    """every name in the package lists. What is not in there was built from the AUR, or Arch has dropped it"""
+    return set(run(*PACMAN, "-Slq").split())
 
 
 def newer(a, b):
@@ -187,12 +197,14 @@ def plan(where):
                 want[package] = old
     else:
         raise Problem("Where to?")
-    change = [{"name": n, "now": now.get(n, ""), "to": v, "cached": bool(cached(n, v))} for n, v in sorted(want.items()) if now.get(n) != v and n not in NEVER]
+    arch = from_arch() or set(want)       # without lists nothing may be left out
+    change = [{"name": n, "now": now.get(n, ""), "to": v, "cached": bool(cached(n, v)), "arch": n in arch} for n, v in sorted(want.items()) if now.get(n) != v and n not in NEVER]
     return {"where": where, "change": change, "added": sorted(set(now) - set(want)) if kind != "only" else [], "single": kind == "only"}
 
 
 def sources(change):
-    """the file or address of every package. All or nothing: half of an update is worse than all of it"""
+    """(what goes back, their files or addresses, what stays). All or nothing for packages from Arch: half of an update is worse than
+    all of it. One from the AUR has no archive, so without a file of its old version it stays as it is and does not stop the others"""
     def find(c):
         path = cached(c["name"], c["to"])
         if path:
@@ -202,15 +214,21 @@ def sources(change):
             try:
                 with urllib.request.urlopen(urllib.request.Request(address, method="HEAD", headers={"User-Agent": "pacman"}), timeout=20):
                     return address
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    return None
             except OSError:
-                pass
+                return None      # no connection says nothing about what is in there
         return ""
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         found = list(pool.map(find, change))
-    missing = [f"{c['name']} {c['to']}" for c, f in zip(change, found) if not f]
+    lost = [c["name"] for c, f in zip(change, found) if f is None and c["arch"]]
+    if lost:
+        raise Problem(f"Nothing was changed. The archive of Arch cannot be reached, and {len(lost)} of the old versions would have to come from there. Try again when you are online")
+    missing = [f"{c['name']} {c['to']}" for c, f in zip(change, found) if not f and c["arch"]]
     if missing:
         raise Problem("Nothing was changed. These versions are neither in the cache nor in the archive: " + ", ".join(missing[:8]) + (f" and {len(missing) - 8} more" if len(missing) > 8 else ""))
-    return found
+    return [c for c, f in zip(change, found) if f], [f for f in found if f], [c for c, f in zip(change, found) if not f]
 
 
 def sudo(*words):
@@ -232,16 +250,29 @@ def back(where):
         print("\nOnly these go back. Arch expects all packages to be from the same time, so if something else breaks, go back to a whole point instead.")
     if any(re.fullmatch(r"linux(-lts|-zen|-hardened)?", c["name"]) for c in p["change"]):
         print("\nThe kernel is one of them, so restart afterwards.")
-    files = sources(p["change"])
+    change, files, stay = sources(p["change"])
+    if stay:
+        print("\nNot from Arch, and there is no file of the old version here, so these stay as they are:\n  " + ", ".join(f"{c['name']} {c['now'] or '(not installed)'}" for c in stay)
+              + "\nIf one of them does not start afterwards, build it again.")
+    if not change:
+        raise Problem("Nothing was changed.")
     save("Before going back", auto=True)
     if sudo(*PACMAN, "-U", *files):
         raise Problem("Nothing was changed.")
-    names = [c["name"] for c in p["change"] if c["now"] and newer(c["now"], c["to"])]
-    if names and ask(f"\nKeep {'it' if len(names) == 1 else 'these'} at this version, so the next update does not bring the new one back? [y/N] "):
+    names = [c["name"] for c in change if c["now"] and newer(c["now"], c["to"])]
+    if names and not p["single"]:
+        # holding all of these while the rest goes on would mix packages from two times, which Arch does not support
+        print("\nThe next update brings the new versions back, all of them together.")
+        if ask("Pause updates until you want that? [y/N] "):
+            data = load()
+            data["paused"] = int(time.time())
+            keep(data)
+            print("Paused. Go on under Settings, Updates.")
+    elif names and ask(f"\nKeep {'it' if len(names) == 1 else 'these'} at this version, so the next update does not bring the new one back? [y/N] "):
         data = load()
         data["held"] = sorted(set(data.get("held", [])) | set(names))
         keep(data)
-        print("Held. Release them under Settings, Updates.")
+        print("Held. Release them under Settings, Updates, best soon: the longer the rest goes on without it, the more likely something breaks.")
     print("\nDone.")
 
 
@@ -306,12 +337,18 @@ def answer():
     last = last_update(transactions)
     merge = sorted(glob.glob(BASE + "/etc/**/*.pacnew", recursive=True))
     return {"updates": [u for u in waiting if u["name"] not in held], "held": [{"name": n, "version": now.get(n, ""), "new": next((u["new"] for u in waiting if u["name"] == n), "")} for n in sorted(held)],
-            "checked": data.get("checked", 0), "last": last, "daily": data.get("daily", True), "merge": merge,
+            "checked": data.get("checked", 0), "last": last, "paused": data.get("paused", 0), "daily": data.get("daily", True), "merge": merge,
             "news": [n for n in data.get("news", []) if n["time"] > (last or time.time() - 30 * 86400) and n["link"].startswith("https://archlinux.org/")]}
 
 
 def update():
     data, held = load(), load().get("held", [])
+    if data.get("paused"):
+        print(f"Updates are paused since you went back on {time.strftime('%d %B', time.localtime(data['paused']))}. An update brings all the new versions back.")
+        if not ask("Update everything now? [y/N] "):
+            return 0
+        data["paused"] = 0
+        keep(data)
     new = [n for n in answer()["news"]]
     if new:
         print("News from Arch since the last update. Now and then one of them asks for something to be done by hand:\n")
@@ -410,13 +447,17 @@ def main(args):
         (held.add if what == "hold" else held.discard)(rest[0])
         data["held"] = sorted(held)
         keep(data)
+    elif what == "pause" and rest in (["on"], ["off"]):
+        data = load()
+        data["paused"] = int(time.time()) if rest[0] == "on" else 0
+        keep(data)
     elif what == "daily" and rest in (["on"], ["off"]):
         data = load()
         data["daily"] = rest[0] == "on"
         keep(data)
     else:
         with open(__file__) as f:
-            sys.exit("".join(line[2:] for line in f.readlines()[1:7]))
+            sys.exit("".join(line[2:] for line in f.readlines()[1:8]))
 
 
 if __name__ == "__main__":

@@ -86,11 +86,13 @@ Column {
         Button { visible: root.list.length > 5; width: parent.width; stretch: true; ink: Theme.fgDim; text: "and " + (root.list.length - 5) + " more"; onClicked: root.window() }
         Label { visible: root.list.length === 0; height: 28; text: "No events"; color: Theme.muted }
     }
+    property string said: ""       // how the line was understood
+    Connections { target: Dates; function onDayChanged() { root.said = "" } }
     Field {
         id: line
-        width: parent.width; hint: "Add event"
-        onAccepted: text => { if (text.trim() && !Dates.busy) Dates.act(["quick", Dates.day], text, ok => { if (ok) { line.text = ""; root.keys?.pick(days, true) } }) }
+        width: parent.width; hint: "Add event"; onEdited: { root.said = ""; Dates.error = "" }
+        onAccepted: text => { if (text.trim() && !Dates.busy) Dates.act(["quick", Dates.day], text, (ok, answer) => { if (ok) { line.text = ""; root.said = answer.trim().replace(/\d\d:\d\d/g, t => Theme.time(t)); root.keys?.pick(days, true) } }) }
     }
-    Label { visible: text !== ""; width: parent.width; wrapMode: Text.Wrap; text: Dates.error; color: Theme.urgent; font.pixelSize: Theme.smallPx }
+    Label { visible: text !== ""; width: parent.width; wrapMode: Text.Wrap; text: Dates.error || root.said; color: Dates.error ? Theme.urgent : Theme.fgDim; font.pixelSize: Theme.smallPx }
     Button { width: parent.width; stretch: true; ink: Theme.fgDim; text: "Open calendar"; onClicked: root.window() }
 }

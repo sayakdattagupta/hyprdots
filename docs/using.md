@@ -101,7 +101,7 @@ everything can be used without a mouse. the first arrow key shows a frame around
 
 ## calendar
 
-- click the clock for the month: arrows change the day, the wheel changes the month, and a click on the name of the month lets you jump to any month and year. type `15:00 dentist` or `3pm-4pm call` in the line below to add something to the chosen day, without a time it takes the whole day
+- click the clock for the month: arrows change the day, the wheel changes the month, and a click on the name of the month lets you jump to any month and year. type `15:00 dentist` or `3pm-4pm call` in the line below to add something to the chosen day, without a time it takes the whole day. it says how it understood the line, and adds nothing when a time is not clear (`25:00`, `at 5`). in quotes it always takes the whole day
 - `mod+t`, `enter` in the small one, or "calendar" in the launcher opens the window with a month and a week view. click an event to change it, double click a day (or click an hour in the week) for a new one. keys: arrows, `page up` and `page down`, `t` today, `n` new, `m` month, `w` week
 - events can repeat, have a place, notes and a reminder. a reminder is a notification, do not disturb holds it back
 - **import**: open an `.ics` file, drop it on the window, or choose it under "add calendar". the `.zip` from google calendar works as it is. importing the same calendar again only adds what is new or changed
@@ -190,7 +190,8 @@ in the settings under `updates`:
   2. that list is compared with what is installed, and you see the difference before anything happens
   3. the old packages come from `/var/cache/pacman/pkg`, or from the archive. if one is in neither, it stops and changes nothing
   4. `sudo pacman -U` installs them in a terminal, like a normal update but backwards. what you installed since then stays
-  5. it asks whether to hold them, or the next update would bring the new versions right back. this only counts for updates from the settings, `pacman -Syu` in a terminal does not know about it
+  5. the next update brings the new versions back, all of them together. so it offers to **pause** updates: they then ask before they start, until you say yes. after going back with a single package it offers to hold that one instead, better not for long. both only count for updates from the settings, `pacman -Syu` in a terminal does not know about it
+  6. packages from the aur are in no archive. if there is a file of the old version (also in the cache of yay or paru) they go back too, otherwise they stay as they are and it says so
 - the last 15 automatic points are kept, your own until you delete them. `archlinux-keyring` never goes back, or new packages would be refused
 - only packages go back, not your files, settings or what programs saved. arch expects all packages to be from the same time, so going back to a whole point is safer than single packages
 - without a desktop: `ctrl+alt+f3`, log in, and run `~/.config/hyprdots/bin/updates`. it lists the last changes and asks for a number. if the laptop does not start at all, choose another kernel (like `linux-lts`) in the boot menu first

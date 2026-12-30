@@ -181,7 +181,15 @@ def factorial(x):
     return Fraction(math.factorial(int(x)))
 
 
-FUNCTIONS = {"sqrt": root, "cbrt": lambda x: math.cbrt(x), "abs": abs, "round": lambda x, n=Fraction(0): Fraction(round(exact(x), int(n))), "floor": lambda x: Fraction(math.floor(x)), "ceil": lambda x: Fraction(math.ceil(x)),
+def rounded(x, n=Fraction(0)):
+    n = int(n)
+    if not -400 <= n <= 400:        # python would make a number with that many digits first, and never come back
+        return x if n > 0 else Fraction(0)
+    x, unit = Fraction(x), Fraction(10) ** n       # half goes up, 2.345 is 2.35
+    return Fraction((abs(x) * unit + Fraction(1, 2)) // 1) / unit * (1 if x >= 0 else -1)
+
+
+FUNCTIONS = {"sqrt": root, "cbrt": lambda x: math.cbrt(x), "abs": abs, "round": rounded, "floor": lambda x: Fraction(math.floor(x)), "ceil": lambda x: Fraction(math.ceil(x)),
              "sin": math.sin, "cos": math.cos, "tan": math.tan, "asin": math.asin, "acos": math.acos, "atan": math.atan, "ln": math.log, "log": lambda x, b=None: math.log10(x) if b is None else math.log(x, b),
              "log10": math.log10, "log2": math.log2, "exp": math.exp, "min": min, "max": max, "fact": factorial}
 NUMBERS = {"pi": math.pi, "π": math.pi, "e": math.e, "tau": math.tau}

@@ -1034,28 +1034,68 @@ def delete(found, want):
     return "Deleted"
 
 
-CLOCK = r"(?:(?:[01]?\d|2[0-3])[:.][0-5]\d(?:\s?[ap]m)?|(?:1[0-2]|0?[1-9])\s?[ap]m)"
+# one time: 15:00, 15.30, 3pm, 3:30 pm, 15h, 15h30, noon, midnight
+CLOCK = r"(?:(?:[01]?\d|2[0-3])[:.][0-5]\d(?:\s?[ap]m)?|(?:1[0-2]|0?[1-9])\s?[ap]m|(?:[01]?\d|2[0-3])h(?:[0-5]\d)?|noon|midday|midnight)(?![\w:])"
+SPAN = rf"(?:from\s+)?(?P<a>{CLOCK}|(?:1[0-2]|0?[1-9])(?=\s?(?:-|–|to)\s?(?:1[0-2]|0?[1-9])\s?[ap]m\b))(?:\s?(?:-|–|to|until|till)\s?(?P<b>{CLOCK}|(?:[01]?\d|2[0-3])(?![\w:.])))?"
+# 12.50 euro is no time
+AMOUNT = r"\d+[.]\d\d\s?(?:€|\$|£|₹|%|eur|euros?|usd|dollars?|pounds?|rs|inr|rupees?|km|kg|g|m|cm|mm|l|litres?|liters?|miles?|percent|x)(?!\w)"
+# looks as if a time was meant
+ODD = rf"\d{{1,2}}:\d|\d\s?[ap]\.?m\b|\b\d{{1,2}}h(?:\d\d)?\b|(?:\bat|@)\s*\d|\b(?:noon|midday|midnight)\b"
+DAY = r"\b(?:today|tonight|tomorrow|yesterday|next (?:week|month)|(?:on |next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b"
 
 
-def clock(text):
-    m = re.fullmatch(r"(\d+)(?:[:.](\d\d))?\s?([ap]m)?", text.lower())
-    hour = int(m[1])
-    if m[3] and hour <= 12:
-        hour = hour % 12 + (12 if m[3] == "pm" else 0)
+def clock(text, half=""):
+    """minutes since midnight. half: am or pm, when only the other end of a span says it"""
+    text = text.lower().replace(" ", "")
+    if text in ("noon", "midday"):
+        return 720
+    if text == "midnight":
+        return 0
+    m = re.fullmatch(r"(\d+)(?:[:.h](\d\d)?)?([ap]m)?", text)
+    hour, half = int(m[1]), m[3] or half
+    if half and hour <= 12:
+        hour = hour % 12 + (12 if half == "pm" else 0)
     return hour * 60 + int(m[2] or 0)
 
 
 def quick(found, day, text):
-    """15:00 Dentist, 3pm-4pm Dentist or Dentist at 15:00. Without a time it takes the whole day"""
+    """15:00 Dentist, 3-4pm Dentist or Dentist at 15:00. Without a time it takes the whole day, and so does "anything in quotes".
+    When it looks like a time but cannot be read, nothing is added: a wrong entry is worse than none"""
     text = " ".join(text.split())
     want = {"first": day, "last": day, "allDay": True, "title": text}
-    one = rf"(?P<a>{CLOCK})(?:\s?(?:-|–|to)\s?(?P<b>{CLOCK}))?"
-    m = re.match(rf"{one}\s+(?P<title>\S.*)$", text, re.I) or re.match(rf"(?P<title>.*\S)\s+(?:at\s+|@\s?)?{one}$", text, re.I)
+    quoted = re.fullmatch(r"[\"“](.+)[\"”]", text)
+    if quoted:
+        want["title"] = quoted[1]
+        return save(found, want) + " for the whole day"
+    plain = re.sub(AMOUNT, lambda m: "#" * len(m[0]), text, flags=re.I)       # as long as before, so places stay the same
+    if re.search(DAY, plain, re.I) and re.search(ODD, plain, re.I):
+        raise Problem("Choose the day above. This line only reads the time")
+    m = re.match(rf"(?:at\s+)?{SPAN}\s+(?P<title>\S.*)$", plain, re.I) or re.match(rf"(?P<title>\S.*?)\s+(?:at\s+|@\s?)?{SPAN}$", plain, re.I) \
+        or re.match(rf"(?P<title>\S.*?)\s+(?:at\s+|@\s?){SPAN}(?P<rest>\s+\S.*)$", plain, re.I)
+    title = ""
     if m:
-        a = clock(m["a"])
-        b = clock(m["b"]) if m["b"] else (a + 60) % 1440
-        want.update(allDay=False, title=re.sub(r"\s+(at|from)$", "", m["title"], flags=re.I), start=f"{a // 60:02}:{a % 60:02}", end=f"{b // 60:02}:{b % 60:02}", remind=10)
-    return save(found, want)
+        title = text[m.start("title"):m.end("title")] + (text[m.start("rest"):m.end("rest")] if m.groupdict().get("rest") else "")
+        left = plain[m.start("title"):m.end("title")] + (m.groupdict().get("rest") or "")
+    if not m or re.search(ODD, left, re.I):
+        if re.search(ODD, plain, re.I):
+            raise Problem("The time is not clear. Write it like 15:00, 3pm or 3-4pm, or put all of it in quotes for the whole day")
+        return save(found, want) + " for the whole day"
+    a, b = m["a"], m["b"]
+    half = lambda t: (re.search(r"[ap]m$", (t or "").lower()) or [""])[0]
+    if b and re.fullmatch(r"\d{1,2}", b) and not half(a):       # 15:00-16
+        end = clock(b)
+    else:
+        end = clock(b, half(a)) if b else None
+    start = clock(a, half(b) if re.fullmatch(r"\d{1,2}", a) else "")
+    if re.fullmatch(r"\d{1,2}", a) and end is not None and start > end:       # 11-1pm begins in the morning
+        start -= 720
+    if b and re.fullmatch(r"\d{1,2}", b) and end < start and end + 720 > start and end + 720 < 1440:      # 11am-1
+        end += 720
+    if end is None:
+        end = (start + 60) % 1440
+    show = lambda t: f"{t // 60:02}:{t % 60:02}"
+    want.update(allDay=False, title=title, start=show(start), end=show(end), remind=10)
+    return f"{save(found, want)}, {show(start)}–{show(end)}{' the next day' if b and end < start else ''}"
 
 
 # ---------------------------------------------------------------- what the shell asks for

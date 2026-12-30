@@ -529,6 +529,7 @@ usage: storage json                 drives, their health, and what takes the spa
 usage: updates                       in a terminal: what was updated lately, and going back to before one of them. Works on a text console too
        updates run                   installs all updates, and keeps a restore point first
        updates check [daily] | json | history | plan <where> | back <where>
+       updates pause <on|off>        paused updates ask before they start, for after going back
        updates save [<name>] | delete <point> | hold|unhold <package> | daily <on|off>
 <where> is before:<number from history>, only:<number>[:<package>] or point:<name of the file>
 Restore points are lists of package versions, nothing else. Old versions come from pacman's cache or from archive.archlinux.org.

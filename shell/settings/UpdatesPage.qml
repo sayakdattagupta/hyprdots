@@ -34,6 +34,11 @@ Page {
         }
     }
     Setting {
+        title: "Paused"; words: "updates stop resume after going back"; available: (page.u.paused ?? 0) > 0
+        about: "Since going back on " + Qt.formatDate(new Date((page.u.paused ?? 0) * 1000), "d MMMM"); tip: "An update brings all the new versions back, so it asks before it starts"
+        Button { filled: true; text: "Resume"; onClicked: Run.job(["updates", "pause", "off"], "", () => System.load()) }
+    }
+    Setting {
         title: "Arch news"; words: "announcement manual intervention"; available: (page.u.news ?? []).length > 0
         tip: "Published since your last update. Now and then one asks you to do something by hand"
         below: Column {
