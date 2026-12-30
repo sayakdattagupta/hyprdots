@@ -5,6 +5,7 @@ import json, os, re, sys, unicodedata
 import xml.etree.ElementTree as xml
 
 root = (sys.argv[1].rstrip("/") if len(sys.argv) > 1 else "") + "/usr/share/unicode/"
+if len(sys.argv) > 2 or not os.path.isdir(root + "cldr") or not os.path.isdir(root + "emoji"): sys.exit(__doc__)
 target = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../shell/menu/emoji.json")
 NEWEST = 17      # Qt draws newer ones as an empty box, raise it when it does not any more
 TONES = [0x1F3FB, 0x1F3FC, 0x1F3FD, 0x1F3FE, 0x1F3FF]

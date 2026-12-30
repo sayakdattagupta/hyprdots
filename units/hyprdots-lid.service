@@ -9,6 +9,8 @@ StartLimitIntervalSec=0
 ExecStart=/usr/bin/systemd-inhibit --what=handle-lid-switch --mode=block --who=hyprdots --why="Lid settings" %E/hyprdots/bin/lid run
 Restart=always
 RestartSec=1
+RestartSteps=5
+RestartMaxDelaySec=30
 Slice=session.slice
 
 [Install]

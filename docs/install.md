@@ -60,6 +60,7 @@ everything in `packages` is needed. these only add something, the settings tell 
 | noise-suppression-for-voice | microphone without noise |
 | tesseract-data-… | more languages for text from the screen |
 | hplip, gutenprint | older printers |
+| labwc | the part `desktop` of [`./check`](testing.md#everything-at-once) |
 
 ## what setup and install.sh do
 

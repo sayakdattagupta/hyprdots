@@ -15,26 +15,30 @@ decide() { # decide: waits for an answer, prints keep or undo
     read -r -t 15 -u "$fd" answer || answer=undo
     exec {fd}>&-; rm -f "$PIPE"; echo "$answer"
 }
+question() { # question <command that goes back>: from here on it is undone, whatever ends this script
+    [[ ! -e $PIPE || $(( EPOCHSECONDS - $(stat -c %Y "$PIPE" 2>/dev/null || echo 0) )) -gt 20 ]] || fail "Answer the last question first"      # an older one was left behind
+    rm -f "$PIPE"; mkfifo "$PIPE"
+    back=("$@"); trap '"${back[@]}"; rm -f "$PIPE"' EXIT; trap 'exit 143' TERM HUP INT
+}
+settled() { trap - EXIT TERM HUP INT; rm -f "$PIPE"; }
 case ${1:-} in
     scales) scales ;;
     keep|undo) [[ -p $PIPE ]] && echo "$1" > "$PIPE" ;;
     scale)
         want=${2:-}; want=${want//,/.}
         [[ $want =~ ^[0-9](\.[0-9]{1,4})?$ ]] && awk -v v="$want" 'BEGIN { exit !(v >= 0.75 && v <= 3) }' || fail "Use a number from 0.75 to 3, like 1.6"
-        [[ ! -e $PIPE ]] || fail "Answer the last question first"
         now=$(panel); [[ $now != null ]] || fail "No screen found"
         want=$(scales | awk -v w="$want" '{ d = $1 - w; if (d < 0) d = -d; if (b == "" || d < bd) { b = $1; bd = d } } END { print b }')
         old=$(jq '.scale' <<< "$now"); awk -v a="$want" -v b="$old" 'BEGIN { exit (a - b < 0.002 && b - a < 0.002) }' || { echo "same $want"; exit 0; }
-        mkfifo "$PIPE"; set_scale "$want" "$now" || { rm -f "$PIPE"; fail "Hyprland refused this scale"; }
-        if [[ $(decide) == keep ]]; then "$ROOT/bin/theme-set" SCALE "$want" >/dev/null || fail "Could not save the scale"; echo "kept $want"
-        else set_scale "$old" "$now"; echo "undone"; fi ;;
+        question set_scale "$old" "$now"; set_scale "$want" "$now" || fail "Hyprland refused this scale"
+        if [[ $(decide) == keep ]]; then settled; "$ROOT/bin/theme-set" SCALE "$want" >/dev/null || fail "Could not save the scale"; echo "kept $want"
+        else echo "undone"; fi ;;
     refresh)
         old=$("$ROOT/bin/laptop" refresh)
         # a rate that was fine once needs no question again
         mkdir -p "${GOOD%/*}"; grep -qxF "$old" "$GOOD" 2>/dev/null || echo "$old" >> "$GOOD"
         if grep -qxF "${2:-}" "$GOOD"; then "$ROOT/bin/laptop" refresh "$2" || exit 1; echo "known"; exit 0; fi
-        [[ ! -e $PIPE ]] || fail "Answer the last question first"
-        mkfifo "$PIPE"; "$ROOT/bin/laptop" refresh "${2:-}" || { rm -f "$PIPE"; exit 1; }
-        if [[ $(decide) == keep ]]; then echo "$2" >> "$GOOD"; echo "kept"; else "$ROOT/bin/laptop" refresh "$old"; echo "undone"; fi ;;
+        question "$ROOT/bin/laptop" refresh "$old"; "$ROOT/bin/laptop" refresh "${2:-}" || exit 1
+        if [[ $(decide) == keep ]]; then settled; echo "$2" >> "$GOOD"; echo "kept"; else echo "undone"; fi ;;
     *) sed -n '2s/^# //p' "$0" >&2; exit 1 ;;
 esac

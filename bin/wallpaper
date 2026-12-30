@@ -11,7 +11,11 @@ show() {
     local file how
     file=$(full "$WALLPAPER")
     [[ -d $file ]] && file=$(pictures "$file" | shuf -n1)
-    for _ in {1..50}; do awww query >/dev/null 2>&1 && break; sleep 0.1; done   # the daemon may just be starting
+    local n; for n in {1..40}; do   # the daemon may just be starting, but without it awww would wait forever
+        timeout 0.5 awww query >/dev/null 2>&1 && break
+        (( n < 40 && SECONDS < 6 )) || fail "The wallpaper program does not run"
+        sleep 0.1
+    done
     case $WALLPAPER_MODE in max) how=fit ;; center) how=no ;; scale) how=stretch ;; *) how=crop ;; esac
     if [[ -f $file ]]; then
         local fade=(--transition-type none)

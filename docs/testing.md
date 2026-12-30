@@ -1,8 +1,10 @@
 # testing
 
-how to try things without breaking the desktop you are sitting in.
+how to find out whether everything works, and how to try things without breaking the desktop you are sitting in.
 
-- [always](#always)
+- [everything at once](#everything-at-once)
+- [when something is wrong](#when-something-is-wrong)
+- [adding a test](#adding-a-test)
 - [not tried on real hardware yet](#not-tried-on-real-hardware-yet)
 - [scripts](#scripts)
 - [the shell and hyprland](#the-shell-and-hyprland)
@@ -10,14 +12,45 @@ how to try things without breaking the desktop you are sitting in.
 - [what not to test on your own system](#what-not-to-test-on-your-own-system)
 - [the manual](#the-manual)
 
-## always
+## everything at once
 
 ```sh
-./install.sh                                          # checks the hyprland config and that the bar shows up
-journalctl --user -u hyprdots-shell -n 30 --no-pager  # nothing new?
-hyprctl configerrors                                  # empty?
-docs/check.py                                         # is everything described?
+./check                    # all of it, about three minutes
+./check system             # only this laptop, a few seconds
+./check logic backup       # a single test
 ```
+
+nothing of yours is changed. all parts except `system` run in a sealed box without network, devices or your files, and `system` only looks.
+
+| part | what it does |
+|---|---|
+| `code` | syntax of all files, names that do not exist, keys that are bound twice, the manual |
+| `theme` | every palette with every look, contrast, and values that make no sense for every setting. your own theme too, on a copy |
+| `scripts` | every script with nothing, with nonsense, and without the services it needs |
+| `logic` | sums, calendar, backup, going back after an update, installing over your own settings, trying a screen scale |
+| `desktop` | starts hyprland and the shell on a screen that does not exist, opens every page and menu, changes the look, plugs a second screen in and out, and watches the memory. needs `sudo pacman -S labwc` |
+| `system` | services, log, crashes, whether the installed copy is the one from here, whether saved files can be read, space |
+
+`skipped` means that a program for this test is missing, it says which. run it after an update of the system, and before you commit.
+
+## when something is wrong
+
+each line below `WRONG` is one finding, with the file or the command where there is one. `./check system` mostly says what to run. for the rest: [debugging](debugging.md).
+
+sums, calendar files and values are partly made at random, so a rare case can show up in one run and not in the next. the line has the input that caused it.
+
+## adding a test
+
+a test is a function in `tests/<part>.py` that yields a text for everything that is wrong, and nothing if all is well. add it to the list `TESTS` at the end of the file.
+
+```python
+def palettes_exist():
+    with Box() as b:                              # an empty home with hyprdots in it, gone afterwards
+        r = b.run(b.config + "/bin/palettes")     # runs in there
+        if "Nord" not in r.stdout: yield "Nord is missing"
+```
+
+`b.stub("sudo", "echo no")` replaces a program, `raise Skip("needs x")` or `needs("x")` skips the test. then break on purpose what it tests, to see that it notices.
 
 ## not tried on real hardware yet
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """usage: docs/check.py      is every file, setting and shortcut in the manual, and do its links lead somewhere?"""
-import glob, os, re, subprocess, sys
+import glob, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 os.chdir(ROOT)

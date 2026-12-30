@@ -6,7 +6,7 @@
 #        backup programs                     installs the programs from the restored backup that are missing
 #        backup json | size | due | folder [<path>] | choose <path> on|off | set <group|remind|cloud|uploaded> <value> | delete <file>     for the settings
 # The password is asked for, or is the first line of stdin. It is not kept anywhere. Keys can be switched off, saved logins are never packed
-import fnmatch, getpass, glob, hashlib, io, json, os, re, shutil, signal, sqlite3, subprocess, sys, tarfile, tempfile, threading, time
+import fnmatch, getpass, glob, hashlib, io, json, os, re, shutil, signal, sqlite3, subprocess, sys, tarfile, tempfile, time
 from html import escape
 
 HOME = os.path.expanduser("~")

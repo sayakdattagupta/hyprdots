@@ -8,6 +8,8 @@ StartLimitIntervalSec=0
 ExecStart=%E/hyprdots/bin/clip watch
 Restart=always
 RestartSec=2
+RestartSteps=5
+RestartMaxDelaySec=30
 Slice=session.slice
 
 [Install]

@@ -3,5 +3,5 @@
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
 source "$ROOT/bin/pictures.sh"
 [[ ${1:-} ]] || { sed -n '2s/^# //p' "$0" >&2; exit 1; }
-[[ -e $1 ]] || { say "Open" open "${1##*/} is not there any more"; exit 1; }
+[[ -e $1 ]] || { say "Open" open "${1##*/} is not there any more"; fail "$1 is not there"; }
 open_file "$1"

@@ -14,7 +14,8 @@ fingers() (
       put "Pinch" "${GESTURE_TOGETHER:-}"; put "Spread" "${GESTURE_SPREAD:-}"; } | jq -sc .
 )
 list() {
-    hyprctl binds -j | jq -c --argjson fingers "$(fingers)" '
+    local bound; bound=$(hyprctl binds -j 2>/dev/null); [[ $bound == "["* ]] || fail "Hyprland does not answer"
+    jq -c --argjson fingers "$(fingers)" '
         def mods: . as $m | [[64, "Super"], [4, "Ctrl"], [8, "Alt"], [1, "Shift"]] | map(select((($m / .[0]) | floor) % 2 == 1) | .[1]);
         def nice: { "Return": "Enter", "Escape": "Esc", "semicolon": ";", "minus": "-", "grave": "`", "space": "Space", "left": "←", "right": "→", "up": "↑", "down": "↓",
                     "mouse:272": "Left mouse button", "mouse:273": "Right mouse button", "mouse_up": "Scroll up", "mouse_down": "Scroll down", "equal": "=", "XF86AudioRaiseVolume": "Volume +", "XF86AudioLowerVolume": "Volume -", "XF86AudioMute": "Mute",
@@ -32,7 +33,7 @@ list() {
               else (.[$g].rows | map(.about) | index($b.about)) as $r
                 | if $r == null then .[$g].rows += [{ about: $b.about, run: $b.run, keys: [$b.keys] }] else .[$g].rows[$r].keys += [$b.keys] end end)
         # a row of numbers is shown as first … last
-        | map(.rows |= map(if (.keys | length) > 4 then .keys = [.keys[0], ["…"], .keys[-1]] else . end))'
+        | map(.rows |= map(if (.keys | length) > 4 then .keys = [.keys[0], ["…"], .keys[-1]] else . end))' <<< "$bound"
 }
 case ${1:-} in
     json) list ;;

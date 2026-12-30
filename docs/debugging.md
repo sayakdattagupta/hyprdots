@@ -22,6 +22,8 @@ something does not work. this is the way from what you see to the line that is w
 
 ## in five steps
 
+before that, `./check system` finds the common things by itself.
+
 1. **say what it should do**, and find the file in [which file does what](how-it-works.md#which-file-does-what)
 2. **run the script by hand.** most of what goes wrong goes wrong in a script:
    ```sh

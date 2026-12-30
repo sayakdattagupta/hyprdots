@@ -17,7 +17,7 @@ how to use it, how it works, and how to change it. you do not need to know hyprl
 | **changing it** | |
 | [debugging](debugging.md) | something is broken. by symptom, and step by step |
 | [adding features](adding.md) | rules, recipes, and a complete example |
-| [testing](testing.md) | without breaking your own desktop |
+| [testing](testing.md) | `./check` tests everything. adding tests, trying things safely |
 
 ## i want to…
 

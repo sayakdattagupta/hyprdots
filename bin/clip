@@ -3,6 +3,7 @@
 # Clipboard history. What a password manager marks as secret is never stored
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
 PICTURES="$RUN/clip"
+[[ ! ${1:-} =~ ^(copy|delete)$ || ${2:-} =~ ^[0-9]+$ ]] || fail "That is not an entry of the clipboard"
 case ${1:-} in
     watch)
         trap 'kill $(jobs -p) 2>/dev/null' EXIT

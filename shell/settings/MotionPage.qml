@@ -11,12 +11,11 @@ Page {
         Smooth: { ANIMATIONS: "on", ANIM_SPEED: "1.6", ANIM_OPEN: "popin spring", ANIM_CLOSE: "popin smooth", ANIM_MOVE: "on spring", ANIM_WORKSPACE: "slidefade smooth", ANIM_LAYERS: "slide smooth", ANIM_FADE: "on smooth", ANIM_OVERVIEW: "zoom smooth" },
         Bouncy: { ANIMATIONS: "on", ANIM_SPEED: "1.4", ANIM_OPEN: "popin bouncy", ANIM_CLOSE: "popin smooth", ANIM_MOVE: "on bouncy", ANIM_WORKSPACE: "slide bouncy", ANIM_LAYERS: "popin bouncy", ANIM_FADE: "on smooth", ANIM_OVERVIEW: "zoom smooth" }
     })
-    readonly property string current: !on ? "Off" : Object.keys(presets).find(k => Object.entries(presets[k]).every(([a, b]) => n[a] === b || Number(n[a]) === Number(b))) ?? ""
+    readonly property string preset: !on ? "Off" : Object.keys(presets).find(k => Object.entries(presets[k]).every(([a, b]) => n[a] === b || Number(n[a]) === Number(b))) ?? ""
 
     Setting {
         title: "Animations"; words: "off snappy smooth bouncy movement preset"
-        about: page.current ? "" : ""
-        Choices { options: ["Off", "Snappy", "Smooth", "Bouncy"].map(t => ({ value: t, text: t })); value: page.current
+        Choices { options: ["Off", "Snappy", "Smooth", "Bouncy"].map(t => ({ value: t, text: t })); value: page.preset
                   onChosen: v => LookState.set(v === "Off" ? { ANIMATIONS: "off" } : page.presets[v]) }
     }
     LookSlider { title: "Speed"; words: "duration fast slow"; available: page.on; key: "ANIM_SPEED"; from: -10; to: 10; step: 1

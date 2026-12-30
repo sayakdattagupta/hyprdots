@@ -9,11 +9,13 @@ mkdir -p "$RUN"
 say() { timeout 2 notify-send -a hyprdots -h "string:x-canonical-private-synchronous:${2:-hyprdots}" "$1" "${3:-}" 2>/dev/null || true; }
 
 conf_set() { # conf_set <NAME> <value>: changes one line of theme.conf, the value is quoted for the shell
-    local name=$1 value=$2 new
+    local name=$1 value=$2 new lock
+    exec {lock}> "$RUN/conf.lock"; flock -w 5 "$lock"      # two at once would lose one of the changes
     [[ $value =~ ^-?[0-9]+(\.[0-9]+)?$ ]] || { value=${value//\\/\\\\}; value=${value//\"/\\\"}; value=${value//\$/\\\$}; value=${value//\`/\\\`}; value="\"$value\""; }
     new=$(NAME=$name VALUE=$value awk 'BEGIN { n = ENVIRON["NAME"]; v = ENVIRON["VALUE"] }
         index($0, n "=") == 1 { print n "=" v; done = 1; next } { print } END { if (!done) print n "=" v }' "$CONF")
-    printf '%s\n' "$new" > "$CONF.new" && mv "$CONF.new" "$CONF"
+    [[ $new ]] && printf '%s\n' "$new" > "$CONF.new" && mv "$CONF.new" "$CONF"
+    exec {lock}>&-
 }
 
 # what both sessions remember: refresh rate, night light and its warmth. i3's laptop-menu reads and writes the same file

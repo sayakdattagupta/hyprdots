@@ -9,6 +9,8 @@ ExecStartPost=-%E/hyprdots/bin/wallpaper start
 # always: hyprshutdown closes it properly, also when the logout is cancelled then
 Restart=always
 RestartSec=1
+RestartSteps=5
+RestartMaxDelaySec=30
 Slice=session.slice
 
 [Install]

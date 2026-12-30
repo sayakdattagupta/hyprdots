@@ -58,6 +58,7 @@ flowchart LR
 | `units/` | systemd user services, they only run with hyprland |
 | `system/` | two helpers that run as root: power presets and charge limit |
 | `wrappers/` | make terminal, neovim and viewers use this theme, only in this session |
+| `tests/` | what `./check` runs, see [testing](testing.md) |
 
 ## from login to desktop
 

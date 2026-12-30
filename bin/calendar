@@ -126,6 +126,11 @@ def parse(text):
                     found.append(part)
         elif stack:
             stack[-1].lines.append(line)
+    while len(stack) > 1:      # the end is missing: what is there still counts
+        part = stack.pop()
+        stack[-1].parts.append(part)
+    if stack and stack[0].name == "VCALENDAR":
+        found.append(stack[0])
     return found
 
 
@@ -298,13 +303,16 @@ def repeat(start, rule, begin, end):
     if count is None and begin > start:
         gone = (begin - start).days
         at = max(0, gone // {"DAILY": 1, "WEEKLY": 7, "MONTHLY": 31, "YEARLY": 366}[freq] // every - 1)
-    seen, last = 0, None
+    seen, last, empty_rounds = 0, None, 0
     if at == 0:
         yield start       # the first one always counts, even if the rule does not fit it
         seen, last = 1, start
     while count is None or seen < count:
         step = at * every
         at += 1
+        empty_rounds += 1
+        if empty_rounds > 20000 or seen > 200000:      # a rule that never fits, or one from the year 1
+            return
         try:
             if freq == "DAILY":
                 begins = start.date() + timedelta(step)
@@ -359,6 +367,7 @@ def repeat(start, rule, begin, end):
                 return
             last = one
             seen += 1
+            empty_rounds = 0
             yield one
             if count is not None and seen >= count:
                 return
@@ -530,6 +539,7 @@ def expand(cal, begin, end):
     """all events that touch the days from begin to end, both datetimes without a zone"""
     zones, found = groups(cal)
     out = []
+    begin, end = max(begin, datetime(2, 1, 1)), min(end, datetime(9998, 12, 31))
     low, high = begin - timedelta(2), end + timedelta(2)   # wide enough for every zone, the exact check comes later
     for uid, (master, changed) in found.items():
         jobs = []
@@ -617,7 +627,7 @@ def empty(name):
 
 def load(entry):
     try:
-        with open(file_of(entry), encoding="utf-8", newline="") as f:
+        with open(file_of(entry), encoding="utf-8", errors="replace", newline="") as f:
             found = parse(f.read())
     except FileNotFoundError:
         found = []
@@ -629,6 +639,16 @@ def load(entry):
 
 
 def store(entry, cal):
+    """if the file was damaged by something else, it is kept aside before it is written again"""
+    try:
+        with open(file_of(entry), encoding="utf-8", errors="replace", newline="") as f:
+            old = f.read()
+        if len(re.findall(r"^BEGIN:VEVENT\s*$", old, re.M)) > sum(p.name == "VEVENT" for c in parse(old) for p in c.parts) or old.strip() and (not parse(old) or not re.search(r"^END:VCALENDAR\s*\Z", old, re.M)):
+            os.makedirs(os.path.join(HOME, "removed"), exist_ok=True)
+            with open(os.path.join(HOME, "removed", f"{entry['id']}-damaged-{int(time.time())}.ics"), "w", encoding="utf-8", newline="") as f:
+                f.write(old)
+    except FileNotFoundError:
+        pass
     out = []
     cal.write(out)
     write(file_of(entry), "\r\n".join(out) + "\r\n")
@@ -761,7 +781,7 @@ def merge(cal, new):
 
 
 def about(cal):
-    first, last, n, once = None, None, 0, set()
+    first, last, once = None, None, set()
     for part in cal.parts:
         if part.name != "VEVENT":
             continue
@@ -1040,7 +1060,7 @@ SPAN = rf"(?:from\s+)?(?P<a>{CLOCK}|(?:1[0-2]|0?[1-9])(?=\s?(?:-|–|to)\s?(?:1[
 # 12.50 euro is no time
 AMOUNT = r"\d+[.]\d\d\s?(?:€|\$|£|₹|%|eur|euros?|usd|dollars?|pounds?|rs|inr|rupees?|km|kg|g|m|cm|mm|l|litres?|liters?|miles?|percent|x)(?!\w)"
 # looks as if a time was meant
-ODD = rf"\d{{1,2}}:\d|\d\s?[ap]\.?m\b|\b\d{{1,2}}h(?:\d\d)?\b|(?:\bat|@)\s*\d|\b(?:noon|midday|midnight)\b"
+ODD = r"\d{1,2}:\d|\d\s?[ap]\.?m\b|\b\d{1,2}h(?:\d\d)?\b|(?:\bat|@)\s*\d|\b(?:noon|midday|midnight)\b"
 DAY = r"\b(?:today|tonight|tomorrow|yesterday|next (?:week|month)|(?:on |next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b"
 
 
@@ -1269,3 +1289,5 @@ if __name__ == "__main__":
         main(sys.argv[1:])
     except Problem as e:
         sys.exit(str(e))
+    except json.JSONDecodeError:
+        sys.exit("What to change comes as JSON on stdin")

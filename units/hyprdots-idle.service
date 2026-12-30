@@ -8,6 +8,8 @@ StartLimitIntervalSec=0
 ExecStart=%E/hyprdots/bin/idle run
 Restart=always
 RestartSec=2
+RestartSteps=5
+RestartMaxDelaySec=30
 # what it starts (the lock screen, the wait before sleeping) goes on when it is restarted with new times
 KillMode=process
 Slice=session.slice

@@ -18,6 +18,8 @@ warn() { echo "theme: warning: $*" >&2; }
 on()   { [[ ${1,,} =~ ^(on|yes|true|1)$ ]]; }
 bool() { on "$1" && echo true || echo false; }
 num()  { [[ ${!1} =~ ^-?[0-9]+(\.[0-9]+)?$ ]] || die "$1 must be a number, not '${!1}'"; }
+between() { local v; for v in "${@:3}"; do awk -v x="${!v}" -v a="$1" -v b="$2" 'BEGIN { exit !(x >= a && x <= b) }' || die "$v must be between $1 and $2, not ${!v}"; done; }   # wide limits: only what would make it unusable
+quoted() { local v=${1//\\/\\\\}; printf %s "${v//\"/\\\"}"; }   # for a text in json
 
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/hyprdots-apply.lock"; flock 9   # one at a time
 
@@ -30,11 +32,22 @@ BAR_FONT_SIZE=${BAR_FONT_SIZE:-0} APP_FONT_SIZE=${APP_FONT_SIZE:-0} LOCK_CLOCK_S
 for v in FONT TERM_FONT BAR_FONT APP_FONT LOCK_FONT SUB_FONT; do [[ ${!v} != *[\"\'\\{}]* ]] || die "$v cannot contain quotes or brackets"; done
 for v in SCALE FONT_SIZE TERM_FONT_SIZE BAR_FONT_SIZE APP_FONT_SIZE LOCK_CLOCK_SIZE SUB_FONT_SIZE GAPS_INNER GAPS_OUTER BORDER RADIUS ROUNDNESS SHADOW_SIZE OPACITY_ACTIVE OPACITY_INACTIVE \
          TERM_OPACITY BAR_OPACITY POPUP_OPACITY INACTIVE_DIM BLUR_SIZE BLUR_PASSES ANIM_SPEED BAR_HEIGHT BAR_BORDER TOUCHPAD_SPEED MOUSE_SPEED TOUCHPAD_SCROLL MOUSE_SCROLL KB_DELAY KB_RATE GESTURE_REACH; do num "$v"; done
+between 0.5 4 SCALE; between 5 60 FONT_SIZE TERM_FONT_SIZE; between 0 60 BAR_FONT_SIZE APP_FONT_SIZE; between 10 400 LOCK_CLOCK_SIZE; between 8 200 SUB_FONT_SIZE
+between 0 400 GAPS_INNER GAPS_OUTER; between 0 40 BORDER BAR_BORDER; between 0 100 RADIUS SHADOW_SIZE; between 1 10 ROUNDNESS; between 0.1 1 OPACITY_ACTIVE OPACITY_INACTIVE TERM_OPACITY POPUP_OPACITY
+between 0 1 BAR_OPACITY INACTIVE_DIM; between 1 60 BLUR_SIZE; between 1 10 BLUR_PASSES; between 0.05 20 ANIM_SPEED; between 14 200 BAR_HEIGHT; between -1 1 TOUCHPAD_SPEED MOUSE_SPEED; between 0.05 20 TOUCHPAD_SCROLL MOUSE_SCROLL
+between 50 5000 KB_DELAY; between 1 200 KB_RATE; between 0.1 10 GESTURE_REACH
 color() { [[ ${!1} =~ ^(accent|accent2|blend|overlay|muted|none|#[0-9a-fA-F]{6})$ ]] || die "$1 must be accent, accent2, blend, overlay, muted, none or #rrggbb"; }
 color BORDER_COLOR; color BORDER_IDLE
 one_of() { local v=$1 x; shift; for x in "$@"; do [[ ${!v} == "$x" ]] && return; done; die "$v must be one of: $*"; }
 one_of SHADOWS off soft hard; one_of BAR_STYLE islands floating full; one_of POPUP_BORDER thin match; one_of VRR off fullscreen on; one_of BAR_POSITION top bottom
 for v in GESTURE_{3,4}_{SIDE,UP,DOWN} GESTURE_TOGETHER GESTURE_SPREAD; do [[ ${!v} =~ ^[A-Za-z0-9\ ,/-]+$ ]] || die "$v is not the name of a shortcut"; done
+one_of WALLPAPER_MODE fill max scale center; one_of ICONS auto nerd text; one_of WS_STYLE numbers dots
+for v in WALLPAPER CLOCK_FORMAT CLOCK_FORMAT_ALT OPACITY_SOLID; do [[ ${!v} != *[[:cntrl:]]* ]] || die "$v has to be one line"; done
+[[ $TERMINAL =~ ^[A-Za-z0-9._/+-]+$ ]] || die "TERMINAL has to be the name of a program"
+[[ $BAR_MODULES =~ ^[a-z\ ]*$ ]] || die "BAR_MODULES has to be a list of names"
+[[ $MOD =~ ^[A-Za-z0-9]+$ ]] || die "MOD is not the name of a key"
+for v in bg bg_alt surface overlay fg fg_dim muted accent accent2 on_accent urgent warn ok color{0..15}; do [[ ${!v:-} =~ ^#[0-9a-fA-F]{6}$ ]] || die "the palette $PALETTE has no valid colour for $v"; done
+[[ ${dark:-} =~ ^[01]$ && ${name:-} && $name != *[[:cntrl:]\"\\]* ]] || die "the palette $PALETTE needs a name, and dark as 0 or 1"
 one_of TOUCHPAD_CLICK fingers corners; one_of KB_CAPS normal escape control off
 [[ $KB_LAYOUT =~ ^[a-z_]+(,[a-z_]+)*$ && $KB_VARIANT =~ ^[A-Za-z0-9_,-]*$ ]] || die "KB_LAYOUT or KB_VARIANT is not a list of keyboard languages"
 one_of BLUR_VARIANT kawase frost prism acrylic haze aurora drops heat_shimmer fluid_jar ripple water
@@ -91,9 +104,9 @@ if [[ $POPUP_BORDER == thin ]]; then popup_px=1 popup_border_hex=${overlay#\#}; 
 small_radius=$(( ${RADIUS%.*} > 9 ? 9 : ${RADIUS%.*} ))
 lock_border=$(( ${BORDER%.*} > 0 ? ${BORDER%.*} : 1 ))
 wall=$WALLPAPER; [[ $wall == /* ]] || wall=$ROOT/$wall
-if [[ $blur == on && -f $wall ]]; then printf -v lock_picture '    path = %s\n    blur_passes = 3\n    blur_size = 7\n    brightness = 0.55' "$wall"; else lock_picture=""; fi
+if [[ $blur == on && -f $wall ]]; then printf -v lock_picture '    path = %s\n    blur_passes = 3\n    blur_size = 7\n    brightness = 0.55' "${wall//#/##}"; else lock_picture=""; fi
 bar_position=$BAR_POSITION bar_height=$BAR_HEIGHT bar_border=$BAR_BORDER bar_opacity=$BAR_OPACITY
-bar_modules=$BAR_MODULES ws_style=$WS_STYLE clock_format=$CLOCK_FORMAT clock_format_alt=$CLOCK_FORMAT_ALT
+bar_modules=$BAR_MODULES ws_style=$WS_STYLE clock_format=$(quoted "$CLOCK_FORMAT") clock_format_alt=$(quoted "$CLOCK_FORMAT_ALT") wallpaper=$(quoted "$WALLPAPER")
 terminal=$TERMINAL touchpad_speed=$TOUCHPAD_SPEED mouse_speed=$MOUSE_SPEED
 touchpad_natural=$(bool "$TOUCHPAD_NATURAL") touchpad_tap=$(bool "$TOUCHPAD_TAP") touchpad_typing=$(bool "$TOUCHPAD_TYPING") touchpad_click=$TOUCHPAD_CLICK touchpad_scroll=$TOUCHPAD_SCROLL
 gestures=$(bool "$GESTURES") gesture_3_side=$GESTURE_3_SIDE gesture_3_up=$GESTURE_3_UP gesture_3_down=$GESTURE_3_DOWN gesture_4_side=$GESTURE_4_SIDE gesture_4_up=$GESTURE_4_UP gesture_4_down=$GESTURE_4_DOWN
@@ -133,7 +146,7 @@ vars=(bar_font bar_font_px app_font app_font_size lock_font lock_clock_size sub_
       clock_format clock_format_alt clock_twelve lock_time qt_time terminal touchpad_speed mouse_speed touchpad_natural touchpad_tap touchpad_typing touchpad_click touchpad_scroll
       gestures gesture_{3,4}_{side,up,down} gesture_together gesture_spread gesture_reach gesture_natural gesture_new
       mouse_natural mouse_accel mouse_left mouse_scroll kb_layout kb_variant kb_caps kb_compose kb_numlock kb_delay kb_rate hypr_mod vrr nvim_background color_scheme gtk_theme
-      dots_rounding overview_blur anim_overview wallpaper_mode accent_rgb accent2_rgb view_text nvim_bg nvim_border small_radius dpi x_cursor_size palette_name icons_json PALETTE WALLPAPER ICONS
+      dots_rounding overview_blur anim_overview wallpaper_mode accent_rgb accent2_rgb view_text nvim_bg nvim_border small_radius dpi x_cursor_size palette_name icons_json PALETTE wallpaper ICONS
       ff_accent ff_accent2 ff_fg ff_muted ff_ok ff_warn ff_urgent
       "${colors[@]}" "${colors[@]/%/_hex}" color{0..15} "${icon_vars[@]}")
 for v in "${vars[@]}"; do export "TPL_$v=${!v}"; done

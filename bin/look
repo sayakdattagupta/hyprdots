@@ -14,13 +14,14 @@ free_name() {
 }
 now() { ( source "$CONF"; for k in "${KEYS[@]}"; do printf '%s=%s\n' "$k" "${!k}"; done ); }
 use() { # use: NAME=value lines on stdin. Goes back if apply.sh does not accept them
-    local before line n=0; before=$(<"$CONF")
+    local before line lines=(); before=$(<"$CONF")
     while IFS= read -r line; do
         [[ $line == *=* ]] || continue
         is_key "${line%%=*}" || fail "No such setting: ${line%%=*}"
-        conf_set "${line%%=*}" "${line#*=}"; (( ++n ))
+        lines+=("$line")
     done
-    (( n )) || fail "Nothing to change"
+    (( ${#lines[@]} )) || fail "Nothing to change"
+    for line in "${lines[@]}"; do conf_set "${line%%=*}" "${line#*=}"; done      # only when all of them are fine
     local out
     out=$("$ROOT/theme/apply.sh" 2>&1 >/dev/null) || { printf '%s\n' "$before" > "$CONF"; "$ROOT/theme/apply.sh" >/dev/null 2>&1; fail "${out##*theme: }"; }
 }
