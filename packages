@@ -9,7 +9,7 @@ sddm pipewire sound-theme-freedesktop pipewire-pulse pipewire-alsa wireplumber n
 # what the scripts use
 jq perl python python-gobject ffmpeg brightnessctl libpulse libnotify wl-clipboard cliphist grim slurp satty hyprpicker gpu-screen-recorder tesseract tesseract-data-eng zbar
 # fonts
-ttf-jetbrains-mono-nerd inter-font noto-fonts noto-fonts-cjk noto-fonts-emoji
+ttf-ibm-plex ttf-jetbrains-mono-nerd noto-fonts noto-fonts-cjk noto-fonts-emoji
 # files, pictures, videos, documents
 thunar thunar-volman thunar-archive-plugin xarchiver tumbler ffmpegthumbnailer gvfs gvfs-mtp swayimg mpv mpv-mpris zathura zathura-pdf-mupdf
 # documents, sheets, slides. The fonts are as wide as Arial, Times New Roman, Calibri and Cambria

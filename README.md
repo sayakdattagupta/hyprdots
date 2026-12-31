@@ -5,7 +5,7 @@ my personal desktop for [hyprland](https://hypr.land) on arch, made using [quick
 ![windows, search, overview, settings, capture and copying text from the screen, with four wallpapers and the colours made from them](docs/images/demo.gif)
 
 ### what it does
-- **one theme for everything**: colours, fonts, gaps, blur and animations apply to the desktop, terminal, neovim and gtk programs at once. eleven palettes and four looks to start from, colours taken from your wallpaper, or make your own
+- **one theme for everything**: colours, fonts, gaps, blur and animations apply to the desktop, terminal, neovim and gtk programs at once. eleven palettes and four looks to start from, colours taken from your wallpaper, or make your own. ibm plex sans everywhere, jetbrains mono for code
 - **settings** in one window: network, screens, sound, devices, printing, power, storage, updates, touchpad, keyboard and more
 - **android phones** by usb: their screen and camera in a window, as a microphone, files and new photos
 - **search** with `super+space`: programs, files, windows, clipboard history, emoji and settings. it also calculates and sets timers

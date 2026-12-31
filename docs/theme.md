@@ -47,11 +47,11 @@ a value that would make the desktop unusable is refused with a message, and the 
 | `WALLPAPER_ORDER` | `random` or `name` |
 | `SHOT_COPY` | `on`: a screenshot is on the clipboard at once. `off`: it is only saved |
 | `SCALE` | size of everything on the built-in screen, like 1.6 |
-| `FONT`, `FONT_SIZE` | the desktop. every other font follows it as long as it is empty, and every size as long as it is 0 |
+| `FONT`, `FONT_SIZE` | the desktop, ibm plex sans to start with. every other font follows it as long as it is empty, and every size as long as it is 0 |
 | `FONT_FALLBACK` | when that font is not installed |
 | `BAR_FONT`, `BAR_FONT_SIZE` | the bar |
 | `APP_FONT`, `APP_FONT_SIZE` | programs, their menus and buttons |
-| `TERM_FONT`, `TERM_FONT_SIZE` | terminal, neovim, code in programs |
+| `TERM_FONT`, `TERM_FONT_SIZE` | terminal, neovim, code in programs. jetbrains mono to start with |
 | `LOCK_FONT`, `LOCK_CLOCK_SIZE` | lock screen |
 | `SUB_FONT`, `SUB_FONT_SIZE` | subtitles |
 | `ICONS` | `auto`, `nerd` (signs from a nerd font) or `text` (words) |
