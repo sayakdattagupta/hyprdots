@@ -44,5 +44,3 @@ how to use it, how it works, and how to change it. you do not need to know hyprl
 | layer | something that is not a window, like the bar |
 | unit | something systemd starts, in `units/` |
 | generated | written by `apply.sh`, never changed by hand |
-
-who made the wallpapers in the screenshots: [credits](images/credits.md)

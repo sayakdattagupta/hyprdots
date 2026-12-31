@@ -2,16 +2,7 @@
 
 my personal desktop for [hyprland](https://hypr.land) on arch, made using [quickshell](https://quickshell.org)
 
-![a desktop with three windows](docs/images/desktop.jpg)
-
-| | |
-|---|---|
-| ![the search](docs/images/search.jpg) | ![the capture panel](docs/images/capture.jpg) |
-| the search, with another look and palette | screenshots and recording |
-| ![palettes and wallpapers](docs/images/theme.jpg) | ![connected devices](docs/images/devices.jpg) |
-| colours and wallpapers | connected devices |
-
-![overview of all workspaces](docs/images/overview.jpg)
+![windows, search, overview, settings, capture and copying text from the screen, with four wallpapers and the colours made from them](docs/images/demo.gif)
 
 ### what it does
 - **one theme for everything**: colours, fonts, gaps, blur and animations apply to the desktop, terminal, neovim and gtk programs at once. eleven palettes and four looks to start from, colours taken from your wallpaper, or make your own
