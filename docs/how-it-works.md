@@ -199,25 +199,27 @@ playing on several devices is something else: a `combine-sink` that `bin/outputs
 | password window | `polkit/Password.qml` | | polkit |
 | settings window | `settings/SettingsWindow.qml`, the list on the left is in `settings/Settings.qml` | | |
 | settings: overview | `settings/OverviewPage.qml` | `system` | systemd, `/sys` |
-| settings: wi-fi, bluetooth, security | `WifiPage.qml`, `BluetoothPage.qml`, `SecurityPage.qml`, what they know is in `NetState.qml`. the lists are the ones from the bar | `wifi`, `bluetooth`, `network` | networkmanager, bluez, firewalld, systemd-resolved |
-| settings: sharing | `SharingPage.qml`, `QrCode.qml` | `sharing` | networkmanager |
+| settings: wi-fi, bluetooth, firewall and vpn | `WifiPage.qml`, `BluetoothPage.qml`, `SecurityPage.qml`, what they know is in `NetState.qml`. the lists are the ones from the bar | `wifi`, `bluetooth`, `network` | networkmanager, bluez, firewalld, systemd-resolved |
+| settings: hotspot and tethering | `SharingPage.qml`, `QrCode.qml` | `sharing` | networkmanager |
 | settings: screen | `SettingsWindow.qml`, `Screens.qml`, `KeepIt.qml` | `laptop`, `screens`, `screen-try`, `night` | hyprland, hyprsunset |
 | settings: sound | `SoundPage.qml`, `EqBand.qml`, `common/Tone.qml` | `sound` | pipewire, through `hyprdots-equaliser` and `hyprdots-microphone` |
 | settings: default programs, startup | `DefaultsPage.qml`, `StartupPage.qml` | `defaults`, `startup` | `~/.config/hyprland-mimeapps.list`, `~/.config/autostart`, systemd |
-| settings: notifications | `NoticesPage.qml`, `notifications/Notices.qml` | | kept in the state folder of quickshell |
-| settings: pointer, keyboard | `PointerPage.qml`, `KeyboardPage.qml`, `ControlState.qml`, `common/Languages.qml` | `controls`, `pointer` | theme.conf, `hypr/input.lua` |
+| settings: do not disturb | `NoticesPage.qml`, `notifications/Notices.qml` | | kept in the state folder of quickshell |
+| settings: notifications | `PastNoticesPage.qml`, `PastList.qml`, `notifications/Notices.qml` | | kept in the state folder of quickshell |
+| settings: clipboard | `ClipsPage.qml`, `Clips.qml`, `PastList.qml` | `clip` | cliphist |
+| settings: mouse and touchpad, keyboard | `PointerPage.qml`, `KeyboardPage.qml`, `ControlState.qml`, `common/Languages.qml` | `controls`, `pointer` | theme.conf, `hypr/input.lua` |
 | settings: gestures | `GesturesPage.qml`, `ControlState.qml` | `controls`, `hypr/gestures.lua` | hyprland, theme.conf |
 | settings: date and time | `TimePage.qml` | `clock`, `theme-set` | systemd-timedated |
 | settings: connected devices | `ConnectedPage.qml`, `drop/PluggedList.qml` | `devices`, `plugged` | `/sys/bus/usb`, gvfs, bluez |
 | settings: webcam | `WebcamPage.qml` | `webcam` | v4l2, ffmpeg |
 | settings: printing, scanning | `PrintingPage.qml`, `ScanningPage.qml` | `printing`, `scan`, `paper.py` | cups, sane |
-| settings: power, sleep and lid | `SettingsWindow.qml`, `Editor.qml`, `FanCurve.qml` | `presets`, `charge`, `sleep-set` | laptop-power, hypridle |
+| settings: power and fans, sleep and lid | `SettingsWindow.qml`, `Editor.qml`, `FanCurve.qml` | `presets`, `charge`, `sleep-set` | laptop-power, hypridle |
 | settings: battery | `BatteryPage.qml`, `ChargeGraph.qml` | `battery`, `charge` | upower, `/sys` |
 | settings: monitor, graphics memory | `MonitorPage.qml`, `MemoryPage.qml` | `stats`, `laptop` | `/proc`, `/sys` |
-| settings: storage | `DrivesPage.qml`, `UsagePage.qml` | `storage` | udisks |
+| settings: disk space, drives | `DrivesPage.qml`, `UsagePage.qml` | `storage` | udisks |
 | settings: backup | `BackupPage.qml`, `BackupState.qml`, `FolderTree.qml` | `backup` | tar, zstd, gpg |
-| settings: updates | `UpdatesPage.qml`, `HistoryPage.qml`, `PointsPage.qml`, `PlanCard.qml` | `updates` | pacman |
-| settings: theme, look, fonts, animations | `SettingsWindow.qml`, `LookPage.qml`, `FontsPage.qml`, `MotionPage.qml` | `look`, `theme-set`, `palettes`, `fonts`, `wallpaper`, `wallpaper-colours` | `theme/apply.sh` |
+| settings: updates, past updates, restore points | `UpdatesPage.qml`, `HistoryPage.qml`, `PointsPage.qml`, `PlanCard.qml` | `updates` | pacman |
+| settings: wallpaper and colours, look, fonts, animations | `SettingsWindow.qml`, `LookPage.qml`, `FontsPage.qml`, `MotionPage.qml` | `look`, `theme-set`, `palettes`, `fonts`, `wallpaper`, `wallpaper-colours` | `theme/apply.sh` |
 | settings: keybinds | `KeysPage.qml`, `KeyRecorder.qml` | `keys` | hyprland, `hypr/keys.lua` |
 
 in the background, started by `units/` (what they have in common is in `hyprland-session.target`, they stop together at logout):
@@ -249,7 +251,8 @@ parts that many others use: `shell/common/Theme.qml` (colours and sizes), `shell
 | settings from before a backup was restored | `~/.local/state/hyprdots/before-restore` |
 | sleep and lid | `~/.config/laptop-sleep.conf` |
 | power presets | `~/.config/laptop-presets` |
-| last choices of the panels, reminders, notification list | `~/.local/state/quickshell/by-shell` |
+| last choices of the panels, reminders, notification history | `~/.local/state/quickshell/by-shell` |
+| clipboard history, and when each thing was copied | `~/.cache/cliphist` |
 | which program opens what | `~/.config/hyprland-mimeapps.list`, your own choices in `~/.config/hyprdots/defaults.list` |
 | programs that start at login | `~/.config/autostart` |
 | equaliser and noise filter | `~/.local/state/hyprdots/sound.json` |

@@ -5,7 +5,7 @@ import qs.common
 // what takes the space, and a way through the folders
 Page {
     id: page
-    name: "Usage"
+    name: "Disk space"
     property var s: ({})
     property var folder: ({ items: [] })
     property var big: ({ files: [], packages: [] })

@@ -28,6 +28,7 @@ ShellRoot {
     readonly property var countdown: Countdown
     readonly property var portal: Portal
     readonly property var rotate: Rotate
+    readonly property var clips: Clips
     Popups {}
     Password {}
     DropWindow {}

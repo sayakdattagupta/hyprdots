@@ -41,6 +41,11 @@ FloatingWindow {
         Connections { target: Settings; function onPageChanged() { search.text = ""; if (keys.on && !keys.under(keys.at, side)) keys.enter(view, true) } }
         property bool hint: false
         onAfter: event => {
+            if (event.key === Qt.Key_Delete && !writing) {
+                let p = at
+                while (p && p !== keys && typeof p.forget !== "function") p = p.parent
+                if (p && p !== keys) { p.forget(); event.accepted = true; return }
+            }
             if (writing || event.modifiers & Qt.ControlModifier || !event.text || event.text < " " || event.text === "\x7f") return
             if (event.text === "?") {      // what the pointer shows on a title
                 let s = at
@@ -50,7 +55,7 @@ FloatingWindow {
             event.accepted = true
         }
 
-        Look { active: root.visible; readings: root.visible && (root.query !== "" || Settings.page === "Power") }
+        Look { active: root.visible; readings: root.visible && (root.query !== "" || Settings.page === "Power and fans") }
 
         // --- left: search and sections
         Column {
@@ -78,9 +83,9 @@ FloatingWindow {
             x: 16; y: parent.height - height - 16; z: 4
             boxed: parent.height - tall - 28 < side.y + side.height
             readonly property var fans: { const p = power.active; return !!p && !p.fixed && (p.fan_cpu !== "auto" || p.fan_gpu !== "auto") }
-            keys: [...(Settings.group.pages.length > 1 ? [[["Tab"], "Next tab"]] : []), [["Ctrl", "↓"], "Next topic"], [["?"], "Explain"],
-                   ...(["Screen", "Look", "Fonts", "Animations", "Pointer", "Gestures", "Keyboard"].includes(Settings.page) || Settings.page === "Power" && fans ? [[["Shift", "→"], "Bigger steps"]] : []),
-                   ...(Settings.page === "Power" && fans ? [[["Enter"], "Grab fan point"]] : []), ...(Settings.page === "Keyboard" ? [[[Theme.mod, "I"], "Next language"]] : []), ...(Settings.page === "Sound" && Tone.now.on ? [[["Enter"], "Grab a band"]] : []), ...(Settings.page === "Scanning" ? [[["Enter"], "Grab the area"], [["Shift", "→"], "Resize it"]] : [])]
+            keys: [...(Settings.group.pages.length > 1 ? [[["Tab"], "Next tab"]] : []), ...(["Notifications", "Clipboard"].includes(Settings.page) ? [[["Delete"], "Delete"]] : []), [["Ctrl", "↓"], "Next topic"], [["?"], "Explain"],
+                   ...(["Screen", "Look", "Fonts", "Animations", "Mouse and touchpad", "Gestures", "Keyboard"].includes(Settings.page) || Settings.page === "Power and fans" && fans ? [[["Shift", "→"], "Bigger steps"]] : []),
+                   ...(Settings.page === "Power and fans" && fans ? [[["Enter"], "Grab fan point"]] : []), ...(Settings.page === "Keyboard" ? [[[Theme.mod, "I"], "Next language"]] : []), ...(Settings.page === "Sound" && Tone.now.on ? [[["Enter"], "Grab a band"]] : []), ...(Settings.page === "Scanning" ? [[["Enter"], "Grab the area"], [["Shift", "→"], "Resize it"]] : [])]
         }
         Rectangle { x: 232; width: 1; height: parent.height; color: Theme.alpha(Theme.overlay, 0.6) }
 
@@ -166,7 +171,9 @@ FloatingWindow {
                 SoundPage { query: root.query }
                 DefaultsPage { query: root.query }
                 StartupPage { query: root.query }
+                PastNoticesPage { query: root.query }
                 NoticesPage { query: root.query }
+                ClipsPage { query: root.query }
                 ConnectedPage { query: root.query }
                 WebcamPage { query: root.query }
                 PrintingPage { query: root.query }
@@ -210,17 +217,12 @@ FloatingWindow {
                         Hour { setting: "NIGHT_END"; now: root.s.nightTo ?? "" }
                         below: NightControls { width: parent.width }
                     }
-                    Setting {
-                        title: "Keyboard light"; words: "backlight"; available: !!root.s.keyboardMax
-                        Choices { options: Array.from({ length: (root.s.keyboardMax ?? 0) + 1 }, (_, i) => ({ value: i, text: root.s.keyboardMax === 3 ? ["Off", "Low", "Mid", "High"][i] : String(i) }))
-                                  value: root.s.keyboard; onChosen: v => Laptop.run("keyboard", ["laptop", "keyboard", v], { keyboard: v }) }
-                    }
                 }
 
                 // ---------------------------------------------------------------- power
                 Page {
                     id: power
-                    name: "Power"; query: root.query
+                    name: "Power and fans"; query: root.query
                     readonly property var p: root.s.presets
                     readonly property var active: p?.list.find(x => x.name === p.now) ?? null
                     property string naming: ""   // "new" or "rename"
@@ -288,7 +290,7 @@ FloatingWindow {
                 // ---------------------------------------------------------------- theme
                 Page {
                     id: theme
-                    name: "Theme"; query: root.query
+                    name: "Wallpaper and colours"; query: root.query
                     property string busy: ""
                     Setting {
                         title: "Palette"; words: "colours colors dark light"

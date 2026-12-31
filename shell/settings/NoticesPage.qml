@@ -4,8 +4,8 @@ import qs.notifications
 
 Page {
     id: page
-    name: "Notifications"
-    Setting { title: "Do not disturb"; tip: "Important ones, like a nearly empty battery, still show up"; words: "quiet silent mute"; Toggle { on: Notices.still; onToggled: on => Notices.setStill(on) } }
+    name: "Do not disturb"
+    Setting { title: "Do not disturb now"; tip: "Important ones, like a nearly empty battery, still show up"; words: "quiet silent mute"; Toggle { on: Notices.still; onToggled: on => Notices.setStill(on) } }
     Setting {
         title: "Quiet hours"; tip: "Do not disturb goes on and off by itself"; words: "schedule night time do not disturb"
         component Hour: Field {

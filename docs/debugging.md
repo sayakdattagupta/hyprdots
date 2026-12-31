@@ -64,7 +64,7 @@ before that, `./check system` finds the common things by itself.
 | colours are wrong in one program | is it started through the wrapper? `which alacritty` has to say `~/.config/hyprdots/wrappers`. look at its file in `generated/` |
 | a program looks blurred or too big | x11 programs share one size, `xrdb -query` shows `Xft.dpi` |
 | a key does nothing | `hyprctl binds -j \| jq '.[] \| select(.key == "G")'`. an active submap (resize mode) or a program that grabs the keyboard also stops them |
-| no notifications | do not disturb, quiet hours, or the program is set to "list only" (settings, programs) |
+| no notifications | do not disturb, quiet hours, or the program is set to "list only" (settings, history, do not disturb). if it is in the history, it did arrive |
 | the wrong program opens a file | `gio mime image/png` and `xdg-mime query filetype <file>`, then settings, programs |
 | no sound, or on the wrong device | `wpctl status` shows with `*` what is chosen. switch the equaliser off to see if it is that |
 | the microphone is bad on earbuds | bluetooth can do good sound or a microphone, not both |
@@ -73,7 +73,7 @@ before that, `./check system` finds the common things by itself.
 | it keeps asking for a password | `journalctl -b -g polkit` shows which program asks and what for |
 | the laptop does not sleep | sound is playing, or "keep awake" is on. `systemd-inhibit --list` |
 | the battery empties fast | `bin/power-test` measures it. moving blur variants cost the most |
-| after an update everything crashes | quickshell may have to be built again for a new qt, its log says so. go back in settings, updates, until it is |
+| after an update everything crashes | quickshell may have to be built again for a new qt, its log says so. go back in settings, maintenance, until it is |
 
 ## while you change the shell
 
@@ -96,10 +96,10 @@ systemctl --user restart hyprdots-shell && sleep 2 && journalctl --user -u hyprd
 | the last commit, one file | `git restore <file>`, then `./install.sh` |
 | an older version | `git log`, `git checkout <commit>`, `./install.sh`. back again with `git checkout main` |
 | before the last install | `cp -a ~/.config/hyprdots-backup-<date>/hyprdots/. ~/.config/hyprdots/`, then `mod+shift+r` |
-| the default look | settings, theme, look, "Glass" |
+| the default look | settings, appearance, look, "Glass" |
 | the shortcuts as they came | settings, controls, keybinds, "Reset", or `~/.config/hyprdots/bin/keys reset` |
 | the theme.conf from the repository | `./install.sh --fresh`, the old one is in the backup |
-| older packages | settings, updates, or `~/.config/hyprdots/bin/updates` |
+| older packages | settings, maintenance, or `~/.config/hyprdots/bin/updates` |
 
 ## reporting it
 

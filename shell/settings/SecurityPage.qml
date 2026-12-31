@@ -6,7 +6,7 @@ import qs.drop
 // firewall, DNS and VPN. bin/network does the work
 Page {
     id: page
-    name: "Security"
+    name: "Firewall and VPN"
     Seen { on: page.visible }
     component Hint: Label { width: parent?.width ?? 0; wrapMode: Text.Wrap; color: Theme.fgDim; font.pixelSize: Theme.smallPx }
     component Wrong: Hint { property string card; visible: text !== ""; text: NetState.errors[card] ?? ""; color: Theme.urgent }

@@ -16,6 +16,11 @@ Page {
 
     Label { visible: ControlState.error !== ""; width: parent.width; wrapMode: Text.Wrap; text: ControlState.error; color: Theme.urgent }
     Setting {
+        title: "Keyboard light"; words: "backlight"; available: !!Laptop.s.keyboardMax
+        Choices { options: Array.from({ length: (Laptop.s.keyboardMax ?? 0) + 1 }, (_, i) => ({ value: i, text: Laptop.s.keyboardMax === 3 ? ["Off", "Low", "Mid", "High"][i] : String(i) }))
+                  value: Laptop.s.keyboard; onChosen: v => Laptop.run("keyboard", ["laptop", "keyboard", v], { keyboard: v }) }
+    }
+    Setting {
         title: "Languages"; tip: "The first one is used for passwords and shortcuts. With more than one, the bar shows which is on"; words: "keyboard layout input hindi german typing qwerty azerty dvorak"
         Button { filled: true; visible: page.mine.length < 4; text: page.adding ? "Close" : "Add"; onClicked: page.adding = !page.adding }
         below: [

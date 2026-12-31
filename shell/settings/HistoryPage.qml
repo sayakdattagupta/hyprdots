@@ -4,7 +4,7 @@ import qs.common
 // every change pacman made, from its log. Any of them can be taken back
 Page {
     id: page
-    name: "History"
+    name: "Past updates"
     property var list: []
     property string open: ""
     property string where: ""          // the plan that is shown

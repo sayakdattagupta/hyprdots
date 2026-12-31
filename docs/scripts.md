@@ -421,8 +421,9 @@ click anywhere, the colour is copied as #rrggbb
 ### clip
 
 ```
-usage: clip <watch | json | copy <id> | text <text> | delete <id> | wipe>
-Clipboard history. What a password manager marks as secret is never stored
+usage: clip <watch | json | history | show <id> | copy <id> | text <text> | delete <id>... | older <days> | wipe>
+Clipboard history. What a password manager marks as secret is never stored.
+cliphist does not know when something was copied, that is kept in a file next to its database: id, seconds, and a ~ if it was there before
 ```
 
 `cliphist`

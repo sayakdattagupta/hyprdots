@@ -3,7 +3,7 @@ import qs.common
 
 Page {
     id: page
-    name: "Pointer"
+    name: "Mouse and touchpad"
     readonly property var c: ControlState.now
     component Speed: Setting {
         id: speed

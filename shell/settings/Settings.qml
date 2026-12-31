@@ -11,14 +11,21 @@ Singleton {
     property bool open: false
     // the left side: name, symbol and the pages it holds. More than one become tabs
     readonly property var groups: [
-        { name: "Overview", icon: "overview", pages: ["Overview", "Date and time"] }, { name: "Network", icon: "network", pages: ["Wi-Fi", "Bluetooth", "Sharing", "Security"] }, { name: "Screen", icon: "screen", pages: ["Screen"] }, { name: "Sound", icon: "sound", pages: ["Sound"] }, { name: "Programs", icon: "programs", pages: ["Default programs", "Startup", "Notifications"] },
-        { name: "Devices", icon: "devices", pages: ["Connected", "Webcam", "Printing", "Scanning"] },
-        { name: "Power", icon: "power", pages: ["Power", "Battery", "Sleep and lid"] }, { name: "Performance", icon: "memory", pages: ["Monitor", "Graphics memory"] },
-        { name: "Storage", icon: "storage", pages: ["Drives", "Usage", "Backup"] }, { name: "Updates", icon: "updates", pages: ["Updates", "History", "Restore points"] },
-        { name: "Theme", icon: "theme", pages: ["Theme", "Look", "Fonts", "Animations"] },
-        { name: "Controls", icon: "keys", pages: ["Pointer", "Gestures", "Keyboard", "Keybinds"] }]
+        { name: "System", icon: "overview", pages: ["Overview", "Disk space", "Drives", "Date and time"] },
+        { name: "Network", icon: "network", pages: ["Wi-Fi", "Hotspot and tethering", "Firewall and VPN"] },
+        { name: "Devices", icon: "devices", pages: ["Connected", "Bluetooth", "Printing", "Scanning", "Webcam"] },
+        { name: "Screen", icon: "screen", pages: ["Screen"] }, { name: "Sound", icon: "sound", pages: ["Sound"] },
+        { name: "History", icon: "history", pages: ["Notifications", "Clipboard", "Do not disturb"] },
+        { name: "Programs", icon: "programs", pages: ["Default programs", "Startup"] },
+        { name: "Appearance", icon: "theme", pages: ["Wallpaper and colours", "Look", "Fonts", "Animations"] },
+        { name: "Controls", icon: "keys", pages: ["Keybinds", "Keyboard", "Mouse and touchpad", "Gestures"] },
+        { name: "Performance", icon: "memory", pages: ["Monitor", "Power and fans", "Graphics memory"] },
+        { name: "Battery", icon: "power", pages: ["Battery", "Sleep and lid"] },
+        { name: "Maintenance", icon: "updates", pages: ["Updates", "Past updates", "Restore points", "Backup"] }]
+    // what they were called before, for links and habits
+    readonly property var former: ({ "Theme": "Wallpaper and colours", "Pointer": "Mouse and touchpad", "Sharing": "Hotspot and tethering", "Security": "Firewall and VPN", "Usage": "Disk space", "Storage": "Disk space", "Power": "Power and fans" })
     readonly property var group: groups.find(g => g.pages.includes(page)) ?? groups[0]
-    function there(name: string): string { return groups.some(g => g.pages.includes(name)) ? name : groups.find(g => g.name === name)?.pages[0] ?? "" }   // a topic opens its first page
+    function there(asked: string): string { const name = former[asked] ?? asked; return groups.some(g => g.pages.includes(name)) ? name : groups.find(g => g.name === name)?.pages[0] ?? "" }   // a topic opens its first page
     function show(name: string): void {
         page = there(name) || page
         if (open) Windows.bring(Windows.ours("settings"))   // hidden, or on another workspace
@@ -34,5 +41,5 @@ Singleton {
     signal unfolded(var item)          // something opened further down: scroll until it can be seen
     property string wanted: ""         // the setting to scroll to
     function reveal(name: string, title: string): void { wanted = ""; show(name); wanted = title }
-    function toggle(name: string): void { if (open && page === name && Hyprland.activeToplevel === Windows.ours("settings")) open = false; else show(name) }
+    function toggle(name: string): void { if (open && page === there(name) && Hyprland.activeToplevel === Windows.ours("settings")) open = false; else show(name) }
 }

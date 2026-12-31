@@ -59,11 +59,11 @@ def attention():
     s = os.statvfs("/")
     full = 100 - s.f_bavail * 100 // max(1, s.f_blocks - s.f_bfree + s.f_bavail)
     if full >= 90:
-        out.append({"id": f"full {full // 5}", "text": f"The drive is {full}% full", "action": "page Usage", "button": "Show"})
+        out.append({"id": f"full {full // 5}", "text": f"The drive is {full}% full", "action": "page Disk space", "button": "Show"})
     net = from_script("network", "json")
     wall, now = net.get("firewall") or {}, net.get("net") or {}
     if wall.get("installed") and not wall.get("on") and now and run("nmcli", "-g", "connection.zone", "connection", "show", now.get("name", "")) != "home":
-        out.append({"id": "firewall " + now.get("name", ""), "text": f"The firewall is off on {now.get('name', 'this network')}", "action": "page Security", "button": "Show"})
+        out.append({"id": "firewall " + now.get("name", ""), "text": f"The firewall is off on {now.get('name', 'this network')}", "action": "page Firewall and VPN", "button": "Show"})
     kept = from_script("backup", "due")
     if kept.get("due"):
         out.append({"id": f"backup {kept['last']}", "text": f"Last backup: {kept['days']} days ago" if kept["last"] else "No backup yet", "action": "page Backup", "button": "Show"})

@@ -6,11 +6,14 @@ import Quickshell.Io
 import Quickshell.Services.Notifications
 import qs.drop
 
-// takes notifications from programs, keeps the last 30
+// takes notifications from programs and keeps them. The dropdown shows the ones that were not put away, the settings all of them
 Singleton {
     id: root
     property var popups: []     // newest first: { key, notification or null, app, title, body, icon, image, urgency, count, value, until }
-    property var history: []    // the same, newest first
+    property var history: []    // the same, newest first. done: put away, only the history still has it
+    readonly property var fresh: history.filter(h => !h.done)
+    readonly property int most: 1000
+    property int days: 30       // older ones are deleted, 0: never
     property int nextKey: 1
     property int unread: 0
     property bool quiet: false  // do not disturb: only critical ones pop up, the others go straight to the list
@@ -27,8 +30,10 @@ Singleton {
     property var seen: []              // programs that have sent something
     property bool resting: false       // it is one of the quiet hours
     readonly property bool still: quiet || resting
-    readonly property string own: JSON.stringify({ timed, from, to, skip, rules, seen })
+    readonly property string own: JSON.stringify({ timed, from, to, skip, rules, seen, days })
     onOwnChanged: { if (loaded) rulesFile.setText(own); check() }
+    onDaysChanged: if (loaded) older(days)
+    Timer { interval: 3600000; repeat: true; running: true; onTriggered: root.older(root.days) }
     function minutes(text: string): int { const [h, m] = text.split(":").map(Number); return h * 60 + m }
     function check(): void {
         const now = new Date(), m = now.getHours() * 60 + now.getMinutes(), a = minutes(from), b = minutes(to)
@@ -48,7 +53,7 @@ Singleton {
         id: rulesFile
         path: Quickshell.statePath("quiet.json")
         blockLoading: true; printErrors: false
-        onLoaded: { try { const j = JSON.parse(text()); for (const k of ["timed", "from", "to", "skip", "rules", "seen"]) if (j[k] !== undefined) root[k] = j[k] } catch (e) {} root.check() }
+        onLoaded: { try { const j = JSON.parse(text()); for (const k of ["timed", "from", "to", "skip", "rules", "seen", "days"]) if (j[k] !== undefined) root[k] = j[k] } catch (e) {} root.check() }
     }
     onHistoryChanged: save()
 
@@ -61,6 +66,7 @@ Singleton {
         onLoaded: {
             try { const j = JSON.parse(text()); root.quiet = j.quiet ?? false; root.history = j.history ?? []; root.nextKey = 1 + Math.max(0, ...root.history.map(h => h.key)) } catch (e) {}
             root.loaded = true
+            root.older(root.days)
         }
         onLoadFailed: root.loaded = true
     }
@@ -68,11 +74,30 @@ Singleton {
     function remember(entry: var): void {
         // what our own scripts say about a value or a setting is not worth keeping
         if (entry.app === "hyprdots" && !entry.actions) return
-        history = [Object.assign({}, entry, { notification: null, image: "" }), ...history.filter(h => h.key !== entry.key)].slice(0, 30)
+        history = [Object.assign({}, entry, { notification: null, image: "", done: false, title: entry.title.slice(0, 500), body: entry.body.slice(0, 5000) }), ...history.filter(h => h.key !== entry.key)].slice(0, most)
         if (Drops.name !== "notes") unread++
     }
-    function remove(key: int): void { history = history.filter(h => h.key !== key) }
-    function clear(): void { history = []; unread = 0 }
+    function away(key: int): void { history = history.map(h => h.key === key ? Object.assign({}, h, { done: true }) : h) }
+    function clear(): void { history = history.map(h => h.done ? h : Object.assign({}, h, { done: true })); unread = 0 }
+    // for good
+    function remove(keys: var): void { const gone = new Set(keys); history = history.filter(h => !gone.has(h.key)); unread = Math.min(unread, fresh.length) }
+    function older(than: int): int {
+        const end = Date.now() - than * 86400000, old = than > 0 ? history.filter(h => h.time < end).map(h => h.key) : []
+        if (old.length) remove(old)
+        return old.length
+    }
+    // what a program says about itself, or else what kind of program it is
+    function kind(e: var): string {
+        if (e.file) return "Captures"
+        const said = (e.category ?? "").split(".")[0]
+        if (["im", "email", "call", "presence"].includes(said)) return "Messages"
+        if (["device", "network"].includes(said) || e.app === "hyprdots") return "System"
+        if (said === "transfer") return "Downloads"
+        if (e.app === "Calendar") return "Calendar"
+        const c = DesktopEntries.heuristicLookup(e.desktop || e.app)?.categories ?? [], any = (...names) => names.some(n => c.includes(n))
+        return any("Email", "InstantMessaging", "Chat", "IRCClient", "VideoConference", "Telephony") ? "Messages" : any("WebBrowser") ? "Web" : any("AudioVideo", "Audio", "Video", "Music") ? "Media"
+            : any("Calendar") ? "Calendar" : any("System", "Settings", "PackageManager") ? "System" : "Programs"
+    }
 
     function seconds(urgency: int): int { return urgency === NotificationUrgency.Critical ? 0 : urgency === NotificationUrgency.Low ? 4 : 8 }
     // expireTimeout is in milliseconds. 0 means "until it is closed", which only important ones and ones with buttons get: the others are kept in the list anyway
@@ -134,7 +159,7 @@ Singleton {
         onNotification: n => {
             n.tracked = true
             const entry = {
-                key: root.nextKey++, notification: n, time: Date.now(), actions: n.actions.length > 0, file: n.appName === "hyprdots" ? n.hints["x-hyprdots-file"] ?? "" : "", app: n.appName || n.desktopEntry, tag: root.tag(n), title: n.summary, body: n.body,
+                key: root.nextKey++, notification: n, time: Date.now(), actions: n.actions.length > 0, file: n.appName === "hyprdots" ? n.hints["x-hyprdots-file"] ?? "" : "", app: n.appName || n.desktopEntry, desktop: n.desktopEntry, category: String(n.hints["category"] ?? ""), tag: root.tag(n), title: n.summary, body: n.body,
                 icon: n.appIcon, image: n.image, urgency: n.urgency, count: 1, value: n.hints["value"] ?? -1,
                 seconds: root.stay(n)
             }

@@ -45,7 +45,7 @@ all shortcuts are in [keys](keys.md).
 - a phone, usb stick or drive that is plugged in shows up as a symbol left of the rest. click it to open its files in thunar or to eject it. on an android phone, unlock it and choose file transfer first
 - a low battery tells you at 20, 10 and 5 percent. the last one stays until you plug it in, at 2 percent the laptop switches off
 - click the battery for quick settings: brightness, night light, power preset, refresh rate, keyboard light and keep awake
-- click the bell for the notifications so far and do not disturb. the ones about a screenshot or a recording can still open the file
+- click the bell for new notifications and do not disturb. the ones about a screenshot or a recording can still open the file. clearing them there only puts them away, the [history](#history) keeps them
 - signs appear next to the volume while a program uses the **camera** or the **microphone**, while the **screen is shared**, and while a **recording** runs. click one to see which program it is, or to stop the recording
 
 ## search
@@ -69,7 +69,7 @@ everything can be used without a mouse. the first arrow key shows a frame around
 - arrows go to the nearest thing in that direction, `tab` to the next one. `enter` or `space` presses it, `esc` leaves a text field, then closes
 - on a slider, left and right change it (`shift` for bigger steps). on a point of the fan curve `enter` picks it up, the arrows move it, `enter` puts it down and `esc` undoes it
 - **bar**: `mod+b`, then left and right. `enter` is a click, `shift+enter` a right click, `m` a middle click, up and down are the wheel
-- **notifications**: `mod+ctrl+n` answers the ones on the screen. left and right choose a button, `delete` removes it. `mod+n` opens the list
+- **notifications**: `mod+ctrl+n` answers the ones on the screen. left and right choose a button, `delete` puts it away. `mod+n` opens the list
 - **settings**: just type to search. `tab` and `shift+tab` switch between the tabs (in a form they go to the next field, `ctrl+tab` always works), `ctrl+down` the next topic, `?` explains the setting you are at
 - **calendar**: arrows choose the day, `enter` goes to its events, `n` a new one, `m` month, `w` week, `t` today
 - **overview**: arrows go to a workspace, `tab` to a window in it, `enter` opens it. `shift` and an arrow moves the window to the next workspace, `shift` and a number to that one. `m` hides it, or brings a hidden one back, `delete` closes it. hidden windows have a tile of their own. the keys are shown at the bottom, `ctrl+/` hides them there
@@ -92,7 +92,7 @@ everything can be used without a mouse. the first arrow key shows a frame around
 - `mod+shift+v` starts and stops recording the screen with sound, saved in `~/Videos/Recordings`
 - `mod+shift+a` opens the capture panel: picture or video, of the screen, a window, an area or the webcam, with the laptop sound, the microphone, both or neither. the webcam can also go in the corner of any other recording. it remembers the last choice. arrows and `enter` are enough, or the letters `p` `v` (picture, video), `s` `w` `a` `b` (screen, window, area, webcam), `l` `m` (laptop sound, microphone), `f` (webcam in the corner), `d` (draw) and `c` (pick a colour)
 - a recorded window is recorded wherever it is, also when it is covered or on another workspace. closing it ends the recording
-- `mod+c` is the clipboard history, with pictures. it skips what password managers mark as secret
+- `mod+c` is the clipboard history, with pictures. it skips what password managers mark as secret. the settings have [all of it](#history)
 
 ## text from the screen
 
@@ -135,7 +135,7 @@ everything can be used without a mouse. the first arrow key shows a frame around
 all in the settings:
 - **default programs**: what opens links, pictures, pdfs and so on. `single file types` takes any ending, also ones nobody knows (`.xyz`), and links like `magnet:`, with any program or a command of your own. your choices are in `~/.config/hyprdots/defaults.list` and survive an update of hyprdots
 - **startup**: programs that start when you log in, only under hyprland. in a terminal: `~/.config/hyprdots/bin/startup`
-- **notifications**: quiet hours, and for each program whether it pops up, only goes to the list, or is left out. important ones always show up, unless the program is off
+- **do not disturb** (`history` in the settings): quiet hours, and for each program whether it pops up, only goes to the list, or is left out. important ones always show up, unless the program is off
 - **sound**: devices, noise removal for the microphone, and an equaliser that each device has for itself. both work in every program and only run when they are switched on. recordings of the screen are made without the equaliser
 - **pointer and keyboard**: scrolling, tapping, right click, acceleration, caps lock, a compose key for é and ñ, repeat rate, and more than one keyboard language. `mod+i` switches between them, the bar shows which one is on. the lock screen always begins with the first
 - **keybinds**: click the keys of a shortcut and press the new ones. `+` adds another one, and while it waits, `remove` takes it away. a combination that is used already is refused, or taken from there if you say so. `new shortcut` starts any program or command. `main key` is what nearly all of them begin with: super, or alt, but then the alt shortcuts of programs do not work. if alt and super of an external keyboard arrive the wrong way round, `swap alt and windows` corrects that. your changes are in `~/.config/hyprdots/keys.json`
@@ -144,7 +144,7 @@ all in the settings:
 
 ## network
 
-in the settings under `network`, with a tab each for `wi-fi`, `bluetooth`, `sharing` and `security`. for every saved wi-fi network:
+in the settings under `network`, with a tab each for `wi-fi`, `hotspot and tethering`, and `firewall and vpn`. bluetooth is under `devices`. for every saved wi-fi network:
 - connect automatically, prefer it over others, show or copy its password, show it as a qr code for a phone
 - a **fixed ip address**. it is tried at once, and goes back by itself if there is no internet with it
 - `all options` opens it in networkmanager's own editor, `edit connections` shows all of them there
@@ -156,14 +156,14 @@ networks with user names (work, eduroam) ask for them in the menu. `automatic` c
 
 bluetooth: codes are shown in a window and wait for your yes. to pair from a phone, switch on `visible to other devices`, it goes off by itself after three minutes
 
-the tab `security`:
+the tab `firewall and vpn`:
 - **firewall** (firewalld): `public` lets nothing in, `home` lets devices nearby find the laptop. it is remembered for each network. ports and services can be let in one by one. changing the firewall asks for your password
 - **dns**: automatic, cloudflare, quad9, adguard, google or your own, for one network or all saved ones. if no names are found with it, it goes back by itself
 - **encrypted dns** hides from the network which sites you look up. it sets up systemd-resolved the first time and asks for your password
 - **vpn**: add a wireguard `.conf` or an openvpn `.ovpn`, files in `~/Downloads` are found by themselves. they only connect automatically if you switch that on
 - in a terminal: `~/.config/hyprdots/bin/network`
 
-the tab `sharing`:
+the tab `hotspot and tethering`:
 - **hotspot**: gives this laptop's internet to other devices, also while it is on wi-fi itself (then both use the same channel, and it asks for your password once after each start). shows a code that phones can scan
 - **phone by usb or bluetooth**: switch on tethering on the phone and it shows up. it can be used before wi-fi, or only when there is no wi-fi
 - **cable**: gives internet to another computer or takes it from there
@@ -185,13 +185,22 @@ in the settings under `devices`, or "printers" and "scan a document" in the laun
 - an older usb printer needs a driver: hplip for hp, gutenprint for many others, brother, canon and epson often have one in the aur
 - in a terminal: `~/.config/hyprdots/bin/printing` and `~/.config/hyprdots/bin/scan`
 
+## history
+
+in the settings under `history`, also from the notification list and the clipboard menu:
+- **notifications** and **clipboard**, by day, with the time and what kind it is: messages, web, system, or text, links, pictures. the search looks through all of the text (for the clipboard, the first 5000 letters of each)
+- a click shows the whole text or picture. copied things can be copied again, links and files opened
+- to delete: the x or the `delete` key for one, tick several, or everything at once. `delete older than` clears out old ones now, `delete automatically after` does it by itself, after a month unless you change it
+- the last 1000 notifications and 500 copied things are kept at most. both are only on this laptop, not encrypted and not in the backup
+- what was copied before the times were recorded only says "before", and copies over 5 MB are not kept
+
 ## storage
 
-in the settings under `storage`: all drives with their health and temperature, usb drives can be ejected. `usage` shows what takes the space, lets you walk through the folders by size, and lists the largest files and packages
+in the settings under `system`: `drives` has all drives with their health and temperature, usb drives can be ejected. `disk space` shows what takes the space, lets you walk through the folders by size, and lists the largest files and packages
 
 ## backup
 
-in the settings under `storage`, `backup`. everything you select goes into one compressed and encrypted file in `~/Backups`.
+in the settings under `maintenance`, `backup`. everything you select goes into one compressed and encrypted file in `~/Backups`.
 - **password**: you choose it for each backup, at least 16 characters (10 without keys). five or six random words are a good one. it is not saved anywhere, so without it nobody can open the file, not even you
 - **folders**: tick what you want. a click on the name opens a folder, so you can leave out parts of it. new files in a ticked folder are included by themselves, a new folder in your home is marked `new` until you decide
 - **settings and programs**: the list of installed programs, theme, shortcuts, neovim, calendar, firefox bookmarks and more, each with a switch
@@ -207,9 +216,9 @@ in the settings under `storage`, `backup`. everything you select goes into one c
 
 ## updates and going back
 
-in the settings under `updates`:
+in the settings under `maintenance`:
 - **updates**: which updates there are, looked up once a day, and the news from arch since your last one. "update" opens a terminal with `pacman -Syu`. packages can be held at their version
-- **history**: every update, installation and removal pacman ever logged. any of them can be taken back: everything since then, only that one, or a single package. old versions come from pacman's cache or from [archive.archlinux.org](https://archive.archlinux.org)
+- **past updates**: every update, installation and removal pacman ever logged. any of them can be taken back: everything since then, only that one, or a single package. old versions come from pacman's cache or from [archive.archlinux.org](https://archive.archlinux.org)
 - **restore points**: a list of all package versions under a name you choose. one is made by itself before each update from here
 - how going back works:
   1. pacman writes every change to `/var/log/pacman.log`. from that it works out which versions were installed at the chosen moment. a restore point is simpler: a text file with one `name version` per line in `~/.local/state/hyprdots/restore-points`
@@ -226,7 +235,7 @@ in the settings under `updates`:
 
 - `mod+shift+p` or the armoury crate key. the first page shows what needs attention (a restart after an update, a service that failed, a full drive, a backup that is due), updates, battery health, storage and what is in this laptop
 - **screen**: brightness, refresh rate, scale, night light with its warmth and hours. an external screen can go left, right, above or below or show the same picture, and is remembered by its name. a new scale or refresh rate goes back after 15 seconds if you don't confirm it
-- **power**: presets with asus mode, cpu limits and fan curves. a preset can also switch blur, shadows and animations off, battery saver does
+- **power and fans** (`performance`): presets with asus mode, cpu limits and fan curves. a preset can also switch blur, shadows and animations off, battery saver does
 - **battery**: charge over the last day or week, how long a full charge lasts, its health and the charge limit
 - **sleep and lid**: screen off, sleep and what shutting the lid does, separately for plugged in and on battery
 - **graphics memory**: how much ram an amd apu reserves for graphics. it asks for your password and works after a reboot. shut windows down fully before changing it, not hibernated

@@ -23,6 +23,7 @@ shut() { hyprctl dispatch 'hl.dsp.focus({window="title:hyprdots settings"})' >/d
 while IFS= read -r p; do mark "page $p"; page "$p"; sleep .35; done < "$OUT/pages"; shut; sleep .4; hyprctl clients -j > "$OUT/left.json"
 while IFS= read -r m; do mark "menu $m"; key "$m"; sleep .45; hyprctl layers > "$OUT/layers.$m"; key "$m"; sleep .3; done < "$OUT/menus"; hyprctl layers > "$OUT/layers.end"
 mark "hidden window in the overview"; hyprctl dispatch 'hl.dsp.exec_cmd("alacritty")' >/dev/null; sleep 1.2; hyprctl eval 'PRESS("Hide window")' >/dev/null; sleep .3; hyprctl clients -j | jq -r '.[].workspace.name' > "$OUT/hidden"; key overview; sleep 1; key overview; sleep .5; hyprctl eval 'PRESS("Show or hide the scratchpad")' >/dev/null; sleep .3; hyprctl eval 'PRESS("Close window")' >/dev/null
+mark "notification history"; /usr/bin/notify-send -a tests "KEEPME one"; /usr/bin/notify-send -a tests -u critical "KEEPME two"; sleep .5; hyprctl dispatch 'hl.dsp.global("hyprdots:notifications-close")' >/dev/null; sleep .5; cat "$HOME"/.local/state/quickshell/by-shell/*/notices.json > "$OUT/notices"
 mark "training"; qs ipc --path "$S" call training open; sleep .8; hyprctl layers > "$OUT/training"
 for l in Glass Flat Classic Ink; do mark "look $l"; "$HOME/.config/hyprdots/bin/look" apply $l >/dev/null 2>> "$OUT/look"; sleep .6; page Theme; sleep .3; shut; done; hyprctl configerrors >> "$OUT/config"
 K="$HOME/.config/hyprdots/bin/keys"; bound() { hyprctl binds -j | jq -c "[.[] | select(.description == \"Programs: $1\") | [.modmask, .key]]"; }
@@ -90,6 +91,7 @@ def second_screen():
 def hiding_and_training():
     d = desktop()
     if "hidden" in d and "special:scratch" not in d["hidden"]: yield "hiding a window does not work"
+    if "notices" in d and d["notices"].count("KEEPME") != 2: yield "closed notifications are not in the history"
     if "training" in d and "hyprdots-training" not in d["training"]: yield "the training does not open"
 def changing_keys():
     """in the running desktop: other keys, taking one, going back, waiting for new ones, another main key"""

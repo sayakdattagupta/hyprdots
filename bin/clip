@@ -1,9 +1,28 @@
 #!/usr/bin/env bash
-# usage: clip <watch | json | copy <id> | text <text> | delete <id> | wipe>
-# Clipboard history. What a password manager marks as secret is never stored
+# usage: clip <watch | json | history | show <id> | copy <id> | text <text> | delete <id>... | older <days> | wipe>
+# Clipboard history. What a password manager marks as secret is never stored.
+# cliphist does not know when something was copied, that is kept in a file next to its database: id, seconds, and a ~ if it was there before
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
 PICTURES="$RUN/clip"
-[[ ! ${1:-} =~ ^(copy|delete)$ || ${2:-} =~ ^[0-9]+$ ]] || fail "That is not an entry of the clipboard"
+TIMES="${XDG_CACHE_HOME:-$HOME/.cache}/cliphist/times"
+if [[ ${1:-} =~ ^(copy|delete|show)$ ]]; then
+    (( $# > 1 )) && for id in "${@:2}"; do [[ $id =~ ^[0-9]+$ ]] || fail "That is not an entry of the clipboard"; done || fail "That is not an entry of the clipboard"
+fi
+[[ ${1:-} != older || ${2:-} =~ ^[1-9][0-9]{0,3}$ ]] || fail "That is not a number of days"
+entries() { cliphist -preview-width "$1" list 2>/dev/null || true; }      # fails when nothing was ever copied
+alone()   { exec {lock}> "$RUN/clip.lock"; flock -w 10 "$lock"; }
+# the times belong to what is there: forgets the others, and notes what has none as "from before now"
+settle() { # settle <list>
+    local new; mkdir -p "${TIMES%/*}"; touch "$TIMES"
+    new=$(awk -F'\t' -v now="$(date +%s)" 'FILENAME != "-" { at[$1] = $0; next } $1 ~ /^[0-9]+$/ { print ($1 in at) ? at[$1] : $1 "\t" now "\t~" }' "$TIMES" - <<< "$1")
+    [[ $new == "$(< "$TIMES")" ]] || { printf '%s\n' "$new" > "$TIMES.new" && mv "$TIMES.new" "$TIMES"; }
+}
+forget() { # forget <id>...
+    (( $# )) || return 0
+    printf '%s\t\n' "$@" | cliphist delete
+    ( cd "$PICTURES" 2>/dev/null && rm -f -- "$@" ) || true
+    settle "$(entries 1)"
+}
 case ${1:-} in
     watch)
         trap 'kill $(jobs -p) 2>/dev/null' EXIT
@@ -13,7 +32,11 @@ case ${1:-} in
     store)
         [[ ${CLIPBOARD_STATE:-} != sensitive ]] || exit 0
         timeout 1 wl-paste --list-types 2>/dev/null | grep -qi 'passwordManagerHint' && exit 0
-        exec cliphist -max-items 300 store ;;
+        alone
+        cliphist -max-items 500 store
+        id=$(entries 1 | sed -n '1s/\t.*//p')
+        # something it did not take leaves the last one on top, which has its time already
+        [[ -z $id ]] || grep -q "^$id"$'\t' "$TIMES" 2>/dev/null || printf '%s\t%s\t\n' "$id" "$(date +%s)" >> "$TIMES" ;;
     json)
         mkdir -p "$PICTURES"; n=0
         list=$(cliphist -preview-width 200 list)
@@ -26,9 +49,27 @@ case ${1:-} in
         jq -Rnc --arg dir "$PICTURES" '[inputs | select(contains("\t")) | (index("\t")) as $i | { id: .[:$i], text: .[$i + 1:] }
             | (.text | capture("^\\[\\[ binary data (?<size>.*) (?<kind>[a-z]+) (?<shape>[0-9]+x[0-9]+) \\]\\]$")? // null) as $p
             | if $p then { id, text: "Picture  \($p.shape)", side: $p.size, picture: "\($dir)/\(.id)" } else . end]' <<< "$list" ;;
+    history)
+        alone; list=$(entries 5000); settle "$list"
+        jq -Rnc --rawfile times "$TIMES" '($times | split("\n") | map(select(. != "") | split("\t") | { key: .[0], value: . }) | from_entries) as $at
+            | [inputs | select(contains("\t")) | index("\t") as $i | { id: .[:$i], text: .[$i + 1:] }
+            | (.text | capture("^\\[\\[ binary data (?<size>.*) (?<kind>[a-z]+) (?<shape>[0-9]+x[0-9]+) \\]\\]$")? // null) as $p
+            | { id, text: (if $p then "Picture  \($p.shape)" else .text end), size: ($p.size // ""),
+                kind: (if $p then "Pictures" elif (.text | test("^https?://\\S+$")) then "Links" elif (.text | test("^file://")) then "Files" else "Text" end),
+                time: (($at[.id][1] // "0") | tonumber), before: ($at[.id][2] == "~") }]' <<< "$list" ;;
+    show)       # all of one entry: the path of a picture, or the text as it was copied
+        mkdir -p "$PICTURES"; file="$PICTURES/$2"
+        [[ -s $file ]] || cliphist decode <<< "$2"$'\t' > "$file" || { rm -f "$file"; fail "It is not there any more"; }
+        if [[ $(file -b --mime-type "$file") == image/* ]]; then jq -nc --arg p "$file" '{ picture: $p }'
+        else head -c 20000 "$file" | iconv -c -f utf-8 -t utf-8 | jq -Rsc '{ text: . }'; rm -f "$file"; fi ;;
     text)   printf %s "$2" | wl-copy ;;
     copy)   cliphist decode <<< "$2"$'\t' | wl-copy ;;
-    delete) cliphist delete <<< "$2"$'\t'; rm -f "$PICTURES/$2" ;;
-    wipe)   cliphist wipe; rm -rf "$PICTURES" ;;
+    delete) alone; shift; forget "$@" ;;
+    older)
+        alone; settle "$(entries 1)"
+        mapfile -t old < <(awk -F'\t' -v end="$(( $(date +%s) - $2 * 86400 ))" '$2 < end { print $1 }' "$TIMES")
+        forget "${old[@]}"; echo "${#old[@]}" ;;
+    wipe)       # the database keeps what was deleted until it needs the room, so the file goes too
+        alone; cliphist wipe 2>/dev/null || true; rm -f "${TIMES%/*}/db" "$TIMES"; rm -rf "$PICTURES" ;;
     *) sed -n '2s/^# //p' "$0" >&2; exit 1 ;;
 esac

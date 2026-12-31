@@ -55,7 +55,7 @@ Page {
     Setting {
         title: "Storage"; words: "disk drive space free"
         Label { height: 28; color: Theme.fgDim; text: page.s.disk ? System.size(page.s.disk[2]) + " free of " + System.size(page.s.disk[1]) : "" }
-        Button { filled: true; text: "Show"; onClicked: Settings.show("Usage") }
+        Button { filled: true; text: "Show"; onClicked: Settings.show("Disk space") }
         below: Meter { total: page.s.disk?.[1] ?? 1; parts: page.s.disk ? [{ size: page.s.disk[0], color: page.s.disk[0] / page.s.disk[1] > 0.9 ? Theme.urgent : Theme.accent }] : [] }
     }
     Setting {

@@ -221,7 +221,7 @@ add it to `packages`, so `setup` installs it and `install.sh` says when it is mi
 - [ ] `./install.sh` ends with "Installed and running."
 - [ ] nothing new in `journalctl --user -u hyprdots-shell -b` and `hyprctl configerrors`
 - [ ] it can be used without a mouse
-- [ ] it looks right with another palette and a round look (settings, theme)
+- [ ] it looks right with another palette and a round look (settings, appearance)
 - [ ] the script does something sensible without arguments, with wrong ones, and when the program it needs is not there
 - [ ] what is personal is in the backup (`PATHS` in `bin/backup`)
 - [ ] `./check` finds nothing wrong

@@ -88,7 +88,7 @@ then it checks the hyprland config, restarts the shell, and tells you if the bar
 
 ## moving to a new system
 
-make a backup in the settings under `storage`, `backup`, and copy the file to a usb drive or a cloud ([what is in it](using.md#backup)). on the new system:
+make a backup in the settings under `maintenance`, `backup`, and copy the file to a usb drive or a cloud ([what is in it](using.md#backup)). on the new system:
 
 ```sh
 git clone https://github.com/sayakdattagupta/hyprdots.git ~/hyprdots

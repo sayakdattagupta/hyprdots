@@ -6,7 +6,7 @@ import qs.common
 // a hotspot from this laptop, and internet from a phone. bin/sharing does the work
 Page {
     id: page
-    name: "Sharing"
+    name: "Hotspot and tethering"
     property var s: ({})
     property string busy: ""
     property var errors: ({})

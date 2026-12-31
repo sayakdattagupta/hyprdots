@@ -264,6 +264,57 @@ def login_screen():
                 if re.search(r"Error|not a type|Cannot (assign|read)|unavailable|is not defined|Unable to|Expected token|fallback", l) and "background.jpg" not in l: yield f"{palette}: {l[:200]}"
 
 
+def clipboard_history():
+    """times, kinds, whole texts, and deleting one, the old ones or everything, also from the file"""
+    needs("cliphist", "jq", "ffmpeg")
+    with Box() as b:
+        b.stub("wl-paste", "echo text/plain")
+        db = b.home + "/.cache/cliphist/db"; times = b.home + "/.cache/cliphist/times"
+        env = {"XDG_CACHE_HOME": b.home + "/.cache"}
+        clip = lambda *a, **k: b.run(b.config + "/bin/clip", *a, env=env, **k)
+        known = lambda: json.loads(clip("history").stdout)
+        if known() != []: yield "it is not empty at first"
+        b.run("cliphist", "store", input="there before", env=env)
+        if [c["before"] for c in known()] != [True] or abs(known()[0]["time"] - time.time()) > 20: yield "what was there before has no date"
+        clip("store", input="https://example.org/a"); clip("store", input="first\nSECRETline  two")
+        got = {c["text"]: c for c in known()}
+        if [c["kind"] for c in known()] != ["Text", "Links", "Text"]: yield f"the kinds are {[c['kind'] for c in known()]}"
+        if not got.get("there before", {}).get("before") or got["https://example.org/a"]["before"]: yield "it does not say honestly which times are known"
+        if abs(got["https://example.org/a"]["time"] - time.time()) > 20: yield "the time is wrong"
+        new = known()[0]["id"]
+        if json.loads(clip("show", new).stdout) != {"text": "first\nSECRETline  two"}: yield "the whole text is not what was copied"
+        clip("store", input="https://example.org/a")
+        if [c["text"] for c in known()].count("https://example.org/a") != 1: yield "the same thing is there twice"
+        rows = open(times).read().split("\n"); open(times, "w").write("\n".join(re.sub(r"\t\d+", "\t1000", r) if r.startswith(new + "\t") else r for r in rows))
+        if clip("older", "7").stdout.strip() != "1" or len(known()) != 2: yield "deleting by age takes the wrong ones"
+        clip("delete", *[c["id"] for c in known()][:1])
+        if len(known()) != 1: yield "deleting one does not work"
+        for bad in (("delete",), ("delete", "1;2"), ("older", "0"), ("older", "x"), ("show", "../a")):
+            if clip(*bad).returncode == 0: yield f"it takes {bad}"
+        clip("wipe")
+        if os.path.exists(db) or os.path.exists(times) or known() != []: yield "something is left after deleting everything"
+
+
+def settings_topics():
+    """every page is in one topic, exists, and the old names still lead somewhere"""
+    text = open(ROOT + "/shell/settings/Settings.qml").read()
+    pages = [m for g in re.findall(r"pages: \[([^\]]+)\]", text) for m in re.findall(r'"([^"]+)"', g)]
+    for p in {p for p in pages if pages.count(p) > 1}: yield f"{p} is in two topics"
+    real = set()
+    for f in os.listdir(ROOT + "/shell/settings"): real |= set(re.findall(r'^\s+name: "([^"]+)"', open(f"{ROOT}/shell/settings/{f}").read(), re.M))
+    for p in set(pages) - real: yield f"there is no page {p}"
+    topics = set(re.findall(r'name: "([^"]+)", icon', text)); former = dict(re.findall(r'"([^"]+)": "([^"]+)"', text[text.index("former: ({"):].split("\n")[0]))
+    for a, z in former.items():
+        if z not in pages: yield f"{a} leads to {z}, which does not exist"
+    for folder in ("shell", "bin", "theme/apps"):
+        for d, _, names in os.walk(f"{ROOT}/{folder}"):
+            for n in names:
+                if n.endswith((".json", ".txt")) or n == "Settings.qml": continue
+                said = open(f"{d}/{n}", errors="replace").read()
+                for p in re.findall(r'Settings\.(?:show|toggle|reveal)\("([^"]+)"', said) + re.findall(r'"page ([^"]+)"', said) + re.findall(r"settings open ([A-Z][^\"\\\n]*)", said):
+                    if p.strip() not in topics | set(pages) | set(former): yield f"{n} opens {p}, which does not exist"
+
+
 def key_names():
     """what may be a shortcut, and that it is always written the same way"""
     k = load("keys"); k.MAIN = "SUPER"
@@ -278,8 +329,8 @@ def settings_list():
     """the search has to find every page"""
     pages = {m for g in re.findall(r"pages: \[([^\]]+)\]", open(ROOT + "/shell/settings/Settings.qml").read()) for m in re.findall(r'"([^"]+)"', g)}
     with Box() as b: found = {s["page"] for s in json.loads(b.run(b.config + "/bin/settings-list").stdout)}
-    for p in pages - found - {"Keybinds", "Drives", "Printing", "Scanning", "History"}: yield f"no setting of the page {p} is found"      # those have headings that depend on what is there
+    for p in pages - found - {"Keybinds", "Drives", "Printing", "Scanning", "Past updates"}: yield f"no setting of the page {p} is found"      # those have headings that depend on what is there
 
 
-TESTS = [sums, calendar_words, calendar_damage, calendar_nonsense, calendar_moves, backup, going_back, installing, screen_goes_back, wallpaper_turns, login_screen, key_names, settings_list]
+TESTS = [sums, calendar_words, calendar_damage, calendar_nonsense, calendar_moves, backup, going_back, installing, screen_goes_back, wallpaper_turns, login_screen, clipboard_history, settings_topics, key_names, settings_list]
 AT_ONCE = 4

@@ -226,7 +226,7 @@ the first comment of each file, so you find the right one.
 | `Month.qml` | the calendar below the clock: a month, the chosen day and a line to add something |
 | `Nets.qml` | joins networks. Lives longer than the dropdown, so the answer is not lost when that is closed |
 | `NightControls.qml` | night light: switch (or off, fixed and auto), and how warm |
-| `Notes.qml` | notifications so far |
+| `Notes.qml` | notifications that were not put away yet |
 | `PairWindow.qml` | the code while a Bluetooth device is being paired. When the other device began, the keyboard is left alone: nobody should say yes by typing |
 | `Pairing.qml` | connects and pairs. Lives longer than the dropdown |
 | `PluggedList.qml` | what is plugged in: a click opens its files |
@@ -262,6 +262,8 @@ the first comment of each file, so you find the right one.
 | `BatteryPage.qml` | charge, history and health of the battery |
 | `BluetoothPage.qml` | the same list as in the bar. It only looks for new devices when asked, that can disturb the sound of what is connected |
 | `ChargeGraph.qml` | the charge over time. entries: [[time, percent, state]], the oldest first. The pointer shows a moment |
+| `Clips.qml` | everything that was copied, for its page in the settings. bin/clip does the work |
+| `ClipsPage.qml` | the clipboard history |
 | `ConnectedPage.qml` | everything that is plugged in or connected |
 | `ControlState.qml` | mouse, touchpad and keyboard. bin/controls changes theme.conf and Hyprland, the new values come back through the theme |
 | `DefaultsPage.qml` | which program opens what |
@@ -276,6 +278,7 @@ the first comment of each file, so you find the right one.
 | `GesturesPage.qml` | what the fingers do on the touchpad. hypr/gestures.lua recognises them and says so here |
 | `Graph.qml` | the last minute of one or two readings, newest on the right |
 | `HistoryPage.qml` | every change pacman made, from its log. Any of them can be taken back |
+| `KeepFor.qml` | how long something is kept, in days |
 | `KeepIt.qml` | after a risky screen change. bin/screen-try does the counting, this only asks |
 | `KeyRecorder.qml` | waits for new keys and says which ones were pressed |
 | `KeyboardPage.qml` | languages, caps lock, compose key, repeat |
@@ -293,6 +296,8 @@ the first comment of each file, so you find the right one.
 | `NoticesPage.qml` | quiet hours, and what each program may show |
 | `OverviewPage.qml` | what needs attention, updates, battery health, storage, about this laptop |
 | `Page.qml` | a page. shown when `Settings.page` is its name, or when the search finds something on it |
+| `PastList.qml` | a history that can be searched, sorted out and deleted. Used for notifications and for the clipboard |
+| `PastNoticesPage.qml` | the notification history |
 | `PlanCard.qml` | what going back would change, before anything happens |
 | `PointerPage.qml` | touchpad and mouse |
 | `PointsPage.qml` | lists of package versions to go back to |
@@ -305,7 +310,7 @@ the first comment of each file, so you find the right one.
 | `Seen.qml` | tells NetState that a page is being looked at |
 | `Setting.qml` | one setting, as a card. Shown on its own page, and wherever the search finds it |
 | `Settings.qml` | which page is open, the list on the left, and `show(page)`, `reveal(page, title)`, `unfolded(item)` |
-| `SettingsWindow.qml` | the window: list, tabs, search, and the pages screen, power, sleep and theme |
+| `SettingsWindow.qml` | the window: list, tabs, search, and the pages screen, power and fans, sleep and lid, wallpaper and colours |
 | `SharingPage.qml` | a hotspot from this laptop, and internet from a phone. bin/sharing does the work |
 | `SoundPage.qml` | devices, noise filter, equaliser |
 | `StartupPage.qml` | what starts when you log in |
@@ -322,7 +327,7 @@ the first comment of each file, so you find the right one.
 |---|---|
 | `Card.qml` | one notification on the screen |
 | `LowBattery.qml` | tells when the battery gets low: at 20, 10 and 5 percent, once each until it is plugged in again. upower switches the laptop off at 2 |
-| `Notices.qml` | takes notifications from programs, keeps the last 30 |
+| `Notices.qml` | takes notifications from programs and keeps them. The dropdown shows the ones that were not put away, the settings all of them |
 | `Popups.qml` | notifications in the corner next to the bar, on the screen in use |
 
 ### calendar/

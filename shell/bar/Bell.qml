@@ -7,7 +7,7 @@ import qs.notifications
 // only there when there is something to read, or when notifications are held back
 BarItem {
     id: root
-    shown: Notices.history.length > 0 || Notices.still
+    shown: Notices.fresh.length > 0 || Notices.still
     active: Drops.name === "notes"
     glyph: (Notices.still ? Theme.ic.bell_off : Theme.ic.bell) ?? ""
     glyphColor: Notices.still ? Theme.muted : Notices.unread > 0 ? Theme.accent : Theme.fgDim
