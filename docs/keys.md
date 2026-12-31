@@ -1,52 +1,52 @@
 # keys
 
-the shortcuts as they come. `mod+/` shows them on the screen, `~/.config/hyprdots/bin/keys` in a terminal. they are defined in `hypr/keys.lua`, how to add one is in [adding features](adding.md#a-key).
+the shortcuts as they come. `Super+/` shows them on the screen, `~/.config/hyprdots/bin/keys` in a terminal. all of them can be changed in the settings under `controls`, `keybinds`. they are defined in `hypr/keys.lua`, how to add one there is in [adding features](adding.md#a-key).
 
-`mod` is alt. some also work with super, for keyboards where the two are swapped.
+`Super` is the main key, the one with the windows logo. in the other pages it is called `mod`, because it can be changed too.
 
 ## programs
 
 | key | does |
 |---|---|
-| `Alt+Enter` | Terminal |
-| `Alt+Shift+Enter` | Files |
-| `Alt+Space` or `Super+Space` or Three fingers down | Search |
-| `Alt+D` or Pinch | Launcher |
-| `Alt+Shift+D` | Plain launcher |
-| `Alt+Tab` | Window switcher |
-| `Alt+T` | Calendar |
-| `Alt+O` or Three fingers up | Overview |
+| `Super+Enter` | Terminal |
+| `Super+Shift+Enter` | Files |
+| `Super+Space` or Three fingers down | Search |
+| `Super+D` or Pinch | Launcher |
+| `Super+Shift+D` | Plain launcher |
+| `Super+Tab` or `Alt+Tab` | Window switcher |
+| `Super+T` | Calendar |
+| `Super+O` or Three fingers up | Overview |
 
 ## session
 
 | key | does |
 |---|---|
-| `Alt+Esc` or `Alt+Shift+E` | Power menu |
-| `Alt+Shift+X` | Lock |
-| `Alt+B` or `Super+B` | Bar with the keyboard |
-| `Alt+Shift+C` | Reload config |
-| `Alt+Shift+R` | Reload config and restart shell |
-| `Ctrl+Alt+Shift+E` | Log out immediately |
+| `Super+Esc` or `Super+Shift+E` | Power menu |
+| `Super+Shift+X` | Lock |
+| `Super+B` | Bar with the keyboard |
+| `Super+Shift+C` | Reload config |
+| `Super+Shift+R` | Reload config and restart shell |
+| `Super+Ctrl+Shift+E` | Log out immediately |
 
 ## settings
 
 | key | does |
 |---|---|
-| `Alt+Shift+T` | Theme |
-| `Alt+F1` or `Alt+/` or `Super+/` | Keyboard shortcuts |
-| `Alt+Shift+W` | Next wallpaper |
-| `Alt+Shift+P` or `Armoury Crate` | Settings |
-| `Alt+Shift+N` | Night light |
+| `Super+Shift+T` | Theme |
+| `Super+F1` or `Super+/` | Keyboard shortcuts |
+| `Super+Shift+W` | Next wallpaper |
+| `Super+Shift+P` or `Armoury Crate` | Settings |
+| `Super+Shift+N` | Night light |
+| `Super+I` | Next keyboard language |
 
 ## notifications
 
 | key | does |
 |---|---|
-| `Alt+I` or `Super+I` | Next keyboard language |
-| `Ctrl+Alt+N` | Answer the notification on the screen |
-| `Alt+N` | Notifications |
-| `Alt+Shift+M` | Close all notifications |
-| `` Alt+` `` | Show last notification |
+| `Super+Ctrl+N` | Answer the notification on the screen |
+| `Super+N` | Notifications |
+| `Super+Shift+M` | Close all notifications |
+| `` Super+` `` | Show last notification |
 
 ## sound and brightness
 
@@ -58,85 +58,85 @@ the shortcuts as they come. `mod+/` shows them on the screen, `~/.config/hyprdot
 | `Mic mute` | Mute the microphone |
 | `Brightness +` | Brighter |
 | `Brightness -` | Darker |
-| `Play` or `Pause` | Play or pause |
-| `Next` | Next track |
-| `Previous` | Previous track |
+| `XF86AudioPlay` or `XF86AudioPause` | Play or pause |
+| `XF86AudioNext` | Next track |
+| `XF86AudioPrev` | Previous track |
 
 ## capture and clipboard
 
 | key | does |
 |---|---|
-| `Print` or `Alt+Shift+S` or `Super+Shift+S` | Screenshot of an area or window |
+| `Print` or `Super+Shift+S` | Screenshot of an area or window |
 | `Shift+Print` | Screenshot of the whole screen |
 | `Ctrl+Print` | Screenshot of this window |
-| `Alt+Print` or `Alt+Shift+A` or `Super+Shift+A` | Screenshots and recording |
-| `Alt+Shift+V` or `Super+Shift+V` | Start or stop recording |
-| `Alt+Shift+O` or `Super+Shift+O` | Copy text from the screen |
-| `Alt+C` | Clipboard history |
+| `Super+Print` or `Super+Shift+A` | Screenshots and recording |
+| `Super+Shift+V` | Start or stop recording |
+| `Super+Shift+O` | Copy text from the screen |
+| `Super+C` | Clipboard history |
 
 ## move around
 
 | key | does |
 |---|---|
-| `Alt+←` or `Alt+J` | Focus left |
-| `Alt+Shift+←` or `Alt+Shift+J` | Move window left |
-| `Alt+↓` or `Alt+K` | Focus down |
-| `Alt+Shift+↓` or `Alt+Shift+K` | Move window down |
-| `Alt+↑` or `Alt+L` | Focus up |
-| `Alt+Shift+↑` or `Alt+Shift+L` | Move window up |
-| `Alt+→` or `Alt+;` | Focus right |
-| `Alt+Shift+→` or `Alt+Shift+;` | Move window right |
-| `Alt+Left mouse button` | Move with the mouse |
-| `Alt+Right mouse button` | Resize with the mouse |
+| `Super+←` or `Super+J` | Focus left |
+| `Super+Shift+←` or `Super+Shift+J` | Move window left |
+| `Super+↓` or `Super+K` | Focus down |
+| `Super+Shift+↓` or `Super+Shift+K` | Move window down |
+| `Super+↑` or `Super+L` | Focus up |
+| `Super+Shift+↑` or `Super+Shift+L` | Move window up |
+| `Super+→` or `Super+;` | Focus right |
+| `Super+Shift+→` or `Super+Shift+;` | Move window right |
+| `Super+Left mouse button` | Move with the mouse |
+| `Super+Right mouse button` | Resize with the mouse |
 
 ## windows
 
 | key | does |
 |---|---|
-| `Alt+Shift+Q` | Close window |
-| `Alt+H` | Split right |
-| `Alt+V` | Split below |
-| `Alt+F` or Four fingers up | Fullscreen |
-| `Alt+S` | Stacked group |
-| `Alt+W` | Tabbed group |
-| `Alt+E` | Ungroup, or rotate split |
-| `Alt+Shift+Space` | Float or tile |
-| `Ctrl+Alt+Space` | Focus between floating and tiled |
-| `Alt+M` or `Super+M` | Hide window |
-| `Alt+Shift+G` | Gaps on or off |
+| `Super+Shift+Q` | Close window |
+| `Super+H` | Split right |
+| `Super+V` | Split below |
+| `Super+F` or Four fingers up | Fullscreen |
+| `Super+S` | Stacked group |
+| `Super+W` | Tabbed group |
+| `Super+E` | Ungroup, or rotate split |
+| `Super+Shift+Space` | Float or tile |
+| `Super+Ctrl+Space` | Focus between floating and tiled |
+| `Super+M` | Hide window |
+| `Super+Shift+G` | Gaps on or off |
 
 ## scratchpad
 
 | key | does |
 |---|---|
-| `Alt+Shift+-` | Send to the scratchpad |
-| `Alt+-` | Show or hide the scratchpad |
+| `Super+Shift+-` | Send to the scratchpad |
+| `Super+-` | Show or hide the scratchpad |
 
 ## zoom
 
 | key | does |
 |---|---|
-| `Alt+Scroll up` or `Ctrl+Alt+=` or `Super+Scroll up` or `Super+Ctrl+=` | Zoom in |
-| `Alt+Scroll down` or `Ctrl+Alt+-` or `Super+Scroll down` or `Super+Ctrl+-` | Zoom out |
-| `Ctrl+Alt+0` or `Super+Ctrl+0` | Reset zoom |
+| `Super+Scroll up` or `Super+Ctrl+=` | Zoom in |
+| `Super+Scroll down` or `Super+Ctrl+-` | Zoom out |
+| `Super+Ctrl+0` | Reset zoom |
 
 ## workspaces
 
 | key | does |
 |---|---|
-| `Alt+1` … `Alt+0` | Go to workspace 1 to 10 |
-| `Alt+Shift+1` … `Alt+Shift+0` | Move window to workspace 1 to 10 |
+| `Super+1` … `Super+0` | Go to workspace 1 to 10 |
+| `Super+Shift+1` … `Super+Shift+0` | Move window to workspace 1 to 10 |
 
 ## resize mode
 
 | key | does |
 |---|---|
-| `Alt+R` | Start resize mode |
+| `Super+R` | Start resize mode |
 | `←` or `J` | Narrower |
 | `↓` or `K` | Taller |
 | `↑` or `L` | Shorter |
 | `→` or `;` | Wider |
-| `Enter` or `Esc` or `Alt+R` | Leave resize mode |
+| `Enter` or `Esc` or `Super+R` | Leave resize mode |
 
 ## touchpad
 
@@ -165,6 +165,8 @@ the shortcuts as they come. `mod+/` shows them on the screen, `~/.config/hyprdot
 | `Tab` | Overview: choose a window |
 | `Shift+→` | Overview: move the window |
 | `Delete` | Overview: close the window |
+| `Shift+1` | Overview: move the window to a workspace |
+| `M` | Overview: hide the window, or bring it back |
 | `Ctrl+T` | Emoji: skin tone |
 | `PgDn` | Emoji: next group |
 | `Shift+→` | Area: change its size |

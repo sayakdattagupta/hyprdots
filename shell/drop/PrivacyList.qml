@@ -5,7 +5,7 @@ import qs.common
 // what the indicators in the bar stand for
 Column {
     id: root
-    width: 360
+    width: 380
     spacing: 4
     component Line: Item {
         id: line
@@ -21,7 +21,7 @@ Column {
         Row {
             id: side
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            spacing: 10
+            spacing: 12
             Label { height: 28; text: line.note; color: Theme.fgDim }
             Button { visible: line.action !== ""; filled: true; text: line.action; onClicked: line.acted() }
         }

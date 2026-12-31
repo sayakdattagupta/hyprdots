@@ -7,16 +7,17 @@ import Quickshell.Io
 Singleton {
     id: root
     property bool on: false
+    property bool still: false         // where they are always there, in the overview, unless they were hidden
     FileView {
         id: file
         path: Quickshell.statePath("hints.json")
         blockLoading: true; printErrors: false
-        onLoaded: { try { root.on = JSON.parse(text()).on === true } catch (e) {} }
+        onLoaded: { try { const s = JSON.parse(text()); root.on = s.on === true; root.still = s.still === true } catch (e) {} }
     }
-    function key(event: var): bool {
+    function key(event: var, always: bool): bool {
         if (!(event.modifiers & Qt.ControlModifier) || event.key !== Qt.Key_Slash && event.key !== Qt.Key_Question) return false
         event.accepted = true
-        if (!event.isAutoRepeat) { on = !on; file.setText(JSON.stringify({ on })) }
+        if (!event.isAutoRepeat) { if (always) still = !still; else on = !on; file.setText(JSON.stringify({ on, still })) }
         return true
     }
 }

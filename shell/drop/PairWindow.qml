@@ -31,14 +31,14 @@ Overlay {
         onClosed: Pairing.answer("no")
         Column {
             id: all
-            width: parent.width; spacing: 14
+            width: parent.width; spacing: 16
             Label {
                 width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText
                 text: ({ confirm: "Does " + root.last.name + " show the same code?", accept: root.last.name + " wants to pair", type: "Type this on " + root.last.name + ", then Enter" })[root.last.ask]
                       ?? "Code of " + root.last.name
             }
             Row {
-                visible: !!root.last.code; spacing: 10; anchors.horizontalCenter: parent.horizontalCenter
+                visible: !!root.last.code; spacing: 12; anchors.horizontalCenter: parent.horizontalCenter
                 Repeater {
                     model: (root.last.code ?? "").split("")
                     Label { required property string modelData; required property int index; text: modelData; color: root.last.ask === "type" && index < root.last.typed ? Theme.muted : Theme.accent; font { pixelSize: Theme.fontPx * 2.4; bold: true } }

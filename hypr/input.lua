@@ -7,6 +7,8 @@ function INPUT()
     local caps = ({ escape = "caps:escape", control = "ctrl:nocaps", off = "caps:none" })[i.caps]
     if caps then options[#options + 1] = caps end
     if i.compose then options[#options + 1] = "compose:ralt" end
+    local inside = table.concat(options, ",")      -- the keyboard of the laptop itself is never swapped
+    if i.swap then options[#options + 1] = "altwin:swap_alt_win" end
     hl.config({
         input = {
             kb_layout = i.layout or "us", kb_variant = i.variant or "", kb_options = table.concat(options, ","),
@@ -21,6 +23,7 @@ function INPUT()
             },
         },
     })
+    hl.device({ name = "at-translated-set-2-keyboard", kb_options = inside })
     local devices = io.open("/proc/bus/input/devices")
     if not devices then return end
     for line in devices:lines() do

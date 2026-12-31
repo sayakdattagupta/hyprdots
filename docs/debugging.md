@@ -14,7 +14,7 @@ something does not work. this is the way from what you see to the line that is w
 
 | what is left | do |
 |---|---|
-| windows, but no bar | it comes back by itself. if not: `mod+shift+r` restarts it, `mod+enter` terminal, `mod+shift+d` launcher, `mod+escape` power menu, `ctrl+alt+shift+e` log out |
+| windows, but no bar | it comes back by itself. if not: `mod+shift+r` restarts it, `mod+enter` terminal, `mod+shift+d` launcher, `mod+escape` power menu, `mod+ctrl+shift+e` log out |
 | a red bar with an error | hyprland does not like the config. if the keys do not work either, `alt+ctrl+enter` opens a terminal, `alt+ctrl+backspace` logs out |
 | a black or frozen screen | `ctrl+alt+f3` is a text console. log in there |
 | the login screen comes back at once | on the text console: `journalctl --user -b -e`, or choose another session |
@@ -96,7 +96,8 @@ systemctl --user restart hyprdots-shell && sleep 2 && journalctl --user -u hyprd
 | the last commit, one file | `git restore <file>`, then `./install.sh` |
 | an older version | `git log`, `git checkout <commit>`, `./install.sh`. back again with `git checkout main` |
 | before the last install | `cp -a ~/.config/hyprdots-backup-<date>/hyprdots/. ~/.config/hyprdots/`, then `mod+shift+r` |
-| the default look | settings, theme, look, "Ink" |
+| the default look | settings, theme, look, "Glass" |
+| the shortcuts as they came | settings, controls, keybinds, "Reset", or `~/.config/hyprdots/bin/keys reset` |
 | the theme.conf from the repository | `./install.sh --fresh`, the old one is in the backup |
 | older packages | settings, updates, or `~/.config/hyprdots/bin/updates` |
 

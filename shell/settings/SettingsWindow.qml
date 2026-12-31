@@ -64,7 +64,7 @@ FloatingWindow {
                     id: entry
                     required property var modelData
                     readonly property bool on: !root.query && Settings.group.name === modelData.name
-                    width: side.width; height: 36
+                    width: side.width; height: 34
                     Rectangle { anchors.fill: parent; radius: Theme.radiusSmall; color: entry.on ? Theme.accent : over.containsMouse ? Theme.hover : "transparent"; Behavior on color { ColorAnimation { duration: Theme.fade } } }
                     Label { id: symbol; x: 10; width: text ? 28 : 0; height: parent.height; text: Theme.ic["set_" + entry.modelData.icon] ?? ""; color: entry.on ? Theme.onAccent : Theme.accent }
                     Label { x: 10 + symbol.width; height: parent.height; text: entry.modelData.name; color: entry.on ? Theme.onAccent : Theme.fg }
@@ -80,14 +80,14 @@ FloatingWindow {
             readonly property var fans: { const p = power.active; return !!p && !p.fixed && (p.fan_cpu !== "auto" || p.fan_gpu !== "auto") }
             keys: [...(Settings.group.pages.length > 1 ? [[["Tab"], "Next tab"]] : []), [["Ctrl", "↓"], "Next topic"], [["?"], "Explain"],
                    ...(["Screen", "Look", "Fonts", "Animations", "Pointer", "Gestures", "Keyboard"].includes(Settings.page) || Settings.page === "Power" && fans ? [[["Shift", "→"], "Bigger steps"]] : []),
-                   ...(Settings.page === "Power" && fans ? [[["Enter"], "Grab fan point"]] : []), ...(Settings.page === "Keyboard" ? [[["Alt", "I"], "Next language"]] : []), ...(Settings.page === "Sound" && Tone.now.on ? [[["Enter"], "Grab a band"]] : []), ...(Settings.page === "Scanning" ? [[["Enter"], "Grab the area"], [["Shift", "→"], "Resize it"]] : [])]
+                   ...(Settings.page === "Power" && fans ? [[["Enter"], "Grab fan point"]] : []), ...(Settings.page === "Keyboard" ? [[[Theme.mod, "I"], "Next language"]] : []), ...(Settings.page === "Sound" && Tone.now.on ? [[["Enter"], "Grab a band"]] : []), ...(Settings.page === "Scanning" ? [[["Enter"], "Grab the area"], [["Shift", "→"], "Resize it"]] : [])]
         }
         Rectangle { x: 232; width: 1; height: parent.height; color: Theme.alpha(Theme.overlay, 0.6) }
 
         // --- tabs, for the topics that have more than one page
         Row {
             id: tabs
-            x: 256; y: 19; height: 38; spacing: 26
+            x: 256; y: 19; height: 38; spacing: 24
             visible: !root.query
             Repeater {
                 model: Settings.group.pages
@@ -151,7 +151,7 @@ FloatingWindow {
             Column {
                 id: body
                 width: view.width
-                spacing: 10
+                spacing: 8
                 Label { visible: !Laptop.ready; text: "…"; color: Theme.muted }
                 Label { visible: Laptop.error !== ""; width: parent.width; text: Laptop.error; color: Theme.urgent; wrapMode: Text.Wrap }
                 Label { visible: LookState.error !== ""; width: parent.width; text: LookState.error; color: Theme.urgent; wrapMode: Text.Wrap }
@@ -302,7 +302,7 @@ FloatingWindow {
                                     width: 212; height: 58; color: modelData.bg; radius: Theme.radiusSmall
                                     border { width: on ? 3 : 1; color: on ? Theme.accent : Theme.overlay }
                                     Label { x: 12; y: 8; text: modelData.name + (theme.busy === modelData.id ? " …" : ""); color: modelData.fg }
-                                    Grid { x: 12; y: 36; rows: 1; spacing: 6; Repeater { model: modelData.dots; Rectangle { required property var modelData; width: 26; height: 8; color: modelData } } }
+                                    Grid { x: 12; y: 36; rows: 1; spacing: 8; Repeater { model: modelData.dots; Rectangle { required property var modelData; width: 26; height: 8; color: modelData } } }
                                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                                                 onClicked: { if (theme.busy) return; theme.busy = modelData.id; Run.job(["theme-set", "PALETTE", modelData.id], "", (ok, text) => { theme.busy = ""; if (!ok) Laptop.error = text }) } }
                                 }
@@ -311,12 +311,13 @@ FloatingWindow {
                     }
                     Setting {
                         title: "Wallpaper"; tip: "Pictures in " + Run.root.replace(/^\/home\/[^/]+/, "~") + "/walls"; words: "background picture image next random"
+                        Button { filled: true; text: "Open folder"; onClicked: Run.script("defaults", "files", Run.root + "/walls") }
                         Button { filled: true; text: "Next"; onClicked: Run.script("wallpaper", "next") }
                         Button { filled: true; text: "Random"; onClicked: Run.script("wallpaper", "random") }
                         below: Flow {
                             width: parent.width; spacing: 8
                             Repeater {
-                                model: FolderListModel { folder: theme.visible ? "file://" + Run.root + "/walls" : ""; nameFilters: ["*.jpg", "*.jpeg", "*.png", "*.webp"]; showDirs: false }
+                                model: FolderListModel { id: pictures; folder: theme.visible ? "file://" + Run.root + "/walls" : ""; nameFilters: ["*.jpg", "*.jpeg", "*.png", "*.webp"]; showDirs: false }
                                 Rectangle {
                                     required property string fileName
                                     required property string filePath
@@ -327,6 +328,17 @@ FloatingWindow {
                                 }
                             }
                         }
+                    }
+                    Setting {
+                        title: "Change wallpaper"; words: "automatic rotate rotation slideshow timer unlock random shuffle"; tip: "With the palette \"From the wallpaper\" the colours change with it"
+                        about: pictures.count < 2 && (Theme.t.wallpaper_change ?? "off") !== "off" ? "There is only one picture in the folder" : ""
+                        below: [
+                            Pick { width: parent.width; label: "When"; value: Theme.t.wallpaper_change ?? "off"
+                                   options: [{ value: "off", text: "Never" }, { value: "unlock", text: "Each time you unlock" }, { value: "30m", text: "Every 30 minutes" }, { value: "1h", text: "Every hour" }, { value: "3h", text: "Every 3 hours" }, { value: "1d", text: "Every day" }]
+                                   onChosen: v => Run.job(["theme-set", "WALLPAPER_CHANGE", v], "", (ok, text) => { if (!ok) Laptop.error = text }) },
+                            FormLine { visible: (Theme.t.wallpaper_change ?? "off") !== "off"; text: "Order"
+                                       Choices { options: [{ value: "random", text: "Random" }, { value: "name", text: "By name" }]; value: Theme.t.wallpaper_order ?? "random"; onChosen: v => Run.job(["theme-set", "WALLPAPER_ORDER", v], "", null) } }
+                        ]
                     }
                     Setting { title: "theme.conf"; tip: "The modules of the bar and the clock are in theme.conf"; words: "bar modules clock edit"
                           Button { filled: true; text: "Edit"; onClicked: Run.task(["sh", "-c", '${EDITOR:-nano} "$1"; "$2" || read -r _', "sh", Run.root + "/theme/theme.conf", Run.root + "/theme/apply.sh"]) } }

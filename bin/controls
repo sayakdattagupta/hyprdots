@@ -18,7 +18,7 @@ case ${1:-} in
         before=$(<"$CONF")
         while (( $# )); do
             case $1 in
-                TOUCHPAD_NATURAL|TOUCHPAD_TAP|TOUCHPAD_TYPING|MOUSE_NATURAL|MOUSE_ACCEL|MOUSE_LEFT|KB_NUMLOCK|KB_COMPOSE|GESTURES|GESTURE_NATURAL|GESTURE_NEW) [[ $2 == on || $2 == off ]] ;;
+                TOUCHPAD_NATURAL|TOUCHPAD_TAP|TOUCHPAD_TYPING|MOUSE_NATURAL|MOUSE_ACCEL|MOUSE_LEFT|KB_NUMLOCK|KB_COMPOSE|KB_SWAP|GESTURES|GESTURE_NATURAL|GESTURE_NEW) [[ $2 == on || $2 == off ]] ;;
                 TOUCHPAD_CLICK) [[ $2 == fingers || $2 == corners ]] ;;
                 KB_CAPS)        [[ $2 =~ ^(normal|escape|control|off)$ ]] ;;
                 TOUCHPAD_SCROLL|MOUSE_SCROLL|KB_DELAY|KB_RATE|GESTURE_REACH) [[ $2 =~ ^[0-9]+(\.[0-9]+)?$ ]] ;;

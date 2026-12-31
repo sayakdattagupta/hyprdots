@@ -44,15 +44,15 @@ Page {
                 Label { id: sampleText; width: parent.width; height: parent.height; text: place.sample; elide: Text.ElideRight; font { family: place.used; pixelSize: Math.round(size.shown * place.shows); features: place.mono ? { "calt": 0, "liga": 0 } : ({}) } }   // the terminal does not join signs
             },
             Item {
-                width: parent.width; height: 26
+                width: parent.width; height: 24
                 Slider { id: size; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 70; wheel: false; from: place.from; to: place.to; step: place.step; jump: place.step; value: place.size
                          onReleased: v => LookState.set({ [place.sizeKey]: Math.round(v * 10) / 10 }) }
                 Label { anchors.right: parent.right; height: parent.height; text: String(Math.round(size.shown * 10) / 10); color: Theme.fgDim }
             },
             Column {
-                width: parent.width; visible: place.opened; height: visible ? implicitHeight : 0; spacing: 6
+                width: parent.width; visible: place.opened; height: visible ? implicitHeight : 0; spacing: 8
                 Item {
-                    width: parent.width; height: 32
+                    width: parent.width; height: 34
                     Field { id: find; width: 260; hint: "Search…"; text: place.typed; onEdited: t => place.typed = t; onAccepted: { const first = place.list[0]?.name; if (first) { page.open = ""; place.choose(first) } } }
                     Button { visible: place.mono; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: Theme.bullet(place.all) + "Show all"; ink: Theme.fgDim; onClicked: place.all = !place.all }
                 }
@@ -63,7 +63,7 @@ Page {
                         id: row
                         required property var modelData
                         readonly property bool on: modelData.name === place.used
-                        width: ListView.view.width; height: 38; color: on ? Theme.accent : area.containsMouse ? Theme.hover : "transparent"
+                        width: ListView.view.width; height: 34; color: on ? Theme.accent : area.containsMouse ? Theme.hover : "transparent"
                         Label { x: 10; width: parent.width * 0.5 - 20; height: parent.height; text: row.modelData.name; elide: Text.ElideRight; color: row.on ? Theme.onAccent : Theme.fg }
                         Label { x: parent.width * 0.5; width: parent.width * 0.5 - 10; height: parent.height; text: "Hamburg 0123 Il1 {}"; elide: Text.ElideRight; font.family: row.modelData.name; color: row.on ? Theme.onAccent : Theme.fgDim }
                         MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: place.choose(row.modelData.name) }

@@ -13,6 +13,7 @@ PanelWindow {
     default property alias content: box.content
     property bool closeOutside: true
     property var help: []              // its shortcuts, see KeyHelp
+    property bool helped: false        // they are always there
     signal dismissed()
 
     function show() {
@@ -49,5 +50,5 @@ PanelWindow {
         height: inner.childrenRect.height + 2 * inset + (help.visible ? help.height + 12 : 0)
     }
     Item { x: box.x + box.inset; y: box.y + box.height - box.inset - help.height; width: box.width - 2 * box.inset; opacity: box.opacity
-           KeyHelp { id: help; strip: true; keys: root.help; open: root.visible } }
+           KeyHelp { id: help; strip: true; fixed: root.helped; keys: root.help; open: root.visible } }
 }

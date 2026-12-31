@@ -17,7 +17,7 @@ Page {
     Component.onCompleted: if (visible) load()
     Component.onDestruction: if (practice) Quickshell.execDetached(["hyprctl", "eval", "GESTURES(false)"])
     onPracticeChanged: { seen = ""; Quickshell.execDetached(["hyprctl", "eval", "GESTURES(" + practice + ")"]) }
-    function load(): void { if (!keys.length) Run.job(["keys", "json"], "", (ok, text) => { if (ok) try { keys = JSON.parse(text).reduce((all, g) => [...all, ...g.rows.filter(r => r.run).map(r => ({ value: r.about, text: r.about, note: g.name }))], []) } catch (e) {} }) }
+    function load(): void { Run.job(["keys", "json"], "", (ok, text) => { if (ok) try { keys = JSON.parse(text).reduce((all, g) => [...all, ...g.rows.filter(r => r.run).map(r => ({ value: r.about, text: r.about, note: g.name }))], []) } catch (e) {} }) }
     Connections {
         target: Hyprland
         function onRawEvent(event) { if (page.visible && event.name === "custom" && event.data.startsWith("gesture ")) { page.seen = event.data.slice(8); fade.restart() } }
@@ -25,6 +25,13 @@ Page {
     Timer { id: fade; interval: 1500; onTriggered: page.seen = "" }
     readonly property var sides: [{ value: "workspace", text: "Switch workspace" }, { value: "carry", text: "Take the window along" }, { value: "windows", text: "Next window" }, { value: "tracks", text: "Next track" }, { value: "none", text: "Nothing" }]
     readonly property var own: [{ value: "larger", text: "Fullscreen", note: "Window" }, { value: "smaller", text: "Leave fullscreen, or hide the window", note: "Window" }, { value: "desktop", text: "Show the desktop", note: "Workspaces" }, { value: "none", text: "Nothing", note: "" }]
+    // a command becomes a shortcut of your own without keys, so it has a name
+    function command(text: string, done: var): void {
+        const name = text.trim().replace(/[^A-Za-z0-9 ,\/-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40).trim()
+        if (!name) return
+        if (keys.some(k => k.value === name)) return done(name)
+        Run.job(["keys", "add", name, text.trim()], "", (ok, said) => { if (ok) { load(); done(name) } else ControlState.error = said.trim() })
+    }
     function called(value: string): string { return own.find(o => o.value === value)?.text ?? value }
 
     // one gesture and what it does. seen: how hypr/gestures.lua calls it
@@ -40,7 +47,7 @@ Page {
         width: parent?.width ?? 0
         function choose(v) { page.open = ""; ControlState.set({ [key]: v }) }
         Rectangle {
-            width: parent.width; height: 36
+            width: parent.width; height: 34
             color: one.hit ? Theme.accent : "transparent"
             Behavior on color { ColorAnimation { duration: Theme.fade } }
             Label { x: one.hit ? 8 : 0; height: parent.height; text: one.text; color: one.hit ? Theme.onAccent : Theme.fgDim }
@@ -53,7 +60,10 @@ Page {
                      onClicked: { const o = one, v = modelData.value; o.choose(v) } }
         }
         Loader { x: 12; width: parent.width - 12; active: one.opened && !one.side; visible: active
-                 sourceComponent: FindList { now: one.value; items: [...page.own, ...page.keys.filter(k => k.value !== "Fullscreen")]; onChosen: v => one.choose(v) } }
+                 sourceComponent: Column {
+                     spacing: 8
+                     Field { width: parent.width; hint: "Or any command, like firefox"; onAccepted: t => page.command(t, name => one.choose(name)) }
+                     FindList { width: parent.width; now: one.value; items: [...page.own, ...page.keys.filter(k => k.value !== "Fullscreen")]; onChosen: v => one.choose(v) } } }
     }
 
     Label { visible: ControlState.error !== ""; width: parent.width; wrapMode: Text.Wrap; text: ControlState.error; color: Theme.urgent }

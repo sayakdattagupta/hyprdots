@@ -88,9 +88,30 @@ def shortcuts():
             keys[key] = m[2]; about.setdefault(m[2], []).append(m[1])
 
 
+def main_key():
+    """all shortcuts begin with MOD, so the main key can be chosen. Alt belongs to the programs"""
+    for i, line in enumerate(open(ROOT + "/hypr/keys.lua"), 1):
+        if (m := re.search(r'bind\("((ALT|SUPER)[^"]*)"', line)) and m[1] != "ALT + Tab": yield f"hypr/keys.lua:{i}: {m[1]} should be MOD"
+
+
+HEIGHTS, SPACES = {24, 28, 30, 34, 42}, {0, 1, 2, 4, 8, 12, 16, 24}
+OWN_SIZE = {"calendar/MonthView.qml", "calendar/MonthPick.qml", "calendar/CalendarList.qml", "calendar/AddPanel.qml", "calendar/EventLine.qml", "drop/Month.qml", "menu/EmojiGrid.qml", "menu/AreaPicker.qml", "overview/Overview.qml", "settings/EqBand.qml",
+            "settings/SettingsWindow.qml", "settings/Page.qml", "common/Toggle.qml", "common/KeyCap.qml"}      # grids, headings, and what is drawn
+def sizes():
+    """rows and gaps come from one small set, or every page looks a little different"""
+    for p in sorted(glob.glob(ROOT + "/shell/*/*.qml")):
+        name = os.path.relpath(p, ROOT + "/shell")
+        if name in OWN_SIZE: continue
+        for i, line in enumerate(open(p), 1):
+            for m in re.finditer(r"\b(?:height|implicitHeight): (\d+)\b", line):
+                if 20 <= int(m[1]) <= 48 and int(m[1]) not in HEIGHTS: yield f"{name}:{i}: a height of {m[1]}, use one of {sorted(HEIGHTS)}"
+            for m in re.finditer(r"\b(?:spacing|rowSpacing|columnSpacing): (\d+)\b", line):
+                if int(m[1]) not in SPACES: yield f"{name}:{i}: a gap of {m[1]}, use one of {sorted(SPACES)}"
+
+
 def manual():
     r = subprocess.run([ROOT + "/docs/check.py"], capture_output=True, text=True)
     if r.returncode: yield from r.stdout.strip().split("\n")
 
 
-TESTS = [bash, python, lua, executable, units, qml, javascript, shortcuts, manual]
+TESTS = [bash, python, lua, executable, units, qml, javascript, shortcuts, main_key, sizes, manual]

@@ -96,7 +96,7 @@ Page {
     component Line: Item {
         property string text
         default property alias inside: side.data
-        width: parent?.width ?? 0; height: 36
+        width: parent?.width ?? 0; height: 34
         Label { text: parent.text; height: parent.height; color: Theme.fgDim }
         Row { id: side; anchors { right: parent.right; verticalCenter: parent.verticalCenter } spacing: 8 }
     }
@@ -150,7 +150,7 @@ Page {
         Button { filled: true; enabled: !page.working && !page.scanning; text: "Discard"; onClicked: page.run(["clear"], null) }
         below: [
             Flow {
-                width: parent.width; spacing: 10
+                width: parent.width; spacing: 12
                 Repeater {
                     model: page.pages
                     Rectangle {

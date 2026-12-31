@@ -6,7 +6,7 @@ import qs.common
 
 Column {
     id: root
-    width: 400
+    width: 460
     readonly property var nodes: Pipewire.nodes.values.filter(n => (n.audio || Privacy.isMic(n)) && !Outputs.isInner(n))
     readonly property var sinks: nodes.filter(n => n.type === PwNodeType.AudioSink && !Outputs.isMulti(n) && (usable(n, Pipewire.defaultAudioSink) || Outputs.several && Outputs.chosen.includes(n.name)))
     readonly property var sources: nodes.filter(n => Privacy.isMic(n) && usable(n, Pipewire.defaultAudioSource))

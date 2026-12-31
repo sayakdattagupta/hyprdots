@@ -31,7 +31,7 @@ Page {
                     Label { width: parent.width - buttons.width - 12; height: parent.height; text: line.modelData.text; elide: Text.ElideRight }
                     Row {
                         id: buttons
-                        anchors { right: parent.right; verticalCenter: parent.verticalCenter } spacing: 6
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter } spacing: 8
                         Button { visible: line.modelData.button !== ""; filled: true; text: line.modelData.button; onClicked: page.act(line.modelData.action) }
                         Button { width: 28; text: Theme.ic.close || "x"; ink: Theme.fgDim; onClicked: Run.job(["system", "dismiss", line.modelData.id], "", () => page.load()) }
                     }
@@ -68,7 +68,7 @@ Page {
                 model: page.s.about ?? []
                 Item {
                     required property var modelData
-                    width: parent.width; height: 26
+                    width: parent.width; height: 24
                     Label { width: 120; height: parent.height; text: parent.modelData[0]; color: Theme.fgDim }
                     Label { x: 120; width: parent.width - 120; height: parent.height; text: parent.modelData[1]; elide: Text.ElideRight }
                 }

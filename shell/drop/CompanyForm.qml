@@ -10,7 +10,7 @@ Column {
     property bool sent: false
     signal connected()
     width: parent?.width ?? 0
-    spacing: 6; bottomPadding: 6
+    spacing: 8; bottomPadding: 6
     function grab() { person.grab() }
     function go() {
         if (Nets.busy || !person.text.trim() || !secret.text) return
@@ -22,7 +22,7 @@ Column {
     component Line: Item {
         property string text
         default property alias inside: side.data
-        width: parent?.width ?? 0; height: 32
+        width: parent?.width ?? 0; height: 34
         Label { text: parent.text; height: parent.height; color: Theme.fgDim }
         Row { id: side; anchors { right: parent.right; verticalCenter: parent.verticalCenter } }
     }

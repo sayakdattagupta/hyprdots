@@ -6,7 +6,7 @@ import qs.common
 // the hidden windows, a click brings one to this workspace
 Column {
     id: root
-    width: 360
+    width: 380
     Head { text: "Hidden windows" }
     Repeater {
         model: Windows.hidden

@@ -18,7 +18,7 @@ Item {
     function nudge(by) { slider.nudge(by) }
     Button {
         id: mute
-        width: 32; height: 26; anchors.verticalCenter: parent.verticalCenter
+        width: 32; height: 28; anchors.verticalCenter: parent.verticalCenter
         text: root.mic ? (root.muted ? Theme.ic.mic_off : Theme.ic.mic) ?? "" : (root.muted ? Theme.ic.mute : slider.shown < 50 ? Theme.ic.vol_low : Theme.ic.vol) ?? ""
         ink: root.muted ? Theme.urgent : Theme.accent
         onClicked: root.toggle()

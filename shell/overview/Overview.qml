@@ -6,7 +6,7 @@ import Quickshell.Wayland
 import qs.common
 import qs.drop
 
-// every workspace of this screen with its windows. Click one to go there, drag a window to move it
+// every workspace of this screen with its windows, and the hidden ones in a tile of their own. Click one to go there, drag a window to move it
 PanelWindow {
     id: root
     property bool open: false
@@ -16,13 +16,28 @@ PanelWindow {
     property string follow: ""     // one that was moved with the keyboard
     onChosenChanged: pick = -1
     readonly property var picked: spaces[chosen]?.windows[pick] ?? null
+    function name(space: var): string { return space.id < 0 ? '"special:scratch"' : String(space.id) }
     function carry(to: int): void {      // the chosen window, or the one in front, to the next tile
         const w = picked ?? spaces[chosen]?.windows.slice(-1)[0], target = spaces[to]
         if (!w || !target || to === chosen) return
         follow = w.address
-        Hyprland.dispatch('hl.dsp.window.move({ workspace = ' + target.id + ', follow = false, window = "address:0x' + w.address + '" })')
+        Hyprland.dispatch('hl.dsp.window.move({ workspace = ' + name(target) + ', follow = false, window = "address:0x' + w.address + '" })')
         refresh.restart()
     }
+    function stash(): void {             // hides the window, or brings a hidden one back to where you came from
+        const w = picked ?? spaces[chosen]?.windows.slice(-1)[0]
+        if (!w) return
+        const back = spaces[chosen].id < 0
+        Hyprland.dispatch('hl.dsp.window.move({ workspace = ' + (back ? Hyprland.focusedWorkspace?.id ?? 1 : '"special:scratch"') + ', follow = false, window = "address:0x' + w.address + '" })')
+        refresh.restart()
+    }
+    function open_(w: var, tile: int): void {
+        const it = 'window = "address:0x' + w.address + '"', here = Hyprland.focusedWorkspace?.id ?? 1
+        if (spaces[tile].id < 0) go(["hl.dsp.window.move({ workspace = " + here + ", follow = false, " + it + " })", "hl.dsp.focus({ " + it + " })"], spaces.findIndex(s => s.id === here))
+        else go(["hl.dsp.focus({ " + it + " })"], tile)
+    }
+    // Shift with a number is another key, depending on the keyboard. The first row of keys is the same everywhere
+    function digit(event: var): int { const c = event.nativeScanCode; if (event.key >= Qt.Key_0 && event.key <= Qt.Key_9) return (event.key - Qt.Key_0) || 10; return event.modifiers & Qt.ShiftModifier && c >= 10 && c <= 19 ? c - 9 : ({ [Qt.Key_Exclam]: 1, [Qt.Key_At]: 2, [Qt.Key_NumberSign]: 3, [Qt.Key_Dollar]: 4, [Qt.Key_Percent]: 5, [Qt.Key_AsciiCircum]: 6, [Qt.Key_Ampersand]: 7, [Qt.Key_Asterisk]: 8, [Qt.Key_ParenLeft]: 9, [Qt.Key_ParenRight]: 10 })[event.key] ?? 0 }
     property string monitor: ""
     readonly property var desk: { const m = Hyprland.monitors.values.find(m => m.name === monitor); return m ? { x: m.x, y: m.y, w: m.width / m.scale, h: m.height / m.scale, name: m.name } : { x: 0, y: 0, w: 1600, h: 1000, name: "" } }
     readonly property int columns: Math.max(1, Math.min(spaces.length, spaces.length <= 4 ? 2 : spaces.length <= 9 ? 3 : 4))
@@ -83,7 +98,7 @@ PanelWindow {
         const target = spaces[over], w = held
         held = null
         if (!target || !w || target.id === w.from) return
-        Hyprland.dispatch('hl.dsp.window.move({ workspace = ' + target.id + ', follow = false, window = "address:0x' + w.address + '" })')
+        Hyprland.dispatch('hl.dsp.window.move({ workspace = ' + name(target) + ', follow = false, window = "address:0x' + w.address + '" })')
         refresh.restart()
     }
     Timer { id: wait; interval: 40; onTriggered: {
@@ -100,16 +115,22 @@ PanelWindow {
             .map(t => ({ address: t.address.replace(/^0x/, ""), title: t.title, x: t.lastIpcObject.at[0] - desk.x, y: t.lastIpcObject.at[1] - desk.y, w: t.lastIpcObject.size[0], h: t.lastIpcObject.size[1], toplevel: t.wayland })) }))
         const used = Hyprland.workspaces.values.map(w => w.id)
         for (let i = 1; i <= 10; i++) if (!used.includes(i)) { list.push({ id: i, windows: [] }); break }   // one empty one to move things to
-        spaces = list.sort((a, b) => a.id - b.id)
+        list.sort((a, b) => a.id - b.id)
+        const away = Windows.hidden.filter(t => t.lastIpcObject?.size), across = Math.ceil(Math.sqrt(away.length)), down = Math.ceil(away.length / Math.max(1, across))
+        if (away.length) list.push({ id: -1, windows: away.map((t, i) => {      // next to each other, each as large as fits
+            const cw = desk.w / across, ch = desk.h / down, [w, h] = t.lastIpcObject.size, f = Math.min(1, (cw - 60) / w, (ch - 60) / h)
+            return { address: t.address.replace(/^0x/, ""), title: t.title.trim(), x: (i % across) * cw + (cw - w * f) / 2, y: Math.floor(i / across) * ch + (ch - h * f) / 2, w: w * f, h: h * f, toplevel: t.wayland }
+        }) })
+        spaces = list
         const at = follow ? spaces.findIndex(s => s.windows.some(w => w.address === follow)) : -1
         chosen = at >= 0 ? at : Math.max(0, spaces.findIndex(s => s.id === Hyprland.focusedWorkspace?.id))
         if (at >= 0) pick = spaces[at].windows.findIndex(w => w.address === follow)
         follow = ""
     }
     // what was picked happens below this window while it moves, a moment after it gave the keyboard back
-    property string next: ""
+    property var next: null            // what Hyprland shall do, one after the other
     function go(lua, tile) { if (!open) return; if (tile >= 0) from = tile; next = lua; hide(); act.restart() }
-    Timer { id: act; interval: 30; onTriggered: { const lua = root.next; root.next = ""; Hyprland.dispatch(lua) } }
+    Timer { id: act; interval: 30; onTriggered: { const all = root.next ?? []; root.next = null; for (const lua of all) Hyprland.dispatch(lua) } }
 
     visible: shown
     color: "transparent"
@@ -144,19 +165,22 @@ PanelWindow {
         focus: true
         Keys.onPressed: event => {
             const n = root.spaces.length
-            if (Hints.key(event)) return
+            if (Hints.key(event, true)) return
+            const number = root.digit(event)
             const windows = root.spaces[root.chosen]?.windows ?? [], beside = { [Qt.Key_Left]: -1, [Qt.Key_Right]: 1, [Qt.Key_Up]: -root.columns, [Qt.Key_Down]: root.columns }[event.key]
             if (event.key === Qt.Key_Escape) root.hide()
             else if (beside && event.modifiers & Qt.ShiftModifier) root.carry(Math.max(0, Math.min(n - 1, root.chosen + beside)))
             else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) { if (windows.length) root.pick = event.key === Qt.Key_Tab ? (root.pick + 1) % windows.length : (Math.max(0, root.pick) + windows.length - 1) % windows.length }
             else if (event.key === Qt.Key_Delete) { if (root.picked && !event.isAutoRepeat) { Hyprland.dispatch('hl.dsp.window.close({ window = "address:0x' + root.picked.address + '" })'); refresh.restart() } }
-            else if (root.picked && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) root.go('hl.dsp.focus({ window = "address:0x' + root.picked.address + '" })', root.chosen)
+            else if (root.picked && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) root.open_(root.picked, root.chosen)
+            else if (number && event.modifiers & Qt.ShiftModifier) { const to = root.spaces.findIndex(s => s.id === number); if (to >= 0) root.carry(to); else { const w = root.picked ?? windows.slice(-1)[0]; if (w) { root.follow = w.address; Hyprland.dispatch("hl.dsp.window.move({ workspace = " + number + ', follow = false, window = "address:0x' + w.address + '" })'); refresh.restart() } } }
+            else if (event.key === Qt.Key_M) { if (!event.isAutoRepeat) root.stash() }
             else if (event.key === Qt.Key_Left) root.chosen = (root.chosen + n - 1) % n
             else if (event.key === Qt.Key_Right) root.chosen = (root.chosen + 1) % n
             else if (event.key === Qt.Key_Up) root.chosen = Math.max(0, root.chosen - root.columns)
             else if (event.key === Qt.Key_Down) root.chosen = Math.min(n - 1, root.chosen + root.columns)
-            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.go("hl.dsp.focus({ workspace = " + root.spaces[root.chosen].id + " })", root.chosen)
-            else if (event.key >= Qt.Key_0 && event.key <= Qt.Key_9) root.go("hl.dsp.focus({ workspace = " + (event.key === Qt.Key_0 ? 10 : event.key - Qt.Key_0) + " })", root.spaces.findIndex(s => s.id === (event.key === Qt.Key_0 ? 10 : event.key - Qt.Key_0)))
+            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { const s = root.spaces[root.chosen]; if (s.id < 0) root.open_(s.windows[0], root.chosen); else root.go(["hl.dsp.focus({ workspace = " + s.id + " })"], root.chosen) }
+            else if (number) root.go(["hl.dsp.focus({ workspace = " + number + " })"], root.spaces.findIndex(s => s.id === number))
             else return
             event.accepted = true
         }
@@ -174,16 +198,16 @@ PanelWindow {
                     readonly property bool on: index === root.chosen
                     function complete() { for (let i = 0; i < windows.count; i++) if (!windows.itemAt(i)?.complete) return false; return true }
                     width: root.tileW; height: root.desk.h * root.k + 24
-                    Label { opacity: root.p; height: 24; text: space.modelData.id + (space.modelData.windows.length ? "" : "  empty"); color: space.on ? Theme.accent : Theme.fgDim; font.bold: space.on }
+                    Label { opacity: root.p; height: 24; text: space.modelData.id < 0 ? "Hidden" : space.modelData.id + (space.modelData.windows.length ? "" : "  empty"); color: space.on ? Theme.accent : Theme.fgDim; font.bold: space.on }
                     Rectangle {
                         id: tile
                         y: 24; width: parent.width; height: parent.height - 24
                         color: Theme.surface; clip: true
                         opacity: space.index === root.from ? 1 : root.p
-                        Image { anchors.fill: parent; source: back.source; sourceSize: back.sourceSize; fillMode: back.fillMode; asynchronous: true }
+                        Image { visible: space.modelData.id > 0; anchors.fill: parent; source: back.source; sourceSize: back.sourceSize; fillMode: back.fillMode; asynchronous: true }
                         Rectangle { z: 1; anchors.fill: parent; color: "transparent"; opacity: root.p; border { width: root.over === space.index ? 3 : space.on ? 2 : 1; color: root.over === space.index || space.on ? Theme.accent : Theme.overlay } }
                         HoverHandler { onHoveredChanged: if (hovered) root.chosen = space.index }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.go("hl.dsp.focus({ workspace = " + space.modelData.id + " })", space.index) }
+                        MouseArea { anchors.fill: parent; enabled: space.modelData.id > 0; cursorShape: Qt.PointingHandCursor; onClicked: root.go(["hl.dsp.focus({ workspace = " + space.modelData.id + " })"], space.index) }
                         Repeater {
                             id: windows
                             model: space.modelData.windows
@@ -229,7 +253,7 @@ PanelWindow {
                                         if (moved) return
                                         const id = '"address:0x' + win.modelData.address + '"'
                                         if (mouse.button === Qt.MiddleButton) { Hyprland.dispatch("hl.dsp.window.close({ window = " + id + " })"); refresh.restart() }
-                                        else root.go("hl.dsp.focus({ window = " + id + " })", space.index)
+                                        else root.open_(win.modelData, space.index)
                                     }
                                 }
                                 Rectangle {
@@ -252,7 +276,8 @@ PanelWindow {
             Label { anchors { fill: parent; margins: 8 } text: root.held?.title ?? ""; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; font.pixelSize: Theme.smallPx }
         }
     }
-    KeyHelp { x: 24; y: parent.height - height - 24; opacity: root.p; open: root.open; keys: [[["Tab"], "Choose a window"], [["Shift", "→"], "Move it"], [["Delete"], "Close it"], [["1", "…", "0"], "Go to workspace"]] }
+    KeyHelp { x: 24; y: parent.height - height - 16; opacity: root.p; open: root.open; always: true; strip: true
+              keys: [[["←", "→"], "Workspace"], [["Tab"], "Window"], [["Enter"], "Open"], [["Shift", "→"], "Move window"], [["Shift", "1", "…", "0"], "Move to workspace"], [["M"], root.spaces[root.chosen]?.id < 0 ? "Bring back" : "Hide window"], [["Delete"], "Close window"]] }
     Timer { id: refresh; interval: 120; onTriggered: { Hyprland.refreshToplevels(); Hyprland.refreshWorkspaces(); later.restart() } }
     Timer { id: later; interval: 60; onTriggered: { if (!root.open) return; const at = root.chosen, moved = root.follow; root.collect(); if (!moved) root.chosen = Math.min(at, root.spaces.length - 1) } }
 }

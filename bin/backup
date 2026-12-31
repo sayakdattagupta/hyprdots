@@ -24,11 +24,11 @@ KEEP = 2
 os.umask(0o077)
 
 GROUPS = [("programs", "Installed programs"), ("theme", "Theme, fonts and wallpapers"), ("neovim", "Neovim"), ("defaults", "Default programs"), ("calendar", "Calendar"),
-          ("power", "Power presets and charge limit"), ("sleep", "Sleep and lid"), ("startup", "Startup programs"), ("sound", "Equaliser"), ("git", "Git name and email"), ("bookmarks", "Firefox bookmarks"), ("keys", "Keys and password files")]
+          ("power", "Power presets and charge limit"), ("sleep", "Sleep and lid"), ("startup", "Startup programs"), ("sound", "Equaliser"), ("git", "Git name and email"), ("bookmarks", "Firefox bookmarks"), ("shortcuts", "Keyboard shortcuts"), ("keys", "Keys and password files")]
 PATHS = {"theme": [".config/hyprdots/theme/palettes", ".config/hyprdots/looks", ".config/hyprdots/walls", ".config/hyprdots/effects-off", ".local/share/fonts"],
          "neovim": [".config/nvim"], "defaults": [".config/hyprdots/defaults.list", ".local/share/applications/hyprdots-own-*.desktop", ".local/share/mime/packages/hyprdots-*.xml"],
          "calendar": [".local/share/hyprdots/calendars/*.ics"], "power": [".config/laptop-presets", ".local/state/laptop-preset"], "sleep": [".config/laptop-sleep.conf"],
-         "startup": [".config/autostart"], "sound": [".local/state/hyprdots/sound.json"], "keys": [".ssh", ".gnupg", ".password-store"]}
+         "startup": [".config/autostart"], "sound": [".local/state/hyprdots/sound.json"], "shortcuts": [".config/hyprdots/keys.json"], "keys": [".ssh", ".gnupg", ".password-store"]}
 CONF, BOOK = ".config/hyprdots/theme/theme.conf", ".local/share/hyprdots/calendars/calendars.json"
 NOT_THEME = re.compile(r"^(KB_|CLOCK_FORMAT)")     # keyboard and time are set up anew
 
@@ -721,6 +721,7 @@ def back(settings, setup, notes):
         have = set(os.listdir(settings))
         if "theme" in have and os.path.exists(f"{HOME}/.config/hyprdots/theme/apply.sh"):
             run("fc-cache", timeout=60); run(f"{HOME}/.config/hyprdots/theme/apply.sh", timeout=60)
+        if "shortcuts" in have: run(BIN + "/keys", "write")
         if "defaults" in have: run("update-mime-database", HOME + "/.local/share/mime"); run(BIN + "/defaults", "write")
         if have & {"sleep", "sound"}: run("systemctl", "--user", "try-restart", "hyprdots-idle", "hyprdots-lid", "hyprdots-equaliser", "hyprdots-microphone")
     return missing

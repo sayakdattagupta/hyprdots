@@ -35,7 +35,7 @@ Column {
         readonly property bool capped: root.preset.speed !== "auto"
         Label { text: "CPU top speed"; color: Theme.fgDim; height: parent.height }
         Row {
-            anchors.right: parent.right; height: parent.height; spacing: 10
+            anchors.right: parent.right; height: parent.height; spacing: 8
             Slider { wheel: false; id: speed; width: 220; anchors.verticalCenter: parent.verticalCenter; from: 1000; to: 5100; step: 100; jump: 100; dim: !parent.parent.capped
                      value: parent.parent.capped ? Number(root.preset.speed) : 5100
                      onReleased: v => root.set("speed", v >= 5100 ? "auto" : String(v)) }
@@ -77,7 +77,7 @@ Column {
             readonly property string curve: root.preset[modelData.key] ?? "auto"
             readonly property bool known: root.curves[curve] !== undefined
             property bool drawn: false
-            width: root.width; spacing: 6
+            width: root.width; spacing: 8
             Item {
                 width: parent.width; height: 30
                 Label { text: fan.modelData.name; color: Theme.fgDim; height: parent.height }

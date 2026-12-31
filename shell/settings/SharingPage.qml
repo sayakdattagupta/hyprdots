@@ -53,7 +53,7 @@ Page {
              : ""
         tip: "Shares this laptop's internet with other devices"
         Button { visible: hot.lacking; filled: true; text: "Copy"; onClicked: Quickshell.clipboardText = hot.command }
-        Label { visible: page.busy === "hotspot"; text: "…"; color: Theme.fgDim; height: 20 }
+        Label { visible: page.busy === "hotspot"; text: "…"; color: Theme.fgDim; height: 24 }
         Toggle { visible: !hot.lacking; on: page.spot.on ?? false; enabled: !page.busy; onToggled: on => { page.code = []; page.run("hotspot", "hotspot", ["hotspot", on ? "on" : "off"], "", null) } }
         below: [
             Wrong { card: "hotspot" },
@@ -87,7 +87,7 @@ Page {
         width: parent?.width ?? 0; spacing: 2
         function change(what) { page.run(modelData.kind, link.id, ["link", what, link.id], "", null) }
         Item {
-            width: parent.width; height: 40
+            width: parent.width; height: 42
             Column {
                 anchors.verticalCenter: parent.verticalCenter
                 Label { text: link.modelData.name || link.id }
@@ -109,7 +109,7 @@ Page {
         about: mine.length ? "" : "Not connected"; tip: how
         below: [
             Wrong { card: card.kind },
-            Column { width: parent.width; spacing: 10; Repeater { model: card.mine; Link {} } }
+            Column { width: parent.width; spacing: 12; Repeater { model: card.mine; Link {} } }
         ]
     }
     Links { title: "Phone by USB"; kind: "usb"; words: "tethering tether android iphone mobile data internet cable ethernet adapter"

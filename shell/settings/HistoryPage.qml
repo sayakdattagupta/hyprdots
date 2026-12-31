@@ -31,7 +31,7 @@ Page {
                         id: change
                         required property var modelData
                         readonly property string only: "only:" + entry.modelData.id + ":" + modelData[1]
-                        width: parent.width; height: 26
+                        width: parent.width; height: 24
                         MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
                         Label { width: parent.width * 0.38; height: parent.height; text: change.modelData[1]; elide: Text.ElideRight }
                         Label { x: parent.width * 0.38 + 8; width: parent.width * 0.62 - 90; height: parent.height; elide: Text.ElideMiddle; color: Theme.fgDim

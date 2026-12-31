@@ -37,7 +37,7 @@ Page {
                     Item {
                         id: kind
                         required property var modelData
-                        width: parent.width; height: 32
+                        width: parent.width; height: 34
                         Rectangle { width: 10; height: 10; anchors.verticalCenter: parent.verticalCenter; color: page.colour(kind.modelData.name) }
                         Label { x: 22; height: parent.height; text: kind.modelData.name }
                         Row {

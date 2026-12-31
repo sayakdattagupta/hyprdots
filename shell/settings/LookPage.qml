@@ -26,8 +26,8 @@ Page {
                          onClicked: { const name = field.text.trim(); LookState.manage(page.naming === "new" ? ["save", name] : ["rename", page.mine.name, name]); page.naming = "" } }
             },
             Flow {
-                width: parent.width; spacing: 10
-                Repeater { model: LookState.looks; LookCard { required property var modelData; look: modelData; width: Math.floor((parent.width - 30) / 4); onClicked: { page.naming = ""; page.deleting = false; LookState.apply(modelData.name) } } }
+                width: parent.width; spacing: 12
+                Repeater { model: LookState.looks; LookCard { required property var modelData; look: modelData; width: Math.floor((parent.width - 36) / 4); onClicked: { page.naming = ""; page.deleting = false; LookState.apply(modelData.name) } } }
             }
         ]
     }
@@ -81,9 +81,9 @@ Page {
         title: "Blur"; tip: "Behind everything see-through"; words: "glass frost"
         Toggle { on: LookState.on("BLUR"); onToggled: on => LookState.set({ BLUR: on ? "on" : "off" }) }
         below: Column {
-            width: parent.width; spacing: 6; visible: LookState.on("BLUR")
+            width: parent.width; spacing: 8; visible: LookState.on("BLUR")
             Flow {
-                width: parent.width; spacing: 6
+                width: parent.width; spacing: 8
                 Repeater {
                     model: [["kawase", "Plain"], ["frost", "Frost"], ["prism", "Prism"], ["acrylic", "Acrylic"], ["haze", "Haze"], ["ripple", "Ripple"], ["water", "Water"],
                             ["aurora", "Aurora"], ["drops", "Drops"], ["heat_shimmer", "Heat"], ["fluid_jar", "Jar"]]

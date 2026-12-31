@@ -36,9 +36,11 @@ bind("MOD + F12", "Two things", function()                       -- anything els
 end)
 ```
 
+`MOD` is the main key, always write it like that. for a shortcut only you need, the settings are enough (`keybinds`, `new shortcut`).
+
 the second value is the description. it is shown under `mod+/` and in the search, a gesture can use it (see [hyprland](hyprland.md#gestures)), and `hyprctl eval 'PRESS("Browser")'` runs it. so it has to be unique.
 
-check that the key is free: `~/.config/hyprdots/bin/keys | grep -i 'alt+g'`. then `./install.sh`, or for a quick try copy `hypr/keys.lua` to `~/.config/hyprdots/hypr/` and press `mod+shift+c`. if there is a mistake, a red bar names the line and the other keys go on working.
+check that the key is free: `~/.config/hyprdots/bin/keys | grep -i 'super+g'`. then `./install.sh`, or for a quick try copy `hypr/keys.lua` to `~/.config/hyprdots/hypr/` and press `mod+shift+c`. if there is a mistake, a red bar names the line and the other keys go on working.
 
 ## a script
 

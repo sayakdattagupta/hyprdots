@@ -60,10 +60,10 @@ Overlay {
 
     Column {
         width: parent.width
-        spacing: 13
+        spacing: 12
 
         Rectangle {
-            width: parent.width; height: 38
+            width: parent.width; height: 42
             color: Theme.thin ? Theme.alpha(Theme.overlay, 0.35) : Theme.bgAlt
             radius: Theme.radiusSmall
             Label {

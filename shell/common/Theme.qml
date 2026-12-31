@@ -31,6 +31,7 @@ Singleton {
     readonly property string barFont: t.bar_font || font
     readonly property int barPx: t.bar_font_px ?? fontPx - 1
     readonly property var ic: t.ic ?? ({})
+    readonly property string mod: ({ ALT: "Alt", SUPER: "Super" })[t.mod ?? "SUPER"] ?? "Super"      // the main key
 
     // --- shape
     readonly property real border: t.border ?? 2

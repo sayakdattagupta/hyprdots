@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# usage: wallpaper [restore | next | random | set <file>]
+# usage: wallpaper [restore | next | random | set <file> | auto <lock|time>]
+#   auto is for changing by itself, see WALLPAPER_CHANGE in theme.conf. "time" prints in how many seconds to ask again
 set -euo pipefail
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
 source "$CONF"; source "$ROOT/theme/palettes/$PALETTE.palette"
@@ -28,19 +29,31 @@ show() {
 pick() { # pick <file>
     WALLPAPER=${1#"$ROOT/"}
     conf_set WALLPAPER "$WALLPAPER"
-    "$ROOT/theme/apply.sh" --no-reload >/dev/null
-    show
+    mkdir -p "${CHANGED%/*}"; : > "$CHANGED"
+    # with colours from the wallpaper everything changes, otherwise only the picture
+    if [[ $PALETTE == wallpaper ]]; then "$ROOT/theme/apply.sh" >/dev/null; else "$ROOT/theme/apply.sh" --no-reload >/dev/null; show; fi
 }
+another() { # another <random|name>: sets next, or fails when there is only one
+    local now i all others=()
+    mapfile -t all < <(pictures "$ROOT/walls"); now=$(full "$WALLPAPER"); next=${all[0]:-}
+    for i in "${!all[@]}"; do [[ ${all[i]} == "$now" ]] && next=${all[(i + 1) % ${#all[@]}]} || others+=("${all[i]}"); done
+    (( ${#others[@]} )) || return 1
+    [[ $1 != random ]] || next=${others[RANDOM % ${#others[@]}]}
+}
+CHANGED="$STATE/hyprdots/wallpaper-changed"
 case ${1:-restore} in
     restore) show ;;
     start)   show now ;;
     next|random)
-        mapfile -t all < <(pictures "$ROOT/walls")
-        (( ${#all[@]} )) || { say "No wallpapers" wallpaper "Put some into $ROOT/walls"; exit 1; }
-        now=$(full "$WALLPAPER"); next=${all[0]}
-        if [[ $1 == random ]]; then next=${all[RANDOM % ${#all[@]}]}
-        else for i in "${!all[@]}"; do [[ ${all[i]} == "$now" ]] && next=${all[(i + 1) % ${#all[@]}]}; done; fi
+        another "${1/next/name}" || { say "No other wallpaper" wallpaper "Put more into $ROOT/walls"; fail "There is no other picture in $ROOT/walls"; }
         pick "$next"; say "Wallpaper" wallpaper "${next##*/}" ;;
+    auto)
+        if [[ ${2:-} == lock ]]; then [[ $WALLPAPER_CHANGE != unlock ]] || ! another "$WALLPAPER_ORDER" || pick "$next"; exit 0; fi
+        case $WALLPAPER_CHANGE in 30m) every=1800 ;; 1h) every=3600 ;; 3h) every=10800 ;; 1d) every=86400 ;; *) echo 0; exit 0 ;; esac
+        [[ -e $CHANGED ]] || { mkdir -p "${CHANGED%/*}"; : > "$CHANGED"; }
+        left=$(( $(stat -c %Y "$CHANGED") + every - EPOCHSECONDS ))
+        if (( left <= 0 )); then left=$every; ! another "$WALLPAPER_ORDER" || pick "$next" >/dev/null; fi
+        echo $(( left < 1800 ? left : 1800 )) ;;      # a laptop that sleeps does not count, so look again now and then
     set) [[ -f ${2:-} ]] || { echo "wallpaper: no such file" >&2; exit 1; }; pick "$(readlink -f "$2")" ;;
-    *) sed -n '2s/^# //p' "$0" >&2; exit 1 ;;
+    *) sed -n '2,3s/^# //p' "$0" >&2; exit 1 ;;
 esac

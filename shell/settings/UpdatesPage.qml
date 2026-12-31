@@ -67,7 +67,7 @@ Page {
                 Item {
                     id: held
                     required property var modelData
-                    width: parent.width; height: 32
+                    width: parent.width; height: 34
                     Label { width: parent.width * 0.4; height: parent.height; text: held.modelData.name; elide: Text.ElideRight }
                     Label { x: parent.width * 0.4 + 8; width: parent.width * 0.6 - 100; height: parent.height; color: Theme.fgDim; elide: Text.ElideMiddle; text: held.modelData.version + (held.modelData.new ? "  (" + held.modelData.new + " available)" : "") }
                     Button { anchors { right: parent.right; verticalCenter: parent.verticalCenter } filled: true; text: "Release"; onClicked: page.hold(held.modelData.name, false) }
@@ -78,7 +78,7 @@ Page {
     Setting {
         title: "Config files to compare"; words: "pacnew merge etc"; available: (page.u.merge ?? []).length > 0
         tip: "An update brought a new version of a config file that was changed on this laptop. The new one is next to yours, with .pacnew at the end"
-        below: Column { width: parent.width; Repeater { model: page.u.merge ?? []; Label { required property string modelData; width: parent.width; height: 26; text: modelData; elide: Text.ElideMiddle; color: Theme.fgDim } } }
+        below: Column { width: parent.width; Repeater { model: page.u.merge ?? []; Label { required property string modelData; width: parent.width; height: 24; text: modelData; elide: Text.ElideMiddle; color: Theme.fgDim } } }
     }
     Setting {
         title: "Check daily"; words: "automatic look for updates"; tip: "Only looks. Nothing is installed by itself"

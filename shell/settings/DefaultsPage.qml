@@ -39,7 +39,7 @@ Page {
                     readonly property bool opened: page.open === modelData
                     width: parent.width
                     Item {
-                        width: parent.width; height: 36
+                        width: parent.width; height: 34
                         Label { height: parent.height; text: kind.k.title ?? ""; color: Theme.fgDim }
                         Row {
                             anchors { right: parent.right; verticalCenter: parent.verticalCenter } spacing: 8
@@ -90,7 +90,7 @@ Page {
                         readonly property bool opened: page.open === modelData
                         width: parent.width
                         Item {
-                            width: parent.width; height: 36
+                            width: parent.width; height: 34
                             Label { id: what; height: parent.height; width: Math.min(implicitWidth, parent.width - act.width - 20); elide: Text.ElideRight; text: one.o.name ?? ""; textFormat: Text.PlainText }
                             Label { anchors { left: what.right; leftMargin: 10; right: act.left; rightMargin: 10 } height: parent.height; elide: Text.ElideRight; text: one.o.ends ?? ""; color: Theme.fgDim }
                             Row {

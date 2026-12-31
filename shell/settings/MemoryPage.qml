@@ -21,7 +21,7 @@ Page {
         below: [
             // the split as it is now
             Item {
-                width: parent.width; height: 46
+                width: parent.width; height: 42
                 Rectangle {
                     id: whole
                     width: parent.width; height: 14; color: Theme.overlay

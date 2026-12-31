@@ -5,7 +5,7 @@ import qs.common
 // the calendar below the clock: a month, the chosen day and a line to add something
 Column {
     id: root
-    width: 378
+    width: 380
     spacing: 8
     readonly property var list: Dates.of(Dates.day)
     Component.onCompleted: { Dates.error = ""; if (!Dates.open) Dates.day = Dates.today; Dates.load() }
@@ -49,7 +49,7 @@ Column {
         }
         Turner { anchors.fill: parent; onSteps: n => Dates.day = Dates.addMonths(Dates.day, -n) }
         Column {
-            Row { Repeater { model: Dates.weekOf(Dates.today); Label { required property string modelData; width: 54; height: 22; horizontalAlignment: Text.AlignHCenter; text: Qt.formatDate(Dates.dated(modelData), "ddd"); color: Theme.muted; font.pixelSize: Theme.smallPx } } }
+            Row { Repeater { model: Dates.weekOf(Dates.today); Label { required property string modelData; width: 54; height: 24; horizontalAlignment: Text.AlignHCenter; text: Qt.formatDate(Dates.dated(modelData), "ddd"); color: Theme.muted; font.pixelSize: Theme.smallPx } } }
             Repeater {
                 model: Dates.weeksOf(Dates.month + "-01", 6)   // always six rows, so nothing jumps
                 Row {
@@ -69,7 +69,7 @@ Column {
                             Label { anchors.horizontalCenter: parent.horizontalCenter; height: 28; text: String(Number(cell.modelData.slice(8))); color: cell.now ? Theme.onAccent : cell.modelData.slice(0, 7) === Dates.month ? Theme.fg : Theme.muted }
                             Row {
                                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 6 }
-                                spacing: 3
+                                spacing: 4
                                 Repeater { model: cell.marks; Rectangle { required property string modelData; width: 6; height: 3; color: cell.now ? Theme.onAccent : Dates.colour(modelData) } }
                             }
                             MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Dates.day = cell.modelData; root.keys?.forceActiveFocus() } onDoubleClicked: root.window() }
@@ -79,7 +79,7 @@ Column {
             }
         }
     }
-    Label { height: 26; text: Dates.nice(Dates.day); color: Theme.fgDim }
+    Label { height: 24; text: Dates.nice(Dates.day); color: Theme.fgDim }
     Column {
         width: parent.width; spacing: 4
         Repeater { model: root.list.slice(0, 5); EventLine { required property var modelData; event: modelData; day: Dates.day; onClicked: { Drops.close(); Dates.edit(modelData, Dates.day) } } }

@@ -7,7 +7,7 @@ Column {
     property var list: []
     property string error: ""
     width: parent?.width ?? 0
-    spacing: 10
+    spacing: 12
     visible: list.length > 0
     function load() { Run.job(["screens", "json"], "", (ok, text) => { try { list = JSON.parse(text) } catch (e) {} }) }
     function set(desc, key, value) { Run.job(["screens", "set", desc, key, value], "", (ok, text) => { error = ok ? "" : text; again.restart() }) }

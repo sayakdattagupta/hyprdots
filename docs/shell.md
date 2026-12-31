@@ -173,6 +173,7 @@ the first comment of each file, so you find the right one.
 | `Panel.qml` | the box every menu, dropdown and notification is drawn in: background, line, shadow and how it moves |
 | `Pick.qml` | a setting with its choices folded away. options: [{ value, text }] |
 | `Privacy.qml` | who is using the microphone, the camera and the screen right now |
+| `Rotate.qml` | another wallpaper after a while |
 | `Run.qml` | starts programs through Hyprland, so they are not children of the shell and survive its restart |
 | `Sender.qml` | for sliders: runs one command at a time, always with the newest value, so dragging never lags behind |
 | `Slider.qml` | drag, click or scroll. moved() while it changes, released() when you let go |
@@ -248,6 +249,8 @@ the first comment of each file, so you find the right one.
 | `MenuRow.qml` | one line of a menu, see MenuWindow for what it can show. { head: "Files" } is a heading |
 | `MenuWindow.qml` | a list to pick from, opened with `present({ name, prompt, rows() })`. what a row can have is at the top of the file |
 | `Menus.qml` | launcher, window switcher and power menu: all of them are lists in the same window |
+| `Training.qml` | what can be asked in the keyboard training, and how well it went so far |
+| `TrainingPanel.qml` | the training itself: questions, and a board for moving |
 | `SearchPanel.qml` | one search for programs, files, windows, the scratchpad and the clipboard, and it calculates. bin/search does files and sums |
 
 ### settings/ (the settings)
@@ -274,6 +277,7 @@ the first comment of each file, so you find the right one.
 | `Graph.qml` | the last minute of one or two readings, newest on the right |
 | `HistoryPage.qml` | every change pacman made, from its log. Any of them can be taken back |
 | `KeepIt.qml` | after a risky screen change. bin/screen-try does the counting, this only asks |
+| `KeyRecorder.qml` | waits for new keys and says which ones were pressed |
 | `KeyboardPage.qml` | languages, caps lock, compose key, repeat |
 | `KeysPage.qml` | every key, as Hyprland has it bound right now |
 | `LookCard.qml` | a look in small: its colours, corners, gaps, border and bar in front of the wallpaper |

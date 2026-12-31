@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Keyboard training
+Comment=Learn the shortcuts and moving with the keyboard
+Icon=input-keyboard
+Exec=sh -c "exec qs ipc --path \\"\\$HOME/.config/hyprdots/shell\\" call training open"
+Terminal=false
+OnlyShowIn=Hyprland;
+Categories=Settings;
+Keywords=keys;shortcuts;learn;practise;

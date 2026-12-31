@@ -39,7 +39,7 @@ Item {
                 }
                 Label { width: parent.width; visible: root.about !== ""; text: root.about; color: Theme.fgDim; font.pixelSize: Theme.smallPx; wrapMode: Text.Wrap }
             }
-            Row { id: side; anchors.right: parent.right; y: line.tight ? line.height - implicitHeight : Math.round((line.height - implicitHeight) / 2); spacing: 10 }
+            Row { id: side; anchors.right: parent.right; y: line.tight ? line.height - implicitHeight : Math.round((line.height - implicitHeight) / 2); spacing: 8 }
         }
         Column { id: under; width: parent.width; spacing: 8 }
     }

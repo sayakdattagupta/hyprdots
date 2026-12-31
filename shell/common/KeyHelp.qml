@@ -9,11 +9,13 @@ Rectangle {
     property bool strip: false
     property bool boxed: !strip        // with a background, where something is behind it
     property bool open: true
-    readonly property var all: [...keys, [["Ctrl", "/"], "Hide"]]
+    property bool always: false        // there from the beginning, Ctrl+/ hides it
+    property bool fixed: false         // cannot be hidden at all
+    readonly property var all: fixed ? keys : [...keys, [["Ctrl", "/"], "Hide"]]
     readonly property real tall: list.implicitHeight      // without its background
     readonly property real pad: boxed ? 12 : 0
-    visible: open && Hints.on && keys.length > 0
-    width: strip ? parent.width : list.implicitWidth + 2 * pad
+    visible: open && (fixed || (always ? !Hints.still : Hints.on)) && keys.length > 0
+    width: strip ? parent.width - 2 * x : list.implicitWidth + 2 * pad
     height: (strip ? flow.height + 12 : list.implicitHeight) + 2 * pad
     color: boxed ? Theme.bg : "transparent"
     border { width: boxed ? 1 : 0; color: Theme.overlay }
@@ -39,7 +41,7 @@ Rectangle {
     Grid {
         id: list
         visible: !root.strip
-        x: root.pad; y: root.pad; columns: 2; columnSpacing: 10; rowSpacing: 6
+        x: root.pad; y: root.pad; columns: 2; columnSpacing: 12; rowSpacing: 8
         Repeater {
             model: root.visible && !root.strip ? root.all.reduce((out, k) => [...out, { keys: k[0], about: "" }, { keys: [], about: k[1] }], []) : []
             Row { required property var modelData; Combo { visible: modelData.keys.length > 0; parts: modelData.keys } About { visible: text !== ""; text: modelData.about } }

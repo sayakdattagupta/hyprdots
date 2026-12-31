@@ -32,7 +32,7 @@ Overlay {
         Label { width: parent.width; text: root.flow?.message ?? ""; wrapMode: Text.Wrap }
         Label { width: parent.width; text: root.flow?.actionId ?? ""; color: Theme.muted; elide: Text.ElideMiddle; font.pixelSize: Theme.fontPx - 3 }
         Rectangle {
-            width: parent.width; height: 38
+            width: parent.width; height: 42
             color: Theme.alpha(Theme.overlay, 0.45); radius: Theme.radiusSmall
             TextInput {
                 id: field

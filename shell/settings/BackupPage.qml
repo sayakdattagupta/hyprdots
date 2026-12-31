@@ -48,9 +48,9 @@ Page {
         property string title
         property var list: []
         visible: list.length > 0 && !BackupState.busy; width: parent?.width ?? 0
-        Label { height: 26; text: names.title; color: Theme.fgDim }
-        Repeater { model: names.list.slice(0, 12); Label { required property string modelData; width: names.width; height: 22; elide: Text.ElideMiddle; textFormat: Text.PlainText; font.pixelSize: Theme.smallPx; color: Theme.fgDim; text: modelData } }
-        Label { visible: names.list.length > 12; height: 22; font.pixelSize: Theme.smallPx; color: Theme.fgDim; text: "and " + (names.list.length - 12) + " more" }
+        Label { height: 24; text: names.title; color: Theme.fgDim }
+        Repeater { model: names.list.slice(0, 12); Label { required property string modelData; width: names.width; height: 24; elide: Text.ElideMiddle; textFormat: Text.PlainText; font.pixelSize: Theme.smallPx; color: Theme.fgDim; text: modelData } }
+        Label { visible: names.list.length > 12; height: 24; font.pixelSize: Theme.smallPx; color: Theme.fgDim; text: "and " + (names.list.length - 12) + " more" }
     }
     component Said: Label { visible: text !== ""; width: parent?.width ?? 0; wrapMode: Text.Wrap; text: BackupState.error || BackupState.status; color: BackupState.error ? Theme.urgent : Theme.fgDim }
 
@@ -81,7 +81,7 @@ Page {
         Button { filled: true; text: "Show files"; onClicked: Run.script("defaults", "files", Quickshell.env("HOME") + "/Backups") }
         Button { visible: !!page.s.cloud; filled: true; text: "Open cloud"; onClicked: Run.command(["xdg-open", page.s.cloud], "") }
         below: Column {
-            width: parent.width; spacing: 10
+            width: parent.width; spacing: 12
             Repeater {
                 model: ScriptModel { values: page.files.map(f => f.path) }
                 Column {
@@ -90,7 +90,7 @@ Page {
                     readonly property var f: page.files.find(x => x.path === modelData) ?? ({})
                     width: parent.width; spacing: 4
                     Item {
-                        width: parent.width; height: 26
+                        width: parent.width; height: 24
                         Label { height: parent.height; text: System.day(file.f.time ?? 0); textFormat: Text.PlainText }
                         Label { anchors.right: parent.right; height: parent.height; text: System.size(file.f.size ?? 0); color: Theme.fgDim }
                     }
@@ -189,7 +189,7 @@ Page {
                 Button { filled: true; text: "Open"; enabled: restoring.file !== ""; onClicked: { restoring.look(key.text); key.text = "" } }
             },
             Column {
-                visible: !!restoring.holds && !BackupState.busy; width: parent.width; spacing: 6
+                visible: !!restoring.holds && !BackupState.busy; width: parent.width; spacing: 8
                 onVisibleChanged: if (visible) Settings.unfolded(this)
                 Item {
                     width: parent.width; height: 28
@@ -210,7 +210,7 @@ Page {
             },
             Progress { visible: BackupState.busy === "restore" || BackupState.busy === "look" },
             Column {
-                visible: !!restoring.result; width: parent.width; spacing: 6
+                visible: !!restoring.result; width: parent.width; spacing: 8
                 Label { width: parent.width; wrapMode: Text.Wrap; text: restoring.result?.place ? "Your files are in " + restoring.result.place.replace(Quickshell.env("HOME"), "~") : "Restored" }
                 Repeater { model: restoring.result?.notes ?? []; Label { required property string modelData; width: page.width - 60; wrapMode: Text.Wrap; text: modelData; color: Theme.fgDim; font.pixelSize: Theme.smallPx } }
                 Row { spacing: 8

@@ -44,7 +44,9 @@ a full reload also sets up the screens again, that is why the others exist.
 bind("MOD + SHIFT + Return", "Files", run(bin .. "defaults files"))
 ```
 
-- `MOD` is replaced by `MOD` from theme.conf (alt)
+- `MOD` is replaced by the main key, `MOD` in theme.conf (super)
+- keys that were changed in the settings are in `keys-own.lua`, which `bin/keys` writes from `keys.json`. they win over what stands in `keys.lua`. shortcuts with `fixed = true` cannot be changed one by one
+- `REKEYS()` sets all keys again without a reload, `RECORD(true)` makes hyprland ignore them for up to 12 seconds, so the settings can wait for new ones
 - the description is shown in the list of shortcuts, and is the name for `PRESS`
 - `shell("search", plan_b)` opens a part of the shell. without the shell, `plan_b` runs, so terminal, launcher and power menu always work
 - the list of all of them is in [keys](keys.md)

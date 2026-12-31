@@ -37,7 +37,7 @@ Item {
         id: row
         anchors.horizontalCenter: parent.horizontalCenter
         height: parent.height
-        spacing: 7
+        spacing: 8
         BarLabel { visible: text !== ""; text: root.glyph; color: root.glyphColor; height: parent.height; font.pixelSize: Theme.barPx + 1 }
         BarLabel { visible: text !== ""; text: root.text; color: root.textColor; height: parent.height }
     }

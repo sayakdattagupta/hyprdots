@@ -33,7 +33,7 @@ Column {
 
     Label { height: 28; text: "Import"; color: Theme.accent; font.bold: true }
     Column {
-        visible: root.found === null; width: parent.width; spacing: 6
+        visible: root.found === null; width: parent.width; spacing: 8
         Repeater {
             model: FolderListModel { folder: "file://" + Quickshell.env("HOME") + "/Downloads"; nameFilters: ["*.ics", "*.ical", "*.ical.zip", "*.ics.zip"]; showDirs: false; caseSensitive: false; sortField: FolderListModel.Time }
             Button { required property string fileName; required property string filePath; width: root.width; stretch: true; filled: true; text: fileName; onClicked: root.look(filePath) }
@@ -41,7 +41,7 @@ Column {
         Field { id: path; width: parent.width; hint: "~/Downloads/calendar.ics"; onAccepted: t => { if (t.trim()) root.look(t.trim()) } }
     }
     Column {
-        visible: root.found !== null; width: parent.width; spacing: 6
+        visible: root.found !== null; width: parent.width; spacing: 8
         Label { width: parent.width; text: root.found?.file ?? ""; elide: Text.ElideMiddle }
         Repeater {
             model: root.found?.calendars ?? []

@@ -27,17 +27,17 @@ Page {
             below: [
                 Label { visible: drive.modelData.removable && page.error !== ""; text: page.error; color: Theme.urgent; font.pixelSize: Theme.smallPx },
                 Column {
-                    width: parent.width; spacing: 6
+                    width: parent.width; spacing: 8
                     Repeater {
                         model: drive.modelData.parts
                         Item {
                             id: part
                             required property var modelData
                             readonly property bool here: modelData.mount !== ""
-                            width: parent.width; height: here ? 42 : 26
-                            Label { height: 26; text: part.modelData.name; color: part.here ? Theme.fg : Theme.muted }
-                            Label { anchors.right: parent.right; height: 26; color: part.here ? Theme.fgDim : Theme.muted; text: part.here ? System.size(part.modelData.free) + " free of " + System.size(part.modelData.size) : System.size(part.modelData.size) }
-                            Meter { visible: part.here; y: 28; height: 8; total: part.modelData.size; parts: [{ size: part.modelData.used, color: part.modelData.used / part.modelData.size > 0.9 ? Theme.urgent : Theme.accent }] }
+                            width: parent.width; height: here ? 34 : 24
+                            Label { height: 24; text: part.modelData.name; color: part.here ? Theme.fg : Theme.muted }
+                            Label { anchors.right: parent.right; height: 24; color: part.here ? Theme.fgDim : Theme.muted; text: part.here ? System.size(part.modelData.free) + " free of " + System.size(part.modelData.size) : System.size(part.modelData.size) }
+                            Meter { visible: part.here; y: 26; height: 8; total: part.modelData.size; parts: [{ size: part.modelData.used, color: part.modelData.used / part.modelData.size > 0.9 ? Theme.urgent : Theme.accent }] }
                         }
                     }
                 }

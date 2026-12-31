@@ -4,7 +4,7 @@
     "accent": "{{accent}}", "accent2": "{{accent2}}", "on_accent": "{{on_accent}}",
     "urgent": "{{urgent}}", "warn": "{{warn}}", "ok": "{{ok}}", "dark": {{is_dark}},
     "colours": ["{{color1}}", "{{color2}}", "{{color3}}", "{{color4}}", "{{color5}}", "{{color6}}"],
-    "palette": "{{PALETTE}}", "wallpaper": "{{wallpaper}}", "wallpaper_mode": "{{wallpaper_mode}}", "terminal": "{{terminal}}",
+    "palette": "{{PALETTE}}", "wallpaper": "{{wallpaper}}", "wallpaper_mode": "{{wallpaper_mode}}", "wallpaper_change": "{{wallpaper_change}}", "wallpaper_order": "{{wallpaper_order}}", "terminal": "{{terminal}}", "mod": "{{hypr_mod}}",
     "font": "{{font}}", "font_px": {{font_px}}, "bar_font": "{{bar_font}}", "bar_font_px": {{bar_font_px}}, "icons": "{{ICONS}}", "effects": {{effects}},
     "border": {{border}}, "border_color": "{{border_color}}", "popup_border": "{{popup_border}}", "radius": {{radius}},
     "gaps_inner": {{gaps_inner}}, "gaps_outer": {{gaps_outer}}, "shadows": "{{shadows}}",
@@ -18,7 +18,7 @@
                "GESTURES": {{gestures}}, "GESTURE_3_SIDE": "{{gesture_3_side}}", "GESTURE_3_UP": "{{gesture_3_up}}", "GESTURE_3_DOWN": "{{gesture_3_down}}",
                "GESTURE_4_SIDE": "{{gesture_4_side}}", "GESTURE_4_UP": "{{gesture_4_up}}", "GESTURE_4_DOWN": "{{gesture_4_down}}",
                "GESTURE_TOGETHER": "{{gesture_together}}", "GESTURE_SPREAD": "{{gesture_spread}}", "GESTURE_REACH": {{gesture_reach}}, "GESTURE_NATURAL": {{gesture_natural}}, "GESTURE_NEW": {{gesture_new}},
-               "KB_LAYOUT": "{{kb_layout}}", "KB_VARIANT": "{{kb_variant}}", "KB_CAPS": "{{kb_caps}}", "KB_COMPOSE": {{kb_compose}}, "KB_NUMLOCK": {{kb_numlock}}, "KB_DELAY": {{kb_delay}}, "KB_RATE": {{kb_rate}} },
+               "KB_LAYOUT": "{{kb_layout}}", "KB_VARIANT": "{{kb_variant}}", "KB_CAPS": "{{kb_caps}}", "KB_COMPOSE": {{kb_compose}}, "KB_SWAP": {{kb_swap}}, "KB_NUMLOCK": {{kb_numlock}}, "KB_DELAY": {{kb_delay}}, "KB_RATE": {{kb_rate}} },
     "twelve": {{clock_twelve}},
     "clock_format": "{{clock_format}}", "clock_format_alt": "{{clock_format_alt}}",
     "ic": { {{icons_json}} }

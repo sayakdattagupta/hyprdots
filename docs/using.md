@@ -25,9 +25,9 @@ what everything does and how to reach it. every setting explains itself when the
 
 ## the first five minutes
 
-`mod` is alt.
+`mod` is the main key, the one with the windows logo (super). it can be changed, like every shortcut, in the settings under `controls`, `keybinds`.
 
-1. `mod+enter` opens a terminal, `alt+space` searches for everything else: programs, files, settings, shortcuts, sums
+1. `mod+enter` opens a terminal, `mod+space` searches for everything else: programs, files, settings, shortcuts, sums
 2. windows arrange themselves. `mod` and an arrow goes to the next one, with `shift` it moves the window. `mod+shift+q` closes it
 3. `mod+1` to `mod+0` are ten workspaces. `mod+o` shows all of them, drag windows between them
 4. click the things in the bar: clock, sound, wi-fi, bluetooth, battery, bell
@@ -41,7 +41,7 @@ all shortcuts are in [keys](keys.md).
 - `BAR_MODULES` in theme.conf sets what is shown on the right and in which order (`cpu`, `memory` and `filesystem` are also available)
 - click the clock for the calendar, right click shows the date with seconds
 - click the volume for the sound menu, middle click mutes, right click opens the mixer, scrolling changes the volume
-- click the wi-fi name to switch, join or forget networks, and the bluetooth symbol to connect, pair or forget devices. everything else about them is in the settings
+- click the wi-fi name to switch, join or forget networks, and the bluetooth symbol to connect, pair or forget devices. a right click on either opens its page in the settings. everything else about them is in the settings
 - a phone, usb stick or drive that is plugged in shows up as a symbol left of the rest. click it to open its files in thunar or to eject it. on an android phone, unlock it and choose file transfer first
 - a low battery tells you at 20, 10 and 5 percent. the last one stays until you plug it in, at 2 percent the laptop switches off
 - click the battery for quick settings: brightness, night light, power preset, refresh rate, keyboard light and keep awake
@@ -50,11 +50,11 @@ all shortcuts are in [keys](keys.md).
 
 ## search
 
-`alt+space` or `super+space` opens one search for everything. type and press `enter`:
+`mod+space` opens one search for everything. type and press `enter`:
 - **programs**, open windows and what is in the **scratchpad**, which comes to the workspace you are on
 - **files** and folders by name, several words in any order. your own files come first, then hidden folders and the system. start with `/` to look through the whole system. `ctrl+enter` opens the folder, `ctrl+c` copies the path. new files show up at once, there is no index to update
 - **settings**: every single one. `enter` opens its page and shows where it is
-- **keys**: type what you want to do and see its shortcut, `enter` does it right away. or type a shortcut like `alt+m` to see what it does
+- **keys**: type what you want to do and see its shortcut, `enter` does it right away. or type a shortcut like `mod+m` to see what it does
 - the **clipboard** history, `enter` copies something again, `delete` forgets it
 - **sums**: `(12+8)*3.5`, `15% of 1,240`, `80+15%`, `20% off 80`, `2^10`, `sqrt(2)`, `sin(30°)`, `17 mod 5`, `0xff`. `enter` copies the result
 - **emoji** and characters like `→ ₹ ½ ≈` have a tab of their own, or type `:` first: `:laugh`, `:degree`. `enter` copies it, `ctrl+t` changes the skin tone. for new emoji install `unicode-emoji` and `unicode-cldr-annotations`, then run `bin/emoji-list`
@@ -68,35 +68,36 @@ everything can be used without a mouse. the first arrow key shows a frame around
 - **`ctrl+/`** shows or hides the shortcuts of the window you are in, in its bottom left corner. it stays that way until you press it again
 - arrows go to the nearest thing in that direction, `tab` to the next one. `enter` or `space` presses it, `esc` leaves a text field, then closes
 - on a slider, left and right change it (`shift` for bigger steps). on a point of the fan curve `enter` picks it up, the arrows move it, `enter` puts it down and `esc` undoes it
-- **bar**: `alt+b` or `super+b`, then left and right. `enter` is a click, `shift+enter` a right click, `m` a middle click, up and down are the wheel
-- **notifications**: `alt+ctrl+n` answers the ones on the screen. left and right choose a button, `delete` removes it. `alt+n` opens the list
+- **bar**: `mod+b`, then left and right. `enter` is a click, `shift+enter` a right click, `m` a middle click, up and down are the wheel
+- **notifications**: `mod+ctrl+n` answers the ones on the screen. left and right choose a button, `delete` removes it. `mod+n` opens the list
 - **settings**: just type to search. `tab` and `shift+tab` switch between the tabs (in a form they go to the next field, `ctrl+tab` always works), `ctrl+down` the next topic, `?` explains the setting you are at
 - **calendar**: arrows choose the day, `enter` goes to its events, `n` a new one, `m` month, `w` week, `t` today
-- **overview**: `tab` chooses a window, `shift` and an arrow moves it to another workspace, `delete` closes it
+- **overview**: arrows go to a workspace, `tab` to a window in it, `enter` opens it. `shift` and an arrow moves the window to the next workspace, `shift` and a number to that one. `m` hides it, or brings a hidden one back, `delete` closes it. hidden windows have a tile of their own. the keys are shown at the bottom, `ctrl+/` hides them there
+- **training**: "keyboard training" in the search, or in the settings under `controls`, `keybinds`. it asks for shortcuts, and what you did not know comes more often. or practise moving with the arrows. nothing is really done meanwhile
 - **screenshots and recording**: set "select with" to keyboard (`k`). windows come as a list. an area is moved with the arrows, sized with `shift`, `ctrl` goes in single steps
 - only picking a colour and drawing on a screenshot need a mouse
 
 ## hiding windows
 
-- `alt+m` (or `super+m`) hides any window, also dialogs. a sign next to the workspaces shows how many are hidden, a click brings one back as it was, or shows the list when there are more. `mod+minus` and the search bring them back too
+- `mod+m` hides any window, also dialogs. a sign next to the workspaces shows how many are hidden, a click brings one back as it was, or shows the list when there are more. `mod+minus` and the search bring them back too
 - the settings and the calendar have buttons in the corner: hide, beside the other windows or on top of them (it is remembered), and close. their shortcut also brings them back when they are hidden or on another workspace
 
 ## zoom
 
-- `alt` or `super` and the wheel makes everything around the pointer larger. without a wheel: `ctrl+alt+=` and `ctrl+alt+-`, `ctrl+alt+0` is normal again
+- `mod` and the wheel makes everything around the pointer larger. without a wheel: `mod+ctrl+=` and `mod+ctrl+-`, `mod+ctrl+0` is normal again
 
 ## screenshots and recording
 
-- `print` or `alt+shift+s`: drag an area or click a window. the picture is copied and saved in `~/Pictures/Screenshots`, the notification offers to view it, draw on it or delete it
-- `alt+shift+v` starts and stops recording the screen with sound, saved in `~/Videos/Recordings`
-- `alt+shift+a` opens the capture panel: picture or video, of the screen, a window, an area or the webcam, with the laptop sound, the microphone, both or neither. the webcam can also go in the corner of any other recording. it remembers the last choice. arrows and `enter` are enough, or the letters `p` `v` (picture, video), `s` `w` `a` `b` (screen, window, area, webcam), `l` `m` (laptop sound, microphone), `f` (webcam in the corner), `d` (draw) and `c` (pick a colour)
+- `print` or `mod+shift+s`: drag an area or click a window. the picture is copied and saved in `~/Pictures/Screenshots`, the notification offers to view it, draw on it or delete it
+- `mod+shift+v` starts and stops recording the screen with sound, saved in `~/Videos/Recordings`
+- `mod+shift+a` opens the capture panel: picture or video, of the screen, a window, an area or the webcam, with the laptop sound, the microphone, both or neither. the webcam can also go in the corner of any other recording. it remembers the last choice. arrows and `enter` are enough, or the letters `p` `v` (picture, video), `s` `w` `a` `b` (screen, window, area, webcam), `l` `m` (laptop sound, microphone), `f` (webcam in the corner), `d` (draw) and `c` (pick a colour)
 - a recorded window is recorded wherever it is, also when it is covered or on another workspace. closing it ends the recording
-- `alt+c` is the clipboard history, with pictures. it skips what password managers mark as secret
+- `mod+c` is the clipboard history, with pictures. it skips what password managers mark as secret
 
 ## text from the screen
 
-- `alt+shift+o` or `super+shift+o`, then drag over any text, also in pictures and videos: it is on the clipboard. or click a window for all of it
-- also as "text" in the capture panel (`alt+shift+a`), there with the keyboard too, and as a button after every screenshot
+- `mod+shift+o`, then drag over any text, also in pictures and videos: it is on the clipboard. or click a window for all of it
+- also as "text" in the capture panel (`mod+shift+a`), there with the keyboard too, and as a button after every screenshot
 - the picture is not sent anywhere. `l`, `1` and `I` can get mixed up, so check commands before you run them
 - **qr codes** too: drag around one and what it says is copied, a link can be opened from the notification. from a wi-fi code only the password is copied, and it stays out of the clipboard history
 - another language: install `tesseract-data-jpn`, `-hin`, `-ben` and so on, then the capture panel lets you choose
@@ -121,7 +122,7 @@ everything can be used without a mouse. the first arrow key shows a frame around
 
 ## files and media
 
-- `alt+shift+enter` opens the files (thunar)
+- `mod+shift+enter` opens the files (thunar)
 - pictures (swayimg): arrows for the next one, wheel to zoom, `e` draws on it, `c` copies it, `enter` shows the whole folder, `delete` moves it to the bin
 - videos and music (mpv): `space` pauses, `f` is fullscreen. media keys and the sound menu control it too
 - documents (zathura): `i` makes the pages dark, `/` searches
@@ -136,8 +137,9 @@ all in the settings:
 - **startup**: programs that start when you log in, only under hyprland. in a terminal: `~/.config/hyprdots/bin/startup`
 - **notifications**: quiet hours, and for each program whether it pops up, only goes to the list, or is left out. important ones always show up, unless the program is off
 - **sound**: devices, noise removal for the microphone, and an equaliser that each device has for itself. both work in every program and only run when they are switched on. recordings of the screen are made without the equaliser
-- **pointer and keyboard**: scrolling, tapping, right click, acceleration, caps lock, a compose key for é and ñ, repeat rate, and more than one keyboard language. `alt+i` or `super+i` switches between them, the bar shows which one is on. the lock screen always begins with the first
-- **gestures** on the touchpad: three fingers for the desktop (sideways: workspaces, up: overview, down: search), four for the window in use (sideways: take it to the next workspace, up: fullscreen, down: leave fullscreen or hide it), pinch with three or more for the launcher, spread to show the desktop. each can run any shortcut. they act while you move, and moving back before lifting the fingers takes it back. `practise` shows what is recognised without doing it
+- **pointer and keyboard**: scrolling, tapping, right click, acceleration, caps lock, a compose key for é and ñ, repeat rate, and more than one keyboard language. `mod+i` switches between them, the bar shows which one is on. the lock screen always begins with the first
+- **keybinds**: click the keys of a shortcut and press the new ones. `+` adds another one, and while it waits, `remove` takes it away. a combination that is used already is refused, or taken from there if you say so. `new shortcut` starts any program or command. `main key` is what nearly all of them begin with: super, or alt, but then the alt shortcuts of programs do not work. if alt and super of an external keyboard arrive the wrong way round, `swap alt and windows` corrects that. your changes are in `~/.config/hyprdots/keys.json`
+- **gestures** on the touchpad: three fingers for the desktop (sideways: workspaces, up: overview, down: search), four for the window in use (sideways: take it to the next workspace, up: fullscreen, down: leave fullscreen or hide it), pinch with three or more for the launcher, spread to show the desktop. each can run any shortcut or a command, `up` and `down`, sideways and pinching are set in the settings. they act while you move, and moving back before lifting the fingers takes it back. `practise` shows what is recognised without doing it
 - **date and time**: time zone, 12 or 24 hours, and what the clock in the bar shows. the login screen follows after `./setup login`
 
 ## network
@@ -192,7 +194,7 @@ in the settings under `storage`: all drives with their health and temperature, u
 in the settings under `storage`, `backup`. everything you select goes into one compressed and encrypted file in `~/Backups`.
 - **password**: you choose it for each backup, at least 16 characters (10 without keys). five or six random words are a good one. it is not saved anywhere, so without it nobody can open the file, not even you
 - **folders**: tick what you want. a click on the name opens a folder, so you can leave out parts of it. new files in a ticked folder are included by themselves, a new folder in your home is marked `new` until you decide
-- **settings and programs**: the list of installed programs, theme, neovim, calendar, firefox bookmarks and more, each with a switch
+- **settings and programs**: the list of installed programs, theme, shortcuts, neovim, calendar, firefox bookmarks and more, each with a switch
 - **keys and password files**: ssh and gnupg keys, and `.env` files, private keys and password databases in the selected folders. they are listed after each backup. switch this off if the file goes somewhere you do not trust
 - **never included**: wi-fi passwords, saved logins (browser, github, `.netrc`), terminal history and secret calendar addresses. files that were left out are listed too
 - **get it off the laptop**: `show files` opens the folder for uploading, `open cloud` opens the address you set. with a usb drive plugged in there is a button to copy it. the last two backups stay on the laptop, older ones go to the bin
@@ -222,7 +224,7 @@ in the settings under `updates`:
 
 ## laptop settings
 
-- `alt+shift+p` or the armoury crate key. the first page shows what needs attention (a restart after an update, a service that failed, a full drive, a backup that is due), updates, battery health, storage and what is in this laptop
+- `mod+shift+p` or the armoury crate key. the first page shows what needs attention (a restart after an update, a service that failed, a full drive, a backup that is due), updates, battery health, storage and what is in this laptop
 - **screen**: brightness, refresh rate, scale, night light with its warmth and hours. an external screen can go left, right, above or below or show the same picture, and is remembered by its name. a new scale or refresh rate goes back after 15 seconds if you don't confirm it
 - **power**: presets with asus mode, cpu limits and fan curves. a preset can also switch blur, shadows and animations off, battery saver does
 - **battery**: charge over the last day or week, how long a full charge lasts, its health and the charge limit
@@ -233,11 +235,13 @@ in the settings under `updates`:
 
 ## theming
 
-- `alt+shift+t` opens the palettes and wallpapers, `alt+shift+p` all settings. there is a search field, just type
+- `mod+shift+t` opens the palettes and wallpapers, `mod+shift+p` all settings. there is a search field, just type
 - or edit `~/.config/hyprdots/theme/theme.conf` and run `~/.config/hyprdots/theme/apply.sh`
-- a **look** is everything except the wallpaper: palette, gaps, borders, shadows, transparency, blur, bar and animations. `ink` is the default, `glass` is see-through, `flat` has no effects and `classic` is solid, with thick borders and a bar across the whole width. change anything and save it as your own
+- a **look** is everything except the wallpaper: palette, gaps, borders, shadows, transparency, blur, bar and animations. `glass` is the default and see-through, `ink` is nearly solid, `flat` has no effects and `classic` is solid, with thick borders and a bar across the whole width. change anything and save it as your own
 - palettes are in `theme/palettes`, copy one and change the colours to make your own. gtk 3 and 4 apps, folder icons, the terminal, neovim and the viewers all follow them
 - **fonts** have their own tab next to the look: desktop, bar, programs, terminal and code, lock screen and subtitles, each with a font and a size, or the same as the desktop. a new font goes into `~/.local/share/fonts`. fonts are not part of a look, so changing the look keeps them
-- `alt+shift+w` cycles through the wallpapers in `~/.config/hyprdots/walls`
+- the palette **from the wallpaper** takes its colours from the picture and follows when it changes. the background stays black
+- `mod+shift+w` cycles through the wallpapers in `~/.config/hyprdots/walls`. `change wallpaper` in the settings does it by itself: each time you unlock, or every 30 minutes to every day, at random or by name
+- the **login screen** looks like the lock screen. it cannot follow by itself: after a change of theme or wallpaper run `./setup login`
 - animations have a style, a curve and a speed for each kind: windows, workspaces, menus, overview
 - blur has eleven variants. the last four (aurora, drops, heat, jar) move all the time and use more battery

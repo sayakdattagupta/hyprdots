@@ -27,7 +27,7 @@ Page {
                     Item {
                         id: line
                         required property var modelData
-                        width: parent.width; height: 36
+                        width: parent.width; height: 34
                         Label { width: parent.width - side.width - 10; height: parent.height; elide: Text.ElideRight; text: line.modelData.name; textFormat: Text.PlainText }
                         Row {
                             id: side

@@ -99,11 +99,20 @@ laptop() {
         echo "  Charge limit: $limit%"
     else echo "  This battery has no charge limit"; fi
 }
+login_picture() { ffmpeg -v error -y -i "$1" -frames:v 1 -vf "scale=1920:1200:force_original_aspect_ratio=increase,crop=1920:1200,gblur=sigma=14,eq=brightness=-0.06:contrast=0.92,colorchannelmixer=rr=0.6:gg=0.6:bb=0.6" -q:v 3 "$2" 2>/dev/null; }
 login() {
     title "Login screen"
     local f
     [[ $SHOW || -f $DEST/generated/sddm/Main.qml ]] || die "run ./install.sh first"
     for f in Main.qml metadata.desktop theme.conf; do put 644 "$DEST/generated/sddm/$f" "/usr/share/sddm/themes/hyprdots/$f"; done
+    # the login screen may not read your home folder, so it gets a copy of the wallpaper, blurred and dark like on the lock screen
+    local wall picture
+    wall=$(source "$DEST/theme/theme.conf" 2>/dev/null; [[ $WALLPAPER == /* ]] && echo "$WALLPAPER" || echo "$DEST/$WALLPAPER")
+    picture=$(mktemp --suffix=.jpg)
+    if [[ $SHOW ]]; then echo "  would write: /usr/share/sddm/themes/hyprdots/background.jpg"
+    elif login_picture "$wall" "$picture"; then put 644 "$picture" /usr/share/sddm/themes/hyprdots/background.jpg
+    else echo "  The wallpaper cannot be read, so the background stays plain"; root rm -f /usr/share/sddm/themes/hyprdots/background.jpg; fi
+    rm -f "$picture"
     printf '[Theme]\nCurrent=hyprdots\n' | put 644 - /etc/sddm.conf.d/10-theme.conf
 }
 files() {

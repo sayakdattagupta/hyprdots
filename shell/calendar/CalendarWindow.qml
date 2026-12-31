@@ -49,7 +49,7 @@ FloatingWindow {
                 id: stack
                 width: parent.width
                 Column {
-                    visible: Dates.page === "day"; width: parent.width; spacing: 6
+                    visible: Dates.page === "day"; width: parent.width; spacing: 8
                     Label { width: parent.width; height: 30; text: Dates.day ? Dates.nice(Dates.day) : ""; elide: Text.ElideRight; color: Theme.accent; font.bold: true }
                     Repeater { model: Dates.of(Dates.day); EventLine { required property var modelData; event: modelData; day: Dates.day; onClicked: Dates.edit(modelData, "") } }
                     Label { visible: Dates.of(Dates.day).length === 0; height: 30; text: "No events"; color: Theme.muted }

@@ -6,7 +6,7 @@ import qs.settings
 
 Column {
     id: root
-    width: 360
+    width: 380
     property bool heading: true
     property bool look: true       // searching can disturb the sound of what is connected
     property int few: 6            // so many are shown at first

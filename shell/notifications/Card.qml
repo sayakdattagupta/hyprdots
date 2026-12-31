@@ -114,7 +114,7 @@ Panel {
                 Rectangle {
                     required property var modelData
                     required property int index
-                    width: label.implicitWidth + 16; height: 26
+                    width: label.implicitWidth + 16; height: 28
                     radius: Theme.radiusSmall
                     color: index === root.hot ? Theme.hover : Theme.alpha(Theme.overlay, 0.45)
                     Label { id: label; anchors.centerIn: parent; text: modelData.text }

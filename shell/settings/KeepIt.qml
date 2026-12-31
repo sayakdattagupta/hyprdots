@@ -21,7 +21,7 @@ Overlay {
     Timer { interval: 1000; repeat: true; running: root.open; onTriggered: root.left = Math.max(0, root.left - 1) }
     Column {
         id: keys
-        width: parent.width; spacing: 14
+        width: parent.width; spacing: 16
         Keys.onEscapePressed: root.answer(false)
         Keys.onReturnPressed: root.answer(true)
         Label { width: parent.width; text: root.question; font.bold: true; wrapMode: Text.Wrap }

@@ -81,10 +81,20 @@ usage: fonts [json]   the installed fonts that have latin letters, as JSON with 
 ### wallpaper
 
 ```
-usage: wallpaper [restore | next | random | set <file>]
+usage: wallpaper [restore | next | random | set <file> | auto <lock|time>]
+  auto is for changing by itself, see WALLPAPER_CHANGE in theme.conf. "time" prints in how many seconds to ask again
 ```
 
 uses `awww`. pictures are in `~/.config/hyprdots/walls`
+
+### wallpaper-colours
+
+```
+usage: wallpaper-colours [<picture>]     makes theme/palettes/wallpaper.palette from the wallpaper, or from this picture. Does nothing if it is up to date
+The background stays black. The accent is the colour that stands out most, everything else is tuned to it and has to be readable
+```
+
+`apply.sh` runs it when the palette is `wallpaper`. colours are worked out in oklab, so all of them look equally bright
 
 ### session
 
@@ -119,7 +129,12 @@ while a slider is dragged only hyprland is told, `keep` writes theme.conf
 ### keys
 
 ```
-usage: keys [json]   lists every key, as Hyprland has it bound right now
+usage: keys [json]                           every shortcut, as Hyprland has it right now
+       keys set <what> <keys>... [--take]    other keys for one of them, like: keys set Overview "MOD + O" "MOD + SHIFT + O". None: it is off
+                                             a combination that is used already is refused, --take takes it from there
+       keys reset [<what>]                   back to what came with hyprdots, for one or for all
+       keys add <name> <command> [<keys>]    a shortcut of your own. Without keys it is only for gestures and the search. keys remove <name>
+MOD is the main key, set as MOD in theme.conf. Your changes are in ~/.config/hyprdots/keys.json
 ```
 
 asks hyprland, so it is always what is really set. gestures are added from theme.conf

@@ -8,7 +8,7 @@ Column {
     property var plan: null
     property string error: ""
     signal closed()
-    width: parent?.width ?? 0; spacing: 6; topPadding: 4
+    width: parent?.width ?? 0; spacing: 8; topPadding: 4
     Component.onCompleted: Run.job(["updates", "plan", where], "", (ok, text) => { if (ok) plan = JSON.parse(text); else error = text.trim() })
     readonly property var alien: plan ? plan.change.filter(c => !c.arch && !c.cached) : []      // the archive does not have these
     readonly property int fetch: plan ? plan.change.filter(c => !c.cached && c.arch).length : 0

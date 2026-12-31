@@ -63,7 +63,7 @@ Column {
         property bool needed: true
         signal send(string password)
         width: parent?.width ?? 0
-        spacing: 6
+        spacing: 8
         function grab() { secret.grab() }
         Field { id: secret; width: parent.width; hidden: !show.shown; hint: form.needed ? "Password" : "Password, empty if open"; onAccepted: form.go() }
         function go() { if (secret.text || !needed) { const p = secret.text; secret.text = ""; send(p) } }
@@ -116,7 +116,7 @@ Column {
         }
         Button { visible: root.list.length > root.few; width: parent.width; stretch: true; ink: Theme.muted; text: root.all ? "Fewer" : (root.list.length - root.few) + " more"; onClicked: root.all = !root.all }
         Column {
-            width: parent.width; visible: root.open === "+hidden"; spacing: 6; topPadding: 8
+            width: parent.width; visible: root.open === "+hidden"; spacing: 8; topPadding: 8
             onVisibleChanged: if (visible) ssid.grab()
             Field { id: ssid; width: parent.width; hint: "Name of the hidden network"; onAccepted: hiddenPassword.grab() }
             Password { id: hiddenPassword; needed: false; onSend: p => { if (ssid.text) { root.open = ""; Nets.join(ssid.text, p, true) } } }

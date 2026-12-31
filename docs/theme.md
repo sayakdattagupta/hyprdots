@@ -43,6 +43,8 @@ a value that would make the desktop unusable is refused with a message, and the 
 | `PALETTE` | name of a file in `theme/palettes` |
 | `WALLPAPER` | a picture, relative to `~/.config/hyprdots` or a whole path |
 | `WALLPAPER_MODE` | `fill` cuts off what does not fit, `max` shows all of it, `scale` stretches, `center` keeps its size |
+| `WALLPAPER_CHANGE` | another picture by itself: `off`, `unlock`, or every `30m` `1h` `3h` `1d` |
+| `WALLPAPER_ORDER` | `random` or `name` |
 | `SCALE` | size of everything on the built-in screen, like 1.6 |
 | `FONT`, `FONT_SIZE` | the desktop. every other font follows it as long as it is empty, and every size as long as it is 0 |
 | `FONT_FALLBACK` | when that font is not installed |
@@ -102,7 +104,7 @@ each is a style and a curve: `"popin snappy"`. curves: `smooth` `snappy` `linear
 
 | name | value |
 |---|---|
-| `MOD` | `Mod1` is alt, `Mod4` is super |
+| `MOD` | the main key: `Mod4` is super, `Mod1` is alt |
 | `TERMINAL` | the program for `mod+enter` |
 | `TOUCHPAD_SPEED`, `MOUSE_SPEED` | -1 to 1 |
 | `TOUCHPAD_SCROLL`, `MOUSE_SCROLL` | 1 is normal, 2 twice as far |
@@ -117,6 +119,7 @@ each is a style and a curve: `"popin snappy"`. curves: `smooth` `snappy` `linear
 | `KB_LAYOUT`, `KB_VARIANT` | keyboard languages like `us,de`, and their variants in the same order |
 | `KB_CAPS` | caps lock is `normal`, `escape`, `control` or `off` |
 | `KB_COMPOSE`, `KB_NUMLOCK` | right alt as compose key, num lock at login |
+| `KB_SWAP` | `on` swaps alt and super on external keyboards |
 | `KB_DELAY`, `KB_RATE` | milliseconds until a key repeats, times per second |
 
 ### screen
@@ -141,6 +144,8 @@ a palette is a file with colours, `theme/palettes/monk.palette` for example. cop
 | `accent2` | a second colour |
 | `urgent`, `warn`, `ok` | errors, warnings, good news |
 | `color0` to `color15` | the sixteen colours of the terminal |
+
+`wallpaper.palette` is made by `bin/wallpaper-colours`, so changes in there are lost. to keep a version of it, copy it under another name.
 
 `on_accent` has to be readable on `accent`, and `muted` on `bg`. your own are kept by an update, best under a new name.
 

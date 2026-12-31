@@ -16,7 +16,7 @@ Column {
         Label { text: root.compact ? "Night light" : "Warmth"; color: Theme.fgDim; height: parent.height }
         Row {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            spacing: 10
+            spacing: 8
             Label { height: 28; color: Theme.fgDim
                     text: slider.dragging || slider.settling ? root.kelvin(slider.shown) + "K" : root.mode === "off" ? "" : root.mode === "auto" && root.compact ? "auto" : Laptop.s.warmth + "K" }
             Toggle { visible: root.compact; anchors.verticalCenter: parent.verticalCenter; on: root.mode !== "off"

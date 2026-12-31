@@ -6,11 +6,11 @@ Item {
     id: root
     readonly property var weeks: Dates.weeksOf(Dates.month + "-01", 0)
     readonly property real cell: width / 7
-    readonly property real row: (height - 26) / weeks.length
+    readonly property real row: (height - 24) / weeks.length
     readonly property int fits: Math.max(1, Math.floor((row - 30) / 21))   // lines below the number of the day
 
     Turner { anchors.fill: parent; onSteps: n => Dates.day = Dates.addMonths(Dates.day, -n) }
-    Row { Repeater { model: Dates.weekOf(Dates.today); Label { required property string modelData; width: root.cell; height: 26; leftPadding: 8; text: Qt.formatDate(Dates.dated(modelData), "ddd"); color: Theme.muted; font.pixelSize: Theme.smallPx } } }
+    Row { Repeater { model: Dates.weekOf(Dates.today); Label { required property string modelData; width: root.cell; height: 24; leftPadding: 8; text: Qt.formatDate(Dates.dated(modelData), "ddd"); color: Theme.muted; font.pixelSize: Theme.smallPx } } }
     Repeater {
         model: root.weeks
         Item {

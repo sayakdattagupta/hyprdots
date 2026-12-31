@@ -19,8 +19,8 @@ case ${1:-} in
     run)
         pick_source
         {
-            printf 'general {\n    lock_cmd = %s\n    on_lock_cmd = touch %s\n    on_unlock_cmd = rm -f %s\n    inhibit_sleep = 0\n}\n' \
-                "$ROOT/bin/lock" "$RUN/locked" "$RUN/locked"
+            printf 'general {\n    lock_cmd = %s\n    on_lock_cmd = touch %s; sleep 1; %s auto lock\n    on_unlock_cmd = rm -f %s\n    inhibit_sleep = 0\n}\n' \
+                "$ROOT/bin/lock" "$RUN/locked" "$ROOT/bin/wallpaper" "$RUN/locked"
             (( screen == 0 )) || printf 'listener {\n    timeout = %d\n    on-timeout = %s screen-off\n    on-resume = %s screen-on\n}\n' $(( screen * MINUTE )) "$me" "$me"
             (( sleep_after == 0 )) || printf 'listener {\n    timeout = %d\n    on-timeout = %s sleep\n    on-resume = %s awake\n}\n' $(( sleep_after * MINUTE )) "$me" "$me"
             # hypridle refuses to start without any timer, and it is also the one that notices the lock

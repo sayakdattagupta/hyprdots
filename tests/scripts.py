@@ -49,7 +49,7 @@ def read_only():
             b.run(f"{b.config}/bin/{n}", "json", timeout=12)
             now = look()
             for p in set(now) | set(before):
-                if now.get(p) != before.get(p) and os.path.basename(p) not in ("screens.json", "effects-off"): yield f"{n} json changes {os.path.relpath(p, b.config)}"
+                if now.get(p) != before.get(p) and os.path.basename(p) not in ("screens.json", "effects-off", "wallpaper.palette"): yield f"{n} json changes {os.path.relpath(p, b.config)}"
             before = now
 
 

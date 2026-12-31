@@ -1,42 +1,177 @@
-#!/usr/bin/env bash
-# usage: keys [json]   lists every key, as Hyprland has it bound right now
-source "$(dirname "$(readlink -f "$0")")/lib.sh"
-# the gestures: [fingers, what, group when it is no shortcut]
-fingers() (
-    source "$CONF"; [[ ${GESTURES:-on} == on ]] || { echo '[]'; exit; }
-    put() { local what=$2 own=""
-        case $what in none|"") return ;; workspace) what="Next or previous workspace" ;; carry) what="Take the window to the next workspace" ;; windows) what="Focus left or right" ;; tracks) what="Next or previous track" ;;
-            desktop) what="Show the desktop" ;; larger) what="Fullscreen" ;; smaller) what="Leave fullscreen, or hide the window" ;; esac
-        [[ $what == "$2" || $what == Fullscreen ]] || own=Touchpad
-        jq -nc --arg a "$1" --arg b "$what" --arg c "$own" '[$a, $b, (if $c == "" then null else $c end)]'; }
-    { put "Three fingers sideways" "${GESTURE_3_SIDE:-}"; put "Three fingers up" "${GESTURE_3_UP:-}"; put "Three fingers down" "${GESTURE_3_DOWN:-}"
-      put "Four fingers sideways" "${GESTURE_4_SIDE:-}"; put "Four fingers up" "${GESTURE_4_UP:-}"; put "Four fingers down" "${GESTURE_4_DOWN:-}"
-      put "Pinch" "${GESTURE_TOGETHER:-}"; put "Spread" "${GESTURE_SPREAD:-}"; } | jq -sc .
-)
-list() {
-    local bound; bound=$(hyprctl binds -j 2>/dev/null); [[ $bound == "["* ]] || fail "Hyprland does not answer"
-    jq -c --argjson fingers "$(fingers)" '
-        def mods: . as $m | [[64, "Super"], [4, "Ctrl"], [8, "Alt"], [1, "Shift"]] | map(select((($m / .[0]) | floor) % 2 == 1) | .[1]);
-        def nice: { "Return": "Enter", "Escape": "Esc", "semicolon": ";", "minus": "-", "grave": "`", "space": "Space", "left": "←", "right": "→", "up": "↑", "down": "↓",
-                    "mouse:272": "Left mouse button", "mouse:273": "Right mouse button", "mouse_up": "Scroll up", "mouse_down": "Scroll down", "equal": "=", "XF86AudioRaiseVolume": "Volume +", "XF86AudioLowerVolume": "Volume -", "XF86AudioMute": "Mute",
-                    "XF86AudioMicMute": "Mic mute", "XF86MonBrightnessUp": "Brightness +", "XF86MonBrightnessDown": "Brightness -", "XF86Launch1": "Armoury Crate" }[.] // .;
-        ([ .[] | select(.has_description) | (.description | index(": ")) as $i | select($i) | { key: .description[$i + 2:], value: .description[:$i] } ] | from_entries) as $where |
-        [ .[] | select(.has_description) | (.description | index(": ")) as $i
-          | { run: ((.mouse | not) and .submap == "" and (.description | test("workspace 1 to 10|Log out immediately") | not)), group: (if $i then .description[:$i] else "Other" end), about: (if $i then .description[$i + 2:] else .description end), keys: ((.modmask | mods) + [.key | nice]) } ]
-        + [ $fingers[] | { run: (.[2] | not), group: (.[2] // $where[.[1]] // "Touchpad"), about: .[1], keys: [.[0]] } ]
-        + [ ["Move around", [["←"], ["→"], ["↑"], ["↓"]]], ["Next item", [["Tab"]]], ["Press", [["Enter"], ["Space"]]], ["Back or close", [["Esc"]]], ["Shortcuts of this window", [["Ctrl", "/"]]], ["Explain a setting", [["?"]]],
-            ["Next tab in the settings", [["Tab"]]], ["Next topic in the settings", [["Ctrl", "↓"]]], ["Right click in the bar", [["Shift", "Enter"]]], ["Middle click in the bar", [["M"]]],
-            ["Remove a notification", [["Delete"]]], ["Overview: choose a window", [["Tab"]]], ["Overview: move the window", [["Shift", "→"]]], ["Overview: close the window", [["Delete"]]],
-            ["Emoji: skin tone", [["Ctrl", "T"]]], ["Emoji: next group", [["PgDn"]]], ["Area: change its size", [["Shift", "→"]]], ["Area: single steps", [["Ctrl", "→"]]] ] | map(if type == "array" then .[0] as $about | .[1][] | { run: false, group: "In menus and settings", about: $about, keys: . } else . end)
-        | reduce .[] as $b ([]; (map(.name) | index($b.group)) as $g
-            | if $g == null then . + [{ name: $b.group, rows: [{ about: $b.about, run: $b.run, keys: [$b.keys] }] }]
-              else (.[$g].rows | map(.about) | index($b.about)) as $r
-                | if $r == null then .[$g].rows += [{ about: $b.about, run: $b.run, keys: [$b.keys] }] else .[$g].rows[$r].keys += [$b.keys] end end)
-        # a row of numbers is shown as first … last
-        | map(.rows |= map(if (.keys | length) > 4 then .keys = [.keys[0], ["…"], .keys[-1]] else . end))' <<< "$bound"
-}
-case ${1:-} in
-    json) list ;;
-    "")   list | jq -r '.[] | "\n\(.name)", (.rows[] | "  \(.keys | map(join("+")) | join("  or  "))\t\(.about)")' | column -t -s $'\t' -L 2>/dev/null ;;
-    *) sed -n '2s/^# //p' "$0" >&2; exit 1 ;;
-esac
+#!/usr/bin/env python3
+# usage: keys [json]                           every shortcut, as Hyprland has it right now
+#        keys set <what> <keys>... [--take]    other keys for one of them, like: keys set Overview "MOD + O" "MOD + SHIFT + O". None: it is off
+#                                              a combination that is used already is refused, --take takes it from there
+#        keys reset [<what>]                   back to what came with hyprdots, for one or for all
+#        keys add <name> <command> [<keys>]    a shortcut of your own. Without keys it is only for gestures and the search. keys remove <name>
+# MOD is the main key, set as MOD in theme.conf. Your changes are in ~/.config/hyprdots/keys.json
+import json, os, re, subprocess, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+SAVED, FOR_HYPRLAND = ROOT + "/keys.json", ROOT + "/keys-own.lua"
+MASKS = [(64, "SUPER"), (4, "CTRL"), (8, "ALT"), (1, "SHIFT")]
+SHOWN = {"SUPER": "Super", "CTRL": "Ctrl", "ALT": "Alt", "SHIFT": "Shift"}
+NICE = {"Return": "Enter", "Escape": "Esc", "semicolon": ";", "minus": "-", "grave": "`", "equal": "=", "slash": "/", "backslash": "\\", "comma": ",", "period": ".", "apostrophe": "'", "bracketleft": "[", "bracketright": "]",
+        "space": "Space", "left": "←", "right": "→", "up": "↑", "down": "↓", "Prior": "PgUp", "Next": "PgDn", "BackSpace": "Backspace",
+        "mouse:272": "Left mouse button", "mouse:273": "Right mouse button", "mouse_up": "Scroll up", "mouse_down": "Scroll down", "XF86AudioRaiseVolume": "Volume +", "XF86AudioLowerVolume": "Volume -", "XF86AudioMute": "Mute",
+        "XF86AudioMicMute": "Mic mute", "XF86MonBrightnessUp": "Brightness +", "XF86MonBrightnessDown": "Brightness -", "XF86Launch1": "Armoury Crate"}
+# what may stand alone: nothing one types with
+ALONE = re.compile(r"F\d{1,2}|Print|Pause|Scroll_Lock|Insert|Menu|XF86\w+|mouse_(up|down)|code:\d+", re.I)
+IN_MENUS = [("Move around", [["←"], ["→"], ["↑"], ["↓"]]), ("Next item", [["Tab"]]), ("Press", [["Enter"], ["Space"]]), ("Back or close", [["Esc"]]), ("Shortcuts of this window", [["Ctrl", "/"]]), ("Explain a setting", [["?"]]),
+            ("Next tab in the settings", [["Tab"]]), ("Next topic in the settings", [["Ctrl", "↓"]]), ("Right click in the bar", [["Shift", "Enter"]]), ("Middle click in the bar", [["M"]]), ("Remove a notification", [["Delete"]]),
+            ("Overview: choose a window", [["Tab"]]), ("Overview: move the window", [["Shift", "→"]]), ("Overview: close the window", [["Delete"]]), ("Overview: move the window to a workspace", [["Shift", "1"]]), ("Overview: hide the window, or bring it back", [["M"]]), ("Emoji: skin tone", [["Ctrl", "T"]]), ("Emoji: next group", [["PgDn"]]),
+            ("Area: change its size", [["Shift", "→"]]), ("Area: single steps", [["Ctrl", "→"]])]
+
+
+class Problem(Exception): pass
+def conf():
+    r = subprocess.run(["bash", "-c", 'source "$1"; for v in MOD GESTURES GESTURE_{3,4}_{SIDE,UP,DOWN} GESTURE_TOGETHER GESTURE_SPREAD; do printf "%s\\t%s\\n" "$v" "${!v:-}"; done', "_", ROOT + "/theme/theme.conf"], capture_output=True, text=True)
+    return dict(l.split("\t", 1) for l in r.stdout.splitlines())
+def load():
+    try:
+        with open(SAVED) as f: d = json.load(f)
+    except (OSError, ValueError): d = {}
+    return {"keys": d.get("keys", {}), "programs": d.get("programs", [])}
+def hyprctl(*words):
+    try: return subprocess.run(["hyprctl", *words], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired): return ""
+
+
+MAIN = {"Mod1": "ALT", "Mod4": "SUPER"}.get(conf().get("MOD", ""), "SUPER")
+def tidy(keys):
+    """always the same spelling: MOD + CTRL + ALT + SHIFT + key"""
+    parts = [p for p in re.split(r"\s*\+\s*", keys.strip()) if p]
+    if not parts: raise Problem("Which keys?")
+    held = {"WIN": "SUPER", "META": "SUPER", "CONTROL": "CTRL"}
+    mods = {held.get(p.upper(), p.upper()) for p in parts[:-1]}
+    key = parts[-1]
+    if mods - {"MOD", "SUPER", "CTRL", "ALT", "SHIFT"} or not re.fullmatch(r"[A-Za-z0-9_]+|code:\d+|mouse:\d+", key): raise Problem(f"\"{keys}\" is not a shortcut")
+    if key.upper() in ("MOD", "SUPER", "CTRL", "ALT", "SHIFT", "SUPER_L", "CONTROL_L", "ALT_L", "SHIFT_L"): raise Problem("It needs another key as well")
+    if MAIN in mods: mods = mods - {MAIN} | {"MOD"}
+    if not mods - {"SHIFT"} and not ALONE.fullmatch(key): raise Problem("It needs Ctrl, Alt or the main key as well, or you could not type any more")
+    return " + ".join([m for m in ("MOD", "SUPER", "CTRL", "ALT", "SHIFT") if m in mods] + [key.upper() if len(key) == 1 else key])
+def shown(raw):
+    parts = raw.split(" + ")
+    order = {MAIN if p == "MOD" else p for p in parts[:-1]}
+    return [SHOWN[m] for _, m in MASKS if m in order] + [NICE.get(parts[-1], parts[-1])]
+
+
+def binds():
+    """[(group, what, keys, in a mode of its own)]"""
+    try: found = json.loads(hyprctl("binds", "-j"))
+    except ValueError: raise Problem("Hyprland does not answer")
+    out = []
+    for b in found:
+        if not b.get("has_description"): continue
+        group, _, about = b["description"].partition(": ")
+        if not about: group, about = "Other", group
+        key = b["key"] or f"code:{b['keycode']}"
+        mods = [m for v, m in MASKS if b["modmask"] & v]
+        out.append((group, about, " + ".join((["MOD"] if MAIN in mods else []) + [m for m in ("SUPER", "CTRL", "ALT", "SHIFT") if m in mods and m != MAIN] + [key.upper() if len(key) == 1 else key]), bool(b.get("submap")), bool(b.get("mouse"))))
+    return out
+
+
+def listed():
+    now, saved, c = binds(), load(), conf()
+    groups, where = {}, {}
+    own = {p["name"]: p for p in saved["programs"]}
+    def row(group, about, **more): return groups.setdefault(group, {}).setdefault(about, {"about": about, "run": True, "edit": True, "own": about in saved["keys"], "yours": about in own, "command": own.get(about, {}).get("run", ""), "keys": [], "raw": [], **more})
+    for group, about, raw, mode, mouse in now:
+        fixed = mode or mouse or group == "Workspaces"
+        r = row(group, about, edit=not fixed, run=not (fixed or about == "Log out immediately"))
+        r["keys"].append(shown(raw)); r["raw"].append(raw); where[about] = group
+    for about, k in saved["keys"].items():      # switched off
+        if about not in where: row(k.get("group", "Other"), about)
+    for p in saved["programs"]:
+        if p["name"] not in where: row("Your own", p["name"])
+    if c.get("GESTURES") == "on":
+        names = {"workspace": "Next or previous workspace", "carry": "Take the window to the next workspace", "windows": "Focus left or right", "tracks": "Next or previous track", "desktop": "Show the desktop", "larger": "Fullscreen", "smaller": "Leave fullscreen, or hide the window"}
+        for name, k in (("Three fingers sideways", "GESTURE_3_SIDE"), ("Three fingers up", "GESTURE_3_UP"), ("Three fingers down", "GESTURE_3_DOWN"), ("Four fingers sideways", "GESTURE_4_SIDE"), ("Four fingers up", "GESTURE_4_UP"), ("Four fingers down", "GESTURE_4_DOWN"), ("Pinch", "GESTURE_TOGETHER"), ("Spread", "GESTURE_SPREAD")):
+            what = c.get(k, "none")
+            if what in ("none", ""): continue
+            about = names.get(what, what)
+            group = where.get(about, "Touchpad")
+            row(group, about, **({"run": False, "edit": False} if group == "Touchpad" else {}))["keys"].append([name])
+    for about, keys in IN_MENUS: row("In menus and settings", about, run=False, edit=False)["keys"] += keys
+    out = []
+    for g, rows in groups.items():
+        for r in rows.values():
+            if len(r["keys"]) > 4 and not r["edit"]: r["keys"] = [r["keys"][0], ["…"], r["keys"][-1]]      # a row of numbers
+        out.append({"name": g, "rows": list(rows.values())})
+    return out
+
+
+def keep(data):
+    text = lambda s: json.dumps(s, ensure_ascii=False)
+    lua = "return {\n    keys = {\n" + "".join(f"        [{text(a)}] = {{ {', '.join(map(text, k['keys']))} }},\n" for a, k in data["keys"].items()) + "    },\n    programs = {\n" \
+        + "".join(f"        {{ name = {text(p['name'])}, run = {text(p['run'])}, keys = {{ {', '.join(map(text, p['keys']))} }} }},\n" for p in data["programs"]) + "    },\n}\n"
+    for path, what in ((SAVED, json.dumps(data, indent=1, ensure_ascii=False) + "\n"), (FOR_HYPRLAND, lua)):
+        with open(path + ".new", "w") as f: f.write(what)
+        os.replace(path + ".new", path)
+def use(before):
+    said = hyprctl("eval", "REKEYS()").strip()
+    if said and said != "ok":
+        keep(before); hyprctl("eval", "REKEYS()")
+        raise Problem("Hyprland refused these keys")
+
+
+def change(data, about, group, wanted, take):
+    """the same key must not do two things"""
+    now = binds()
+    wanted = list(dict.fromkeys(map(tidy, wanted)))
+    for k in wanted:
+        for g, other, raw, mode, _ in now:
+            if raw.lower() != k.lower() or mode or other == about: continue
+            if not take: raise Problem(f"Already used: {other}")
+            if g == "Workspaces": raise Problem("The keys for the workspaces cannot be taken")
+            rest = [r for _, a, r, _, _ in now if a == other and r.lower() != k.lower()]
+            p = next((p for p in data["programs"] if p["name"] == other), None)
+            if p: p["keys"] = rest
+            else: data["keys"][other] = {"group": g, "keys": rest}
+    return wanted
+
+
+def main(a):
+    what, rest = a[0] if a else "", [x for x in a[1:] if x != "--take"]
+    take, data, before = "--take" in a, load(), load()
+    if what == "json" and not rest: print(json.dumps(listed(), ensure_ascii=False))
+    elif what == "":
+        for g in listed():
+            print("\n" + g["name"])
+            width = max(len("  or  ".join("+".join(k) for k in r["keys"])) for r in g["rows"])
+            for r in g["rows"]: print(f"  {'  or  '.join('+'.join(k) for k in r['keys']) or 'off':{width}}  {r['about']}")
+    elif what == "set" and rest:
+        about, wanted = rest[0], rest[1:]
+        p = next((p for p in data["programs"] if p["name"] == about), None)
+        r, g = next(((r, g["name"]) for g in listed() for r in g["rows"] if r["about"] == about), (None, ""))
+        if not r: raise Problem("There is no such shortcut")
+        if not r["edit"]: raise Problem("These keys cannot be changed")
+        wanted = change(data, about, g, wanted, take)
+        if p: p["keys"] = wanted
+        else: data["keys"][about] = {"group": g, "keys": wanted}
+        keep(data); use(before)
+    elif what == "reset" and len(rest) < 2:
+        if not rest: data["keys"] = {}
+        elif data["keys"].pop(rest[0], None) is None: raise Problem("This one was not changed")
+        keep(data); use(before)
+    elif what == "add" and len(rest) in (2, 3):
+        name, command = rest[0].strip(), rest[1].strip()
+        if not name or not command: raise Problem("It needs a name and a command")
+        if len(name) > 60 or re.search(r"[\x00-\x1f]", name + command) or ":" in name: raise Problem("This name cannot be used")
+        if command.startswith("["): raise Problem("A command cannot begin with [")
+        if any(r["about"] == name for g in listed() for r in g["rows"]): raise Problem("This name is used already")
+        data["programs"].append({"name": name, "run": command, "keys": change(data, name, "Your own", rest[2:], take)})
+        keep(data); use(before)
+    elif what == "remove" and len(rest) == 1:
+        if not any(p["name"] == rest[0] for p in data["programs"]): raise Problem("There is no such shortcut")
+        data["programs"] = [p for p in data["programs"] if p["name"] != rest[0]]
+        keep(data); use(before)
+    elif what == "listen" and rest in (["on"], ["off"]): hyprctl("eval", f"RECORD({'true' if rest[0] == 'on' else 'false'})")      # so new keys reach the settings
+    elif what == "write": keep(data); hyprctl("eval", "REKEYS()")      # after a backup was restored
+    else:
+        with open(__file__) as f: sys.exit("".join(line[2:] for line in f.readlines()[1:7]))
+
+
+if __name__ == "__main__":
+    try: main(sys.argv[1:])
+    except Problem as e: sys.exit(str(e))

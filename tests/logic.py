@@ -222,6 +222,58 @@ $T scale 2 >/dev/null & sleep 1; $T keep; wait; now yes""", timeout=40)
         if r.stdout.split("\n")[:5] != want: yield f"{r.stdout.split(chr(10))[:6]}, expected {want}. {last(r.stderr)}"
 
 
+def wallpaper_turns():
+    """another one when locking or after a while, never the same twice in a row, and nothing when it is off"""
+    needs("ffmpeg")
+    with Box() as b:
+        b.stub("awww", "exit 0"); b.stub("notify-send", "exit 0")
+        for n, c in (("a", "red"), ("b", "green"), ("c", "blue")): subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=" + c, "-frames:v", "1", f"{b.config}/walls/{n}.png"], check=True)
+        os.unlink(b.config + "/walls/monk.jpg")
+        now = lambda: re.search(r'^WALLPAPER="walls/(\w)', open(b.config + "/theme/theme.conf").read(), re.M)[1]
+        do = lambda *a: b.run(b.config + "/bin/wallpaper", *a, env={"HYPRLAND_INSTANCE_SIGNATURE": ""})
+        put = lambda *a: b.run(b.config + "/bin/theme-set", *a)
+        put("WALLPAPER", "walls/a.png", "WALLPAPER_ORDER", "name")
+        do("auto", "lock")
+        if now() != "a" or do("auto", "time").stdout.strip() != "0": yield "it changes although it is off"
+        put("WALLPAPER_CHANGE", "unlock"); seen = [now()]
+        for _ in range(4): do("auto", "lock"); seen.append(now())
+        if seen != list("abcab"): yield f"by name it goes {seen}"
+        put("WALLPAPER_ORDER", "random")
+        for _ in range(6):
+            old = now(); do("auto", "lock")
+            if now() == old: yield "the same one came twice"; break
+        put("WALLPAPER_CHANGE", "1h"); old = now(); left = do("auto", "time").stdout.strip()
+        if now() != old or not left.isdigit() or not 0 < int(left) <= 1800: yield f"it is not time yet, and it says {left!r}"
+        f = b.home + "/.local/state/hyprdots/wallpaper-changed"; os.utime(f, (time.time() - 4000,) * 2); do("auto", "time")
+        if now() == old: yield "nothing changes after an hour"
+        put("PALETTE", "wallpaper", "WALLPAPER", "walls/a.png"); one = json.load(open(b.config + "/generated/shell.json"))["accent"]
+        do("set", b.config + "/walls/c.png")
+        if json.load(open(b.config + "/generated/shell.json"))["accent"] == one: yield "the colours do not follow the wallpaper"
+
+
+def login_screen():
+    """sddm loads it without an error, with a palette of each kind"""
+    needs("sddm-greeter-qt6")
+    for palette in ("monk", "catppuccin-latte"):
+        with Box() as b:
+            b.run(b.config + "/bin/theme-set", "PALETTE", palette)
+            r = b.run("timeout", "3", "sddm-greeter-qt6", "--test-mode", "--theme", b.config + "/generated/sddm", env={"QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software", "QT_FORCE_STDERR_LOGGING": "1"}, timeout=15)
+            said = r.stdout + r.stderr
+            if "Adding view" not in said or "qrc:/theme" in said: yield f"{palette}: sddm took its own instead, this one is broken"
+            for l in said.splitlines():
+                if re.search(r"Error|not a type|Cannot (assign|read)|unavailable|is not defined|Unable to|Expected token|fallback", l) and "background.jpg" not in l: yield f"{palette}: {l[:200]}"
+
+
+def key_names():
+    """what may be a shortcut, and that it is always written the same way"""
+    k = load("keys"); k.MAIN = "SUPER"
+    for given, want in {"SUPER + SHIFT + x": "MOD + SHIFT + X", "shift+mod+o": "MOD + SHIFT + O", "ALT + F4": "ALT + F4", "Print": "Print", "XF86Launch1": "XF86Launch1", "MOD + code:94": "MOD + code:94", "ctrl + alt + slash": "CTRL + ALT + slash",
+                        "a": None, "SHIFT + a": None, "SHIFT + slash": None, "Return": None, "MOD": None, "MOD + SHIFT": None, "": None, 'MOD + "': None, "MOD + ]]": None, "FOO + a": None}.items():
+        try: got = k.tidy(given)
+        except k.Problem: got = None
+        if got != want: yield f"{given!r} becomes {got!r}, not {want!r}"
+
+
 def settings_list():
     """the search has to find every page"""
     pages = {m for g in re.findall(r"pages: \[([^\]]+)\]", open(ROOT + "/shell/settings/Settings.qml").read()) for m in re.findall(r'"([^"]+)"', g)}
@@ -229,5 +281,5 @@ def settings_list():
     for p in pages - found - {"Keybinds", "Drives", "Printing", "Scanning", "History"}: yield f"no setting of the page {p} is found"      # those have headings that depend on what is there
 
 
-TESTS = [sums, calendar_words, calendar_damage, calendar_nonsense, calendar_moves, backup, going_back, installing, screen_goes_back, settings_list]
+TESTS = [sums, calendar_words, calendar_damage, calendar_nonsense, calendar_moves, backup, going_back, installing, screen_goes_back, wallpaper_turns, login_screen, key_names, settings_list]
 AT_ONCE = 4

@@ -27,6 +27,7 @@ ShellRoot {
     readonly property var lowBattery: LowBattery
     readonly property var countdown: Countdown
     readonly property var portal: Portal
+    readonly property var rotate: Rotate
     Popups {}
     Password {}
     DropWindow {}
@@ -39,6 +40,10 @@ ShellRoot {
     LazyLoader {
         active: Dates.open
         CalendarWindow {}
+    }
+    LazyLoader {
+        active: Training.open
+        TrainingPanel {}
     }
     KeepIt {}
     Osd {}

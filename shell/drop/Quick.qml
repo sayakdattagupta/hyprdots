@@ -5,7 +5,7 @@ import qs.settings
 
 Column {
     id: root
-    width: 390
+    width: 380
     spacing: 8
     Look {}
     readonly property var s: Laptop.s
@@ -17,7 +17,7 @@ Column {
         default property alias controls: side.data
         width: root.width; height: 28
         Label { text: line.text; color: Theme.fgDim; height: parent.height }
-        Row { id: side; anchors { right: parent.right; verticalCenter: parent.verticalCenter } spacing: 10
+        Row { id: side; anchors { right: parent.right; verticalCenter: parent.verticalCenter } spacing: 8
               Label { visible: text !== ""; text: line.note; color: Theme.fgDim; height: 28 } }
     }
 

@@ -23,8 +23,10 @@ quoted() { local v=${1//\\/\\\\}; printf %s "${v//\"/\\\"}"; }   # for a text in
 
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/hyprdots-apply.lock"; flock 9   # one at a time
 
+WALLPAPER_CHANGE=off WALLPAPER_ORDER=random KB_SWAP=off      # newer than some theme.conf
 source "$THEME_DIR/theme.conf"
 palette_file="$THEME_DIR/palettes/$PALETTE.palette"
+[[ $PALETTE != wallpaper ]] || "$ROOT/bin/wallpaper-colours" || warn "the colours of the wallpaper could not be read"
 [[ -f $palette_file ]] || die "palette '$PALETTE' not found"
 source "$palette_file"
 TERM_FONT=${TERM_FONT:-} BAR_FONT=${BAR_FONT:-} APP_FONT=${APP_FONT:-} LOCK_FONT=${LOCK_FONT:-} SUB_FONT=${SUB_FONT:-}
@@ -41,7 +43,7 @@ color BORDER_COLOR; color BORDER_IDLE
 one_of() { local v=$1 x; shift; for x in "$@"; do [[ ${!v} == "$x" ]] && return; done; die "$v must be one of: $*"; }
 one_of SHADOWS off soft hard; one_of BAR_STYLE islands floating full; one_of POPUP_BORDER thin match; one_of VRR off fullscreen on; one_of BAR_POSITION top bottom
 for v in GESTURE_{3,4}_{SIDE,UP,DOWN} GESTURE_TOGETHER GESTURE_SPREAD; do [[ ${!v} =~ ^[A-Za-z0-9\ ,/-]+$ ]] || die "$v is not the name of a shortcut"; done
-one_of WALLPAPER_MODE fill max scale center; one_of ICONS auto nerd text; one_of WS_STYLE numbers dots
+one_of WALLPAPER_MODE fill max scale center; one_of WALLPAPER_CHANGE off unlock 30m 1h 3h 1d; one_of WALLPAPER_ORDER random name; one_of ICONS auto nerd text; one_of WS_STYLE numbers dots
 for v in WALLPAPER CLOCK_FORMAT CLOCK_FORMAT_ALT OPACITY_SOLID; do [[ ${!v} != *[[:cntrl:]]* ]] || die "$v has to be one line"; done
 [[ $TERMINAL =~ ^[A-Za-z0-9._/+-]+$ ]] || die "TERMINAL has to be the name of a program"
 [[ $BAR_MODULES =~ ^[a-z\ ]*$ ]] || die "BAR_MODULES has to be a list of names"
@@ -106,13 +108,13 @@ lock_border=$(( ${BORDER%.*} > 0 ? ${BORDER%.*} : 1 ))
 wall=$WALLPAPER; [[ $wall == /* ]] || wall=$ROOT/$wall
 if [[ $blur == on && -f $wall ]]; then printf -v lock_picture '    path = %s\n    blur_passes = 3\n    blur_size = 7\n    brightness = 0.55' "${wall//#/##}"; else lock_picture=""; fi
 bar_position=$BAR_POSITION bar_height=$BAR_HEIGHT bar_border=$BAR_BORDER bar_opacity=$BAR_OPACITY
-bar_modules=$BAR_MODULES ws_style=$WS_STYLE clock_format=$(quoted "$CLOCK_FORMAT") clock_format_alt=$(quoted "$CLOCK_FORMAT_ALT") wallpaper=$(quoted "$WALLPAPER")
+bar_modules=$BAR_MODULES ws_style=$WS_STYLE clock_format=$(quoted "$CLOCK_FORMAT") clock_format_alt=$(quoted "$CLOCK_FORMAT_ALT") wallpaper=$(quoted "$WALLPAPER") wallpaper_change=$WALLPAPER_CHANGE wallpaper_order=$WALLPAPER_ORDER
 terminal=$TERMINAL touchpad_speed=$TOUCHPAD_SPEED mouse_speed=$MOUSE_SPEED
 touchpad_natural=$(bool "$TOUCHPAD_NATURAL") touchpad_tap=$(bool "$TOUCHPAD_TAP") touchpad_typing=$(bool "$TOUCHPAD_TYPING") touchpad_click=$TOUCHPAD_CLICK touchpad_scroll=$TOUCHPAD_SCROLL
 gestures=$(bool "$GESTURES") gesture_3_side=$GESTURE_3_SIDE gesture_3_up=$GESTURE_3_UP gesture_3_down=$GESTURE_3_DOWN gesture_4_side=$GESTURE_4_SIDE gesture_4_up=$GESTURE_4_UP gesture_4_down=$GESTURE_4_DOWN
 gesture_together=$GESTURE_TOGETHER gesture_spread=$GESTURE_SPREAD gesture_reach=$GESTURE_REACH gesture_natural=$(bool "$GESTURE_NATURAL") gesture_new=$(bool "$GESTURE_NEW")
 mouse_natural=$(bool "$MOUSE_NATURAL") mouse_accel=$(bool "$MOUSE_ACCEL") mouse_left=$(bool "$MOUSE_LEFT") mouse_scroll=$MOUSE_SCROLL
-kb_layout=$KB_LAYOUT kb_variant=$KB_VARIANT kb_caps=$KB_CAPS kb_compose=$(bool "$KB_COMPOSE") kb_numlock=$(bool "$KB_NUMLOCK") kb_delay=${KB_DELAY%.*} kb_rate=${KB_RATE%.*}
+kb_layout=$KB_LAYOUT kb_variant=$KB_VARIANT kb_caps=$KB_CAPS kb_compose=$(bool "$KB_COMPOSE") kb_swap=$(bool "$KB_SWAP") kb_numlock=$(bool "$KB_NUMLOCK") kb_delay=${KB_DELAY%.*} kb_rate=${KB_RATE%.*}
 [[ $CLOCK_FORMAT == *%[Il]* ]] && clock_twelve=true lock_time='cmd[update:1000] date +"%-I:%M %p"' qt_time="h:mm AP" || clock_twelve=false lock_time='$TIME' qt_time="HH:mm"
 case $MOD in Mod1) hypr_mod=ALT ;; Mod4) hypr_mod=SUPER ;; *) hypr_mod=${MOD^^} ;; esac
 case $VRR in off) vrr=0 ;; on) vrr=1 ;; *) vrr=2 ;; esac
@@ -145,8 +147,8 @@ vars=(bar_font bar_font_px app_font app_font_size lock_font lock_clock_size sub_
       term_opacity bar_style bar_position bar_height bar_border bar_opacity bar_modules ws_style is_dark tearing lock_picture lock_border
       clock_format clock_format_alt clock_twelve lock_time qt_time terminal touchpad_speed mouse_speed touchpad_natural touchpad_tap touchpad_typing touchpad_click touchpad_scroll
       gestures gesture_{3,4}_{side,up,down} gesture_together gesture_spread gesture_reach gesture_natural gesture_new
-      mouse_natural mouse_accel mouse_left mouse_scroll kb_layout kb_variant kb_caps kb_compose kb_numlock kb_delay kb_rate hypr_mod vrr nvim_background color_scheme gtk_theme
-      dots_rounding overview_blur anim_overview wallpaper_mode accent_rgb accent2_rgb view_text nvim_bg nvim_border small_radius dpi x_cursor_size palette_name icons_json PALETTE wallpaper ICONS
+      mouse_natural mouse_accel mouse_left mouse_scroll kb_layout kb_variant kb_caps kb_compose kb_swap kb_numlock kb_delay kb_rate hypr_mod vrr nvim_background color_scheme gtk_theme
+      dots_rounding overview_blur anim_overview wallpaper_mode accent_rgb accent2_rgb view_text nvim_bg nvim_border small_radius dpi x_cursor_size palette_name icons_json PALETTE wallpaper wallpaper_change wallpaper_order ICONS
       ff_accent ff_accent2 ff_fg ff_muted ff_ok ff_warn ff_urgent
       "${colors[@]}" "${colors[@]/%/_hex}" color{0..15} "${icon_vars[@]}")
 for v in "${vars[@]}"; do export "TPL_$v=${!v}"; done

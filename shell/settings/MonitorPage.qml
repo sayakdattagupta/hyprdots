@@ -40,7 +40,7 @@ Page {
         property string value
         property bool available: true      // so the search can point at it
         default property alias inside: rest.data
-        width: (parent.width - 10) / 2; height: rest.y + rest.height + 12
+        width: (parent.width - 12) / 2; height: rest.y + rest.height + 12
         color: Theme.alpha(Theme.overlay, 0.18)
         Label { x: 12; y: 8; text: card.title; color: Theme.fgDim }
         Label { anchors { right: parent.right; rightMargin: 12 } y: 6; text: card.value; font { bold: true; pixelSize: Theme.fontPx + 3 } }
@@ -55,7 +55,7 @@ Page {
         title: "Uptime"; words: "cpu processor gpu graphics memory ram network disk storage temperature fan watts usage speed stats task manager performance"
         about: page.ready ? "Up for " + (Math.floor(page.s.uptime / 86400) ? Math.floor(page.s.uptime / 86400) + " days " : "") + Math.floor(page.s.uptime % 86400 / 3600) + " h " + Math.floor(page.s.uptime % 3600 / 60) + " min" : ""
         below: Flow {
-            width: parent.width; spacing: 10; opacity: page.ready ? 1 : 0.3
+            width: parent.width; spacing: 12; opacity: page.ready ? 1 : 0.3
             Card {
                 title: "Processor"; value: page.round(page.s.cpu, "%")
                 Graph { width: parent.width; values: page.past.cpu ?? [] }

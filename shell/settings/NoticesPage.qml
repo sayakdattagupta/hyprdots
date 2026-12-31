@@ -30,7 +30,7 @@ Page {
                     Item {
                         id: line
                         required property string modelData
-                        width: parent.width; height: 36
+                        width: parent.width; height: 34
                         Label { width: parent.width - choice.width - 10; height: parent.height; elide: Text.ElideRight; text: line.modelData; textFormat: Text.PlainText }
                         Choices { id: choice; anchors { right: parent.right; verticalCenter: parent.verticalCenter } options: [{ value: "show", text: "Show" }, { value: "list", text: "List only" }, { value: "off", text: "Off" }]
                                   value: Notices.rules[line.modelData] ?? "show"; onChosen: v => Notices.rule(line.modelData, v) }

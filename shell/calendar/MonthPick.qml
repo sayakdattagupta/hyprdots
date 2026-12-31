@@ -24,7 +24,7 @@ Column {
     }
 
     Item {
-        width: parent.width; height: 32
+        width: parent.width; height: 30
         Button { width: 40; anchors.verticalCenter: parent.verticalCenter; text: "‹"; onClicked: root.turn(-1) }
         Field {
             id: field

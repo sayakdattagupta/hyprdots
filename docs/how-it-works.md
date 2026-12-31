@@ -184,8 +184,10 @@ playing on several devices is something else: a `combine-sink` that `bin/outputs
 | battery menu | `drop/Quick.qml` | `laptop`, `presets`, `brightness`, `night` | `/sys`, laptop-power |
 | camera, microphone, recording signs | `common/Privacy.qml`, `bar/Indicators.qml` | `watch-devices` | pipewire, `/proc` |
 | phones, sticks, drives in the bar | `common/External.qml`, `drop/PluggedList.qml`, `bar/Indicators.qml` | `plugged` | gvfs and udisks, like thunar |
+| keyboard training | `menu/Training.qml`, `menu/TrainingPanel.qml` | `keys` | hyprland |
+| wallpaper that changes by itself | `common/Rotate.qml` | `wallpaper auto`, `idle` when locking | awww |
 | hidden windows | `common/Windows.qml`, `bar/Hidden.qml` | | hyprland |
-| search (`alt+space`) | `menu/SearchPanel.qml`, `menu/EmojiGrid.qml` (its list: `menu/emoji.json`, made by `emoji-list`) | `search`, `clip`, `keys`, `settings-list` | your files, cliphist |
+| search (`mod+space`) | `menu/SearchPanel.qml`, `menu/EmojiGrid.qml` (its list: `menu/emoji.json`, made by `emoji-list`) | `search`, `clip`, `keys`, `settings-list` | your files, cliphist |
 | launcher, window switcher, power menu, clipboard | `menu/Menus.qml`, `menu/MenuWindow.qml` | `power`, `lock`, `clip` | hyprland, systemd |
 | timers | `common/Countdown.qml`, `drop/TimerList.qml`, `bar/Indicators.qml` | | kept in the state folder of quickshell |
 | low battery warning | `notifications/LowBattery.qml` | | upower |
@@ -215,8 +217,8 @@ playing on several devices is something else: a `combine-sink` that `bin/outputs
 | settings: storage | `DrivesPage.qml`, `UsagePage.qml` | `storage` | udisks |
 | settings: backup | `BackupPage.qml`, `BackupState.qml`, `FolderTree.qml` | `backup` | tar, zstd, gpg |
 | settings: updates | `UpdatesPage.qml`, `HistoryPage.qml`, `PointsPage.qml`, `PlanCard.qml` | `updates` | pacman |
-| settings: theme, look, fonts, animations | `SettingsWindow.qml`, `LookPage.qml`, `FontsPage.qml`, `MotionPage.qml` | `look`, `theme-set`, `palettes`, `fonts`, `wallpaper` | `theme/apply.sh` |
-| settings: keybinds | `KeysPage.qml` | `keys` | hyprland |
+| settings: theme, look, fonts, animations | `SettingsWindow.qml`, `LookPage.qml`, `FontsPage.qml`, `MotionPage.qml` | `look`, `theme-set`, `palettes`, `fonts`, `wallpaper`, `wallpaper-colours` | `theme/apply.sh` |
+| settings: keybinds | `KeysPage.qml`, `KeyRecorder.qml` | `keys` | hyprland, `hypr/keys.lua` |
 
 in the background, started by `units/` (what they have in common is in `hyprland-session.target`, they stop together at logout):
 
@@ -252,6 +254,7 @@ parts that many others use: `shell/common/Theme.qml` (colours and sizes), `shell
 | programs that start at login | `~/.config/autostart` |
 | equaliser and noise filter | `~/.local/state/hyprdots/sound.json` |
 | external screens | `~/.config/hyprdots/screens.json` |
+| your shortcuts | `~/.config/hyprdots/keys.json` |
 | the last five versions before an install | `~/.config/hyprdots-backup-<date>` |
 
 ## next

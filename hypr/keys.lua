@@ -1,5 +1,9 @@
--- every key. The settings show them as a list, by group and with the descriptions from here
-local mod = T.mod or "ALT"
+-- every key. The settings show them as a list, by group and with the descriptions from here. MOD is the main key.
+-- Keys can be changed in the settings: bin/keys writes keys-own.lua, which wins over what stands here
+local mod = T.mod or "SUPER"
+local ok, own = pcall(dofile, ROOT .. "/keys-own.lua")
+if not ok or type(own) ~= "table" then own = {} end
+own.keys, own.programs = own.keys or {}, own.programs or {}
 local terminal = T.terminal or "alacritty"
 local bin = ROOT .. "/bin/"
 
@@ -11,11 +15,32 @@ function PRESS(about)
     local action = actions[about]
     if type(action) == "function" then action() elseif action then hl.dispatch(action) end
 end
+local bound, changed = {}, {}
+local function put(keys, action, options)
+    local copy = {}      -- Hyprland keeps the table
+    for k, v in pairs(options) do copy[k] = v end
+    bound[#bound + 1] = hl.bind(keys:gsub("MOD", mod), action, copy)
+end
+-- options.fixed: these belong together and cannot be changed one by one
 local function bind(keys, about, action, options)
     options = options or {}
-    actions[about] = action
+    local fixed = options.fixed
+    options.fixed = nil
+    actions[about] = actions[about] or action
     options.description = group .. ": " .. about
-    hl.bind(keys:gsub("MOD", mod), action, options)
+    local mine = not fixed and own.keys[about]
+    if not mine then return put(keys, action, options) end
+    if changed[about] then return end      -- all of its keys are set the first time
+    changed[about] = true
+    local worked = #mine == 0
+    for _, k in ipairs(mine) do worked = pcall(put, k, action, options) or worked end
+    if not worked then put(keys, action, options) end      -- nothing in there could be used
+end
+-- after a change in the settings. The screens are left alone, a reload would set them up again
+function REKEYS()
+    for _, b in ipairs(bound) do pcall(function() b:remove() end) end
+    dofile(ROOT .. "/hypr/keys.lua")
+    GESTURES()
 end
 local function run(command) return hl.dsp.exec_cmd(command) end
 local function go(action) return hl.dispatch(action) end
@@ -34,11 +59,11 @@ end
 section("Programs")
 bind("MOD + Return", "Terminal", run(terminal))
 bind("MOD + SHIFT + Return", "Files", run(bin .. "defaults files"))
--- with both keys, some keyboards swap them
-for _, key in ipairs({ "ALT", "SUPER" }) do bind(key .. " + space", "Search", shell("search", bin .. "fuzzel")) end
+bind("MOD + space", "Search", shell("search", bin .. "fuzzel"))
 bind("MOD + D", "Launcher", shell("launcher", bin .. "fuzzel"))
 bind("MOD + SHIFT + D", "Plain launcher", run(bin .. "fuzzel"))
 bind("MOD + Tab", "Window switcher", shell("windows"))
+if mod ~= "ALT" then bind("ALT + Tab", "Window switcher", shell("windows")) end      -- everybody expects it, and no program uses it
 bind("MOD + T", "Calendar", shell("calendar"))
 bind("MOD + O", "Overview", shell("overview"))
 section("Session")
@@ -48,16 +73,15 @@ bind("MOD + SHIFT + X", "Lock", run(bin .. "lock"))
 section("Settings")
 bind("MOD + SHIFT + T", "Theme", shell("theme"))
 bind("MOD + F1", "Keyboard shortcuts", shell("keys"))
-bind("ALT + slash", "Keyboard shortcuts", shell("keys"))
-bind("SUPER + slash", "Keyboard shortcuts", shell("keys"))
+bind("MOD + slash", "Keyboard shortcuts", shell("keys"))
 bind("MOD + SHIFT + W", "Next wallpaper", run(bin .. "wallpaper next"))
 bind("MOD + SHIFT + P", "Settings", shell("settings"))
 bind("XF86Launch1", "Settings", shell("settings"))
 bind("MOD + SHIFT + N", "Night light", shell("night"))
+bind("MOD + I", "Next keyboard language", run(bin .. "controls next"))
 section("Session")
-for _, key in ipairs({ "ALT", "SUPER" }) do bind(key .. " + B", "Bar with the keyboard", shell("bar")) end
+bind("MOD + B", "Bar with the keyboard", shell("bar"))
 section("Notifications")
-for _, key in ipairs({ "ALT", "SUPER" }) do bind(key .. " + I", "Next keyboard language", run(bin .. "controls next")) end
 bind("MOD + CTRL + N", "Answer the notification on the screen", shell("notifications-answer"))
 bind("MOD + N", "Notifications", shell("notifications"))
 bind("MOD + SHIFT + M", "Close all notifications", shell("notifications-close"))
@@ -88,16 +112,13 @@ bind("XF86AudioPrev", "Previous track", shell("media-previous"), options(once))
 section("Capture and clipboard")
 bind("Print", "Screenshot of an area or window", run(bin .. "shot pick"))
 bind("MOD + SHIFT + S", "Screenshot of an area or window", run(bin .. "shot pick"))
-bind("SUPER + SHIFT + S", "Screenshot of an area or window", run(bin .. "shot pick"))
 bind("SHIFT + Print", "Screenshot of the whole screen", run(bin .. "shot screen"))
 bind("CTRL + Print", "Screenshot of this window", run(bin .. "shot window"))
 bind("MOD + Print", "Screenshots and recording", shell("capture"))
--- the same for small keyboards, which have no Print key. Some of them swap Alt and Super, so both work
-for _, key in ipairs({ "ALT", "SUPER" }) do
-    bind(key .. " + SHIFT + A", "Screenshots and recording", shell("capture"))
-    bind(key .. " + SHIFT + V", "Start or stop recording", run(bin .. "record toggle sound"))
-end
-for _, key in ipairs({ "ALT", "SUPER" }) do bind(key .. " + SHIFT + O", "Copy text from the screen", run(bin .. "shot pick text")) end
+-- the same for small keyboards, which have no Print key
+bind("MOD + SHIFT + A", "Screenshots and recording", shell("capture"))
+bind("MOD + SHIFT + V", "Start or stop recording", run(bin .. "record toggle sound"))
+bind("MOD + SHIFT + O", "Copy text from the screen", run(bin .. "shot pick text"))
 bind("MOD + C", "Clipboard history", shell("clipboard"))
 
 -- focus and move
@@ -176,9 +197,7 @@ local function stash(w) go(hl.dsp.window.move({ workspace = "special:scratch", f
 -- hidden windows wait in the scratchpad too, but come back the way they were
 local function hidden(w) return has_tag(w, "scratch") or (w.workspace and w.workspace.name == "special:scratch") end
 section("Windows")
-for _, key in ipairs({ "ALT", "SUPER" }) do
-    bind(key .. " + M", "Hide window", function() local w = hl.get_active_window(); if w then stash(w) end end)
-end
+bind("MOD + M", "Hide window", function() local w = hl.get_active_window(); if w then stash(w) end end)
 section("Scratchpad")
 bind("MOD + SHIFT + minus", "Send to the scratchpad", function()
     local w, screen = hl.get_active_window(), hl.get_active_monitor()
@@ -235,20 +254,18 @@ local function zoom(by)
     end
 end
 hl.config({ binds = { scroll_event_delay = 20 } })     -- or only a few steps of the wheel count
-for _, key in ipairs({ "ALT", "SUPER" }) do
-    bind(key .. " + mouse_up", "Zoom in", zoom(1.15))
-    bind(key .. " + mouse_down", "Zoom out", zoom(1 / 1.15))
-    bind(key .. " + CTRL + equal", "Zoom in", zoom(1.3), { repeating = true })
-    bind(key .. " + CTRL + minus", "Zoom out", zoom(1 / 1.3), { repeating = true })
-    bind(key .. " + CTRL + 0", "Reset zoom", zoom(0))
-end
+bind("MOD + mouse_up", "Zoom in", zoom(1.15), { repeating = true })
+bind("MOD + mouse_down", "Zoom out", zoom(1 / 1.15), { repeating = true })
+bind("MOD + CTRL + equal", "Zoom in", zoom(1.3), { repeating = true })
+bind("MOD + CTRL + minus", "Zoom out", zoom(1 / 1.3), { repeating = true })
+bind("MOD + CTRL + 0", "Reset zoom", zoom(0))
 
 -- workspaces
 section("Workspaces")
 for i = 1, 10 do
     local key = i % 10
-    bind("MOD + " .. key, "Go to workspace 1 to 10", hl.dsp.focus({ workspace = i }))
-    bind("MOD + SHIFT + " .. key, "Move window to workspace 1 to 10", hl.dsp.window.move({ workspace = i, follow = false }))
+    bind("MOD + " .. key, "Go to workspace 1 to 10", hl.dsp.focus({ workspace = i }), { fixed = true })
+    bind("MOD + SHIFT + " .. key, "Move window to workspace 1 to 10", hl.dsp.window.move({ workspace = i, follow = false }), { fixed = true })
 end
 
 -- resize mode
@@ -265,10 +282,10 @@ section("Resize mode")
 bind("MOD + R", "Start resize mode", hl.dsp.submap("resize"))
 hl.define_submap("resize", function()
     for _, r in ipairs({ { "left", "J", -1, 0, "Narrower" }, { "down", "K", 0, 1, "Taller" }, { "up", "L", 0, -1, "Shorter" }, { "right", "semicolon", 1, 0, "Wider" } }) do
-        bind(r[1], r[5], resize(r[3], r[4]), { repeating = true })
-        bind(r[2], r[5], resize(r[3], r[4]), { repeating = true })
+        bind(r[1], r[5], resize(r[3], r[4]), { repeating = true, fixed = true })
+        bind(r[2], r[5], resize(r[3], r[4]), { repeating = true, fixed = true })
     end
-    for _, key in ipairs({ "Return", "Escape", "MOD + R" }) do bind(key, "Leave resize mode", hl.dsp.submap("reset")) end
+    for _, key in ipairs({ "Return", "Escape", "MOD + R" }) do bind(key, "Leave resize mode", hl.dsp.submap("reset"), { fixed = true }) end
 end)
 
 -- session
@@ -276,3 +293,20 @@ section("Session")
 bind("MOD + SHIFT + C", "Reload config", run("hyprctl reload"))
 bind("MOD + SHIFT + R", "Reload config and restart shell", run("hyprctl reload; systemctl --user restart hyprdots-shell.service"))
 bind("MOD + CTRL + SHIFT + E", "Log out immediately", hl.dsp.exit())
+
+-- your own, from the settings
+section("Your own")
+for _, p in ipairs(own.programs) do
+    for _, k in ipairs(p.keys or {}) do pcall(function() put(k, run(p.run), { description = "Your own: " .. p.name }) end) end
+    actions[p.name] = actions[p.name] or run(p.run)
+end
+
+-- while the settings wait for new keys nothing else may react to them. It ends by itself, whatever becomes of the settings
+hl.define_submap("record", function() bound[#bound + 1] = hl.bind("Escape", hl.dsp.submap("reset"), { non_consuming = true }) end)
+local waiting = 0
+function RECORD(on)
+    waiting = waiting + 1
+    local mine = waiting
+    go(hl.dsp.submap(on and "record" or "reset"))
+    if on then hl.timer(function() if waiting == mine then go(hl.dsp.submap("reset")) end end, { timeout = 12000, type = "oneshot" }) end
+end

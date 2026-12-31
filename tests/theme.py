@@ -46,6 +46,19 @@ def readable():
             if (x + .05) / (y + .05) < least: yield f"{p}: {a} on {b} has a contrast of {(x + .05) / (y + .05):.1f}, it should be {least}"
 
 
+def from_the_wallpaper():
+    """whatever the picture, the colours made from it have to be readable"""
+    needs("ffmpeg")
+    m = load("wallpaper-colours")
+    for name, source in {"black": "color=black", "white": "color=white", "grey": "color=gray", "red": "color=red", "yellow": "color=yellow", "blue": "color=0x000080", "bright": "testsrc2", "noise": "color=gray,noise=alls=100:allf=t", "one spot": "color=black,drawbox=10:10:20:20:lime:fill"}.items():
+        with Box(installed=False) as b:
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", source, "-frames:v", "1", b.top + "/p.png"], check=True)
+            c = m.palette(b.top + "/p.png")
+        for a, on, least in (("fg", "bg", 12), ("fg", "overlay", 7), ("fg_dim", "bg", 5.5), ("muted", "bg", 3), ("on_accent", "accent", 8), ("accent2", "bg", 5.5), ("urgent", "bg", 5), ("warn", "bg", 6), ("ok", "bg", 6), *((f"color{i}", "bg", 4.5) for i in range(1, 7))):
+            if m.contrast(c[a], c[on]) < least: yield f"{name}: {a} {c[a]} on {on} has a contrast of {m.contrast(c[a], c[on]):.1f}"
+        if any(not re.fullmatch(r"#[0-9a-f]{6}", v) for v in c.values()): yield f"{name}: not a colour in {c}"
+
+
 def nonsense():
     """a bad value is refused and nothing changes, or everything can still read it"""
     names = re.findall(r"^([A-Z0-9_]+)=", open(ROOT + "/theme/theme.conf").read(), re.M)
@@ -93,5 +106,5 @@ def your_own():
             if r.returncode: yield f"your look {os.path.basename(look)}: {last(r.stderr)}"
 
 
-TESTS = [palettes_and_looks, readable, nonsense, odd_names, your_own]
+TESTS = [palettes_and_looks, readable, from_the_wallpaper, nonsense, odd_names, your_own]
 AT_ONCE = 2

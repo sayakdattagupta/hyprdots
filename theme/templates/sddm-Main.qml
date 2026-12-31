@@ -1,242 +1,158 @@
 import QtQuick
 
+// the login screen, made to look like the lock screen: clock, name, password. The rest is small and at the edges
 Rectangle {
     id: root
-    width: 1280
-    height: 800
+    width: 1280; height: 800
+    color: config.bg
 
-    readonly property color cBg:       config.bg
-    readonly property color cSurface:  config.surface
-    readonly property color cFg:       config.fg
-    readonly property color cFgDim:    config.fgDim
-    readonly property color cMuted:    config.muted
-    readonly property color cAccent:   config.accent
-    readonly property color cOnAccent: config.onAccent
-    readonly property color cUrgent:   config.urgent
+    readonly property real scale: parseFloat(config.scale) || 1
+    function px(v: real): int { return Math.round(v * scale) }
+    readonly property int fontPx: Math.round((parseFloat(config.fontSize) || 12) * 96 / 72 * scale)
+    readonly property int smallPx: fontPx - px(3)
+    readonly property int radius: px(parseFloat(config.radius) || 0)
+    readonly property int line: Math.max(1, px(Math.min(2, parseFloat(config.border) || 1)))
+    readonly property color dim: Qt.alpha(config.overlay, 0.45)
 
-    readonly property real scale:  parseFloat(config.scale) || 1
-    readonly property int  border: Math.max(1, Math.round((parseFloat(config.border) || 4) * scale))
-    readonly property int  thin:   Math.max(1, Math.round(2 * scale))
-    readonly property int  radius: Math.round((parseFloat(config.radius) || 0) * scale)
-    readonly property int  fontPx: Math.round((parseFloat(config.fontSize) || 11) * 96 / 72 * scale)
-    function px(v) { return Math.round(v * scale) }
-
-    property int sessionIdx: sessionModel.lastIndex >= 0 ? sessionModel.lastIndex : 0
+    property int user: Math.max(0, userModel.lastIndex)
+    property int session: Math.max(0, sessionModel.lastIndex)
     property string error: ""
+    property bool busy: false
+    readonly property var person: people.count > 0 ? people.itemAt(user) : null
+    readonly property bool typed: !person          // nobody is known, so the name has to be written
 
-    color: cBg
-    LayoutMirroring.enabled: Qt.locale().textDirection === Qt.RightToLeft
-    LayoutMirroring.childrenInherit: true
-
-    function login() {
-        error = ""
-        sddm.login(userField.text, passwordField.text, sessionIdx)
+    function login(): void {
+        const name = typed ? nameField.text : person.name
+        if (!name) return nameField.grab()
+        if (!passwordField.text) return
+        error = ""; busy = true
+        sddm.login(name, passwordField.text, session)
     }
-
+    function other(by: int): void { if (people.count > 1) { user = (user + by + people.count) % people.count; passwordField.text = ""; error = ""; passwordField.grab() } }
     Connections {
         target: sddm
-        function onLoginFailed() {
-            passwordField.text = ""
-            passwordField.forceActiveFocus()
-            root.error = "login failed"
-        }
-        function onInformationMessage(msg) {
-            root.error = msg
-        }
+        function onLoginFailed(): void { root.busy = false; root.error = "Wrong password"; passwordField.text = ""; passwordField.grab(); calm.restart() }
+        function onInformationMessage(message: string): void { root.error = message }
     }
+    Timer { running: root.busy; interval: 20000; onTriggered: { root.busy = false; passwordField.grab() } }      // no answer at all
+    Timer { id: calm; interval: 4000; onTriggered: root.error = "" }
+    Repeater { id: people; model: userModel; Item { required property string name; required property string realName } }
+    Repeater { id: sessions; model: sessionModel; Item { required property string name } }
 
-    component Label: Text {
-        color: root.cFg
-        font.family: config.font
-        font.pixelSize: root.fontPx
-    }
-
+    component Label: Text { color: config.fg; font.family: config.font; font.pixelSize: root.fontPx; textFormat: Text.PlainText }
     component Field: Rectangle {
         id: field
         property alias text: input.text
-        property alias echoMode: input.echoMode
-        property string placeholder
+        property alias hidden: input.hidden
+        property alias input: input
+        property string hint
+        property color edge: config.accent
         signal accepted()
-        function forceActiveFocus() { input.forceActiveFocus() }
-
-        width: parent.width
-        height: root.fontPx + root.px(26)
-        color: root.cSurface
-        radius: root.radius
-        border.width: root.thin
-        border.color: input.activeFocus ? root.cAccent : root.cMuted
-
+        function grab(): void { input.forceActiveFocus() }
+        width: root.px(320); height: root.px(48)
+        color: Qt.alpha(config.surface, 0.8); radius: root.radius
+        border { width: root.line; color: edge }
         TextInput {
             id: input
-            anchors.fill: parent
-            anchors.leftMargin: root.px(12); anchors.rightMargin: root.px(12)
-            verticalAlignment: TextInput.AlignVCenter
-            color: root.cFg
-            selectionColor: root.cAccent
-            selectedTextColor: root.cOnAccent
-            font.family: config.font
-            font.pixelSize: root.fontPx
-            passwordCharacter: "•"
-            clip: true
+            property bool hidden: false
+            anchors { fill: parent; leftMargin: root.px(16); rightMargin: root.px(16) }
+            verticalAlignment: TextInput.AlignVCenter; horizontalAlignment: TextInput.AlignHCenter
+            color: config.fg; selectionColor: config.accent; selectedTextColor: config.onAccent
+            font { family: config.font; pixelSize: root.fontPx; letterSpacing: hidden && text ? root.px(4) : 0 }
+            echoMode: hidden ? TextInput.Password : TextInput.Normal; passwordCharacter: "•"
+            clip: true; enabled: !root.busy
+            cursorDelegate: Rectangle { width: root.line; color: config.accent; visible: input.activeFocus && input.text !== "" }
             onAccepted: field.accepted()
-            KeyNavigation.tab: field.KeyNavigation.tab
-            KeyNavigation.backtab: field.KeyNavigation.backtab
         }
-        Label {
-            anchors.fill: input
-            verticalAlignment: Text.AlignVCenter
-            text: field.placeholder
-            color: root.cMuted
-            visible: input.text.length === 0
-        }
+        Label { anchors.fill: input; verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter; text: field.hint; color: config.muted; visible: input.text === "" }
     }
-
-    component Box: Rectangle {
-        id: box
-        property alias text: label.text
-        property bool primary: false
+    // quiet text that lights up. With the keyboard: Tab leads there, Enter presses
+    component Quiet: Item {
+        id: quiet
+        property string text
+        property bool on: false
+        property bool begin: false      // on the left instead of in the middle
         signal clicked()
-
-        readonly property bool hot: mouse.containsMouse || activeFocus
-        implicitWidth: label.implicitWidth + root.px(28)
-        height: root.fontPx + root.px(26)
-        radius: root.radius
-        color: hot || primary ? root.cAccent : root.cBg
-        border.width: root.thin
-        border.color: hot || primary ? root.cAccent : root.cMuted
-
-        Label {
-            id: label
-            anchors.centerIn: parent
-            color: box.hot || box.primary ? root.cOnAccent : root.cFgDim
-        }
-        MouseArea {
-            id: mouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: box.clicked()
-        }
+        readonly property bool hot: area.containsMouse || activeFocus
+        implicitWidth: label.implicitWidth + root.px(24); implicitHeight: root.px(34)
+        activeFocusOnTab: true
+        Rectangle { anchors.fill: parent; radius: root.radius; color: quiet.on ? config.accent : root.dim; opacity: quiet.hot || quiet.on ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 80 } } }
+        Rectangle { anchors.fill: parent; radius: root.radius; color: "transparent"; visible: quiet.activeFocus; border { width: root.line; color: config.accent } }
+        Label { id: label; x: quiet.begin ? root.px(12) : (parent.width - width) / 2; anchors.verticalCenter: parent.verticalCenter; text: quiet.text; color: quiet.on ? config.onAccent : quiet.hot ? config.fg : config.fgDim }
+        MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: quiet.clicked() }
         Keys.onReturnPressed: clicked()
         Keys.onEnterPressed: clicked()
         Keys.onSpacePressed: clicked()
     }
 
-    Column {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: panel.top
-        anchors.bottomMargin: root.px(36)
-        spacing: root.px(4)
+    Item {
+        id: all
+        anchors.fill: parent
+        opacity: 0
+        NumberAnimation on opacity { to: 1; duration: 160; easing.type: Easing.OutCubic }
+        Image { anchors.fill: parent; source: config.background ?? ""; fillMode: Image.PreserveAspectCrop; asynchronous: false }
+        MouseArea { anchors.fill: parent; onClicked: { choice.open = false; passwordField.grab() } }
 
         Label {
-            id: time
-            anchors.horizontalCenter: parent.horizontalCenter
-            font.pixelSize: root.fontPx * 3
-            font.bold: true
+            id: clock
+            anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter; verticalCenterOffset: -root.px(160) }
+            color: config.accent; font.pixelSize: Math.round((parseFloat(config.clockSize) || 76) * 96 / 72 * root.scale)
         }
-        Label {
-            id: date
-            anchors.horizontalCenter: parent.horizontalCenter
-            color: root.cFgDim
-        }
+        Label { id: date; anchors { horizontalCenter: parent.horizontalCenter; top: clock.bottom; topMargin: root.px(4) } color: config.fgDim }
         Timer {
             interval: 1000; running: true; repeat: true; triggeredOnStart: true
-            onTriggered: {
-                const now = new Date()
-                time.text = Qt.formatTime(now, "{{qt_time}}")
-                date.text = Qt.formatDate(now, "dddd d MMMM")
-            }
+            onTriggered: { const now = new Date(); clock.text = Qt.formatTime(now, "{{qt_time}}"); date.text = Qt.formatDate(now, "dddd d MMMM") }
         }
-    }
-
-    Rectangle {
-        id: panel
-        anchors.centerIn: parent
-        width: Math.min(root.px(440), root.width - root.px(32))
-        height: form.implicitHeight + 2 * pad
-        readonly property int pad: root.px(24)
-        color: root.cBg
-        radius: root.radius
-        border.width: root.border
-        border.color: root.cAccent
 
         Column {
-            id: form
-            anchors.fill: parent
-            anchors.margins: panel.pad
-            spacing: root.px(14)
-
-            Field {
-                id: userField
-                placeholder: "user"
-                text: userModel.lastUser
-                KeyNavigation.tab: passwordField
-                onAccepted: passwordField.forceActiveFocus()
-            }
-            Field {
-                id: passwordField
-                placeholder: "password"
-                echoMode: TextInput.Password
-                KeyNavigation.tab: sessionBox
-                KeyNavigation.backtab: userField
-                onAccepted: root.login()
-            }
-
+            anchors { horizontalCenter: parent.horizontalCenter; top: date.bottom; topMargin: root.px(56) }
+            spacing: root.px(12)
             Row {
-                width: parent.width
-                spacing: root.px(14)
-
-                Box {
-                    id: sessionBox
-                    width: parent.width - loginBox.width - parent.spacing
-                    readonly property Item current: sessionNames.count > 0 ? sessionNames.itemAt(root.sessionIdx) : null
-                    text: "‹ " + (current ? current.name : "session") + " ›"
-                    KeyNavigation.tab: loginBox
-                    KeyNavigation.backtab: passwordField
-                    onClicked: root.sessionIdx = (root.sessionIdx + 1) % Math.max(1, sessionModel.rowCount())
-                    Keys.onRightPressed: clicked()
-                    Keys.onLeftPressed: root.sessionIdx = (root.sessionIdx + sessionModel.rowCount() - 1) % Math.max(1, sessionModel.rowCount())
-                    Repeater {
-                        id: sessionNames
-                        model: sessionModel
-                        delegate: Item { required property string name }
-                    }
-                }
-                Box {
-                    id: loginBox
-                    text: "log in"
-                    primary: true
-                    KeyNavigation.tab: userField
-                    KeyNavigation.backtab: sessionBox
-                    onClicked: root.login()
-                }
+                visible: !root.typed; anchors.horizontalCenter: parent.horizontalCenter
+                Quiet { visible: people.count > 1; text: "‹"; onClicked: root.other(-1) }
+                Label { height: root.px(34); verticalAlignment: Text.AlignVCenter; text: root.person?.realName || root.person?.name || ""; leftPadding: root.px(12); rightPadding: root.px(12) }
+                Quiet { visible: people.count > 1; text: "›"; onClicked: root.other(1) }
             }
-
+            Field { id: nameField; visible: root.typed; hint: "name"; edge: input.activeFocus ? config.accent : config.muted; onAccepted: passwordField.grab(); KeyNavigation.tab: passwordField.input }
+            Field { id: passwordField; hidden: true; hint: root.busy ? "…" : "password"; opacity: root.busy ? 0.6 : 1; edge: root.error ? config.urgent : input.activeFocus ? config.accent : config.muted; onAccepted: root.login() }
             Label {
-                id: message
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
-                text: root.error || (keyboard.capsLock ? "caps lock is on" : "")
-                color: root.error ? root.cUrgent : root.cFgDim
-                visible: text.length > 0
+                anchors.horizontalCenter: parent.horizontalCenter; height: root.px(24); font.pixelSize: root.smallPx
+                text: root.error || (keyboard.capsLock ? "Caps Lock is on" : ""); color: root.error ? config.urgent : config.warn
             }
         }
-    }
 
-    Row {
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.margins: root.px(24)
-        spacing: root.px(10)
-
-        Box { text: "suspend";   visible: sddm.canSuspend;  onClicked: sddm.suspend() }
-        Box { text: "reboot";    visible: sddm.canReboot;   onClicked: sddm.reboot() }
-        Box { text: "shut down"; visible: sddm.canPowerOff; onClicked: sddm.powerOff() }
+        // --- the desktop to start, bottom left
+        Column {
+            id: choice
+            property bool open: false
+            anchors { left: parent.left; bottom: parent.bottom; margins: root.px(16) }
+            spacing: root.px(2)
+            Column {
+                visible: choice.open; spacing: root.px(2)
+                Repeater {
+                    model: choice.open ? sessions.count : 0
+                    Quiet { required property int index; begin: true; width: Math.max(root.px(200), implicitWidth); text: sessions.itemAt(index)?.name ?? ""; on: index === root.session; onClicked: { root.session = index; choice.open = false; passwordField.grab() } }
+                }
+            }
+            Quiet {
+                id: chosen
+                text: (sessions.count > 0 ? sessions.itemAt(root.session)?.name ?? "" : "") + (sessions.count > 1 ? choice.open ? "  ▾" : "  ▴" : "")
+                onClicked: if (sessions.count > 1) choice.open = !choice.open
+                // without opening the list
+                Keys.onUpPressed: root.session = (root.session + sessions.count - 1) % sessions.count
+                Keys.onDownPressed: root.session = (root.session + 1) % sessions.count
+            }
+        }
+        // --- the language of the keyboard, and switching off, bottom right
+        Row {
+            anchors { right: parent.right; bottom: parent.bottom; margins: root.px(16) }
+            spacing: root.px(4)
+            Quiet { visible: (keyboard.layouts?.length ?? 0) > 1; text: keyboard.layouts?.[keyboard.currentLayout]?.shortName?.toUpperCase() ?? ""; onClicked: keyboard.currentLayout = (keyboard.currentLayout + 1) % keyboard.layouts.length }
+            Quiet { visible: sddm.canSuspend; text: "Suspend"; onClicked: sddm.suspend() }
+            Quiet { visible: sddm.canReboot; text: "Reboot"; onClicked: sddm.reboot() }
+            Quiet { visible: sddm.canPowerOff; text: "Shut down"; onClicked: sddm.powerOff() }
+        }
+        Keys.onEscapePressed: { choice.open = false; passwordField.grab() }
     }
-
-    Component.onCompleted: {
-        if (userField.text.length > 0) passwordField.forceActiveFocus()
-        else userField.forceActiveFocus()
-    }
+    Component.onCompleted: if (typed) nameField.grab(); else passwordField.grab()
 }

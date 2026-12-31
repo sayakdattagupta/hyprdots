@@ -102,7 +102,7 @@ Column {
 
     // --- only to read
     Column {
-        visible: root.fixed; width: parent.width; spacing: 6
+        visible: root.fixed; width: parent.width; spacing: 8
         Label { width: parent.width; text: root.e.title ?? ""; wrapMode: Text.Wrap; font { bold: true; pixelSize: Theme.fontPx + 2 } }
         Label { width: parent.width; wrapMode: Text.Wrap; text: root.fixed ? Dates.nice(root.e.first) + "\n" + Dates.when(root.e, root.e.first) : "" }
         Label { visible: text !== ""; width: parent.width; wrapMode: Text.Wrap; text: root.e.place ?? ""; color: Theme.fgDim }

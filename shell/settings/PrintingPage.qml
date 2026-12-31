@@ -84,18 +84,18 @@ Page {
                         Item {
                             id: job
                             required property var modelData
-                            width: parent.width; height: 32
+                            width: parent.width; height: 34
                             Label { width: parent.width - 100; height: parent.height; text: modelData.title; elide: Text.ElideMiddle }
                             Button { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: "Cancel"; ink: Theme.fgDim; onClicked: page.run(card.modelData, "cancel", ["cancel", job.modelData.id], null) }
                         }
                     }
                 },
                 Column {
-                    width: Math.min(parent.width, 460); spacing: 6
+                    width: Math.min(parent.width, 460); spacing: 8
                     Picks { printer: card.modelData; list: card.p.options.filter(o => ["PageSize", "MediaType"].includes(o.key)) }
                 },
                 Column {
-                    width: Math.min(parent.width, 460); spacing: 6; visible: card.opened; height: visible ? implicitHeight : 0
+                    width: Math.min(parent.width, 460); spacing: 8; visible: card.opened; height: visible ? implicitHeight : 0
                     Picks { printer: card.modelData; shown: card.opened; list: card.p.options.filter(o => !["PageSize", "MediaType"].includes(o.key)) }
                     Row {
                         spacing: 8; topPadding: 4
@@ -124,7 +124,7 @@ Page {
                     Item {
                         id: found
                         required property var modelData
-                        width: parent.width; height: 36
+                        width: parent.width; height: 34
                         Label { height: parent.height; text: found.modelData.title }
                         Row {
                             anchors { right: parent.right; verticalCenter: parent.verticalCenter } spacing: 12

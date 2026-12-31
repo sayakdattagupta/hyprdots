@@ -20,12 +20,15 @@ Singleton {
     function on(key: string): bool { return now[key] === "on" }
     function part(key: string, i: int): string { return (now[key] ?? "off smooth").split(" ")[i] }
 
+    readonly property string picture: Theme.t.wallpaper ?? ""      // the first palette is made from it
+    property string drawn: ""
+    onPictureChanged: if (palettes.length) load()
     function load(): void {
         Run.job(["look", "json"], "", (ok, text) => {
             if (!ok) { error = text; return }
             try { const j = JSON.parse(text); if (!busy && !waiting) now = j.now; looks = j.looks; current = j.current } catch (e) {}
         })
-        if (!palettes.length) Run.job(["palettes"], "", (ok, text) => { try { palettes = JSON.parse(text) } catch (e) {} })
+        if (!palettes.length || drawn !== picture) { drawn = picture; Run.job(["palettes"], "", (ok, text) => { try { palettes = JSON.parse(text) } catch (e) {} }) }
     }
 
     // --- trying: Hyprland and the shell show it at once, nothing is written

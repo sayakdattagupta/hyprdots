@@ -48,7 +48,7 @@ Page {
     component Line: Item {
         property string name
         property string value
-        visible: value !== ""; width: parent?.width ?? 0; height: 26
+        visible: value !== ""; width: parent?.width ?? 0; height: 24
         Label { width: 190; height: parent.height; text: parent.name; color: Theme.fgDim }
         Label { x: 190; width: parent.width - 190; height: parent.height; text: parent.value; elide: Text.ElideRight }
     }

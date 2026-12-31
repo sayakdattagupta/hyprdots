@@ -14,11 +14,11 @@ my personal desktop for [hyprland](https://hypr.land) on arch, made using [quick
 ![overview of all workspaces](docs/images/overview.jpg)
 
 ### what it does
-- **one theme for everything**: colours, fonts, gaps, blur and animations apply to the desktop, terminal, neovim and gtk programs at once. eleven palettes and four looks to start from, or make your own
+- **one theme for everything**: colours, fonts, gaps, blur and animations apply to the desktop, terminal, neovim and gtk programs at once. eleven palettes and four looks to start from, colours taken from your wallpaper, or make your own
 - **settings** in one window: network, screens, sound, devices, printing, power, storage, updates, touchpad, keyboard and more
-- **search** with `alt+space`: programs, files, windows, clipboard history, emoji and settings. it also calculates and sets timers
+- **search** with `super+space`: programs, files, windows, clipboard history, emoji and settings. it also calculates and sets timers
 - **capture**: screenshots, recordings of the screen or a single window, and copying text or qr codes from the screen
-- **keyboard**: every menu and window works without a mouse. `ctrl+/` shows the shortcuts of the one you are in
+- **keyboard**: every menu and window works without a mouse. `ctrl+/` shows the shortcuts of the one you are in, and a training teaches you the rest
 - **laptop**: power presets with fan curves, a charge limit, battery history and touchpad gestures
 - **backup**: your files and settings in one compressed, encrypted file, for a cloud or a usb drive
 - **going back**: if an update breaks something, return to the package versions from before it

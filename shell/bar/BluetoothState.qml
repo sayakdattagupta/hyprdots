@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Bluetooth
 import qs.common
 import qs.drop
+import qs.settings
 
 BarItem {
     id: root
@@ -12,5 +13,5 @@ BarItem {
     shown: adapter !== null
     glyph: !on ? Theme.ic.bt_off ?? "" : Bluetooth.devices.values.some(d => d.connected) ? Theme.ic.bt_connected ?? "" : Theme.ic.bt ?? ""
     glyphColor: on ? Theme.accent : Theme.muted
-    onClicked: Drops.toggle("bluetooth", root, root.QsWindow.window.screen)
+    onClicked: button => button === Qt.RightButton ? Settings.show("Bluetooth") : Drops.toggle("bluetooth", root, root.QsWindow.window.screen)
 }

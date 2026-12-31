@@ -8,8 +8,8 @@ import qs.notifications
 // notifications so far
 Column {
     id: root
-    width: 420
-    spacing: 6
+    width: 460
+    spacing: 8
     Component.onCompleted: { Notices.unread = 0; now = Date.now() }
     Component.onDestruction: Notices.unread = 0
     property real now: Date.now()
@@ -39,14 +39,14 @@ Column {
                 id: text
                 x: icon.visible ? 50 : 12; y: 9; width: parent.width - x - 40
                 Item {
-                    width: parent.width; height: 22
+                    width: parent.width; height: 24
                     Label { width: parent.width - time.width - 8; height: parent.height; text: note.modelData.title; elide: Text.ElideRight }
                     Label { id: time; anchors.right: parent.right; height: parent.height; text: root.ago(note.modelData.time); color: Theme.muted; font.pixelSize: Theme.smallPx }
                 }
                 Label { visible: text !== ""; width: parent.width; text: note.modelData.body; textFormat: Text.StyledText; color: Theme.fgDim; font.pixelSize: Theme.smallPx; wrapMode: Text.Wrap; maximumLineCount: 4; elide: Text.ElideRight }
                 Row {
                     visible: !!note.modelData.file
-                    topPadding: 4; spacing: 6
+                    topPadding: 4; spacing: 8
                     Button { filled: true; text: "Open"; onClicked: { Run.script("open", note.modelData.file); Drops.close() } }
                     Button { filled: true; text: "Folder"; onClicked: { Run.script("open", note.modelData.file.replace(/\/[^\/]*$/, "")); Drops.close() } }
                 }
