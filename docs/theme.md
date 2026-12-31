@@ -45,6 +45,7 @@ a value that would make the desktop unusable is refused with a message, and the 
 | `WALLPAPER_MODE` | `fill` cuts off what does not fit, `max` shows all of it, `scale` stretches, `center` keeps its size |
 | `WALLPAPER_CHANGE` | another picture by itself: `off`, `unlock`, or every `30m` `1h` `3h` `1d` |
 | `WALLPAPER_ORDER` | `random` or `name` |
+| `SHOT_COPY` | `on`: a screenshot is on the clipboard at once. `off`: it is only saved |
 | `SCALE` | size of everything on the built-in screen, like 1.6 |
 | `FONT`, `FONT_SIZE` | the desktop. every other font follows it as long as it is empty, and every size as long as it is 0 |
 | `FONT_FALLBACK` | when that font is not installed |

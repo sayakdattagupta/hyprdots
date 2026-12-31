@@ -22,8 +22,11 @@ page() { qs ipc --path "$S" call settings open "$1" >/dev/null 2>&1; }
 shut() { hyprctl dispatch 'hl.dsp.focus({window="title:hyprdots settings"})' >/dev/null; hyprctl dispatch 'hl.dsp.window.close()' >/dev/null; }
 while IFS= read -r p; do mark "page $p"; page "$p"; sleep .35; done < "$OUT/pages"; shut; sleep .4; hyprctl clients -j > "$OUT/left.json"
 while IFS= read -r m; do mark "menu $m"; key "$m"; sleep .45; hyprctl layers > "$OUT/layers.$m"; key "$m"; sleep .3; done < "$OUT/menus"; hyprctl layers > "$OUT/layers.end"
+page Connected; sleep .6; hyprctl eval "hl.dispatch(hl.dsp.window.float({action='unset',window='title:hyprdots settings'}))" >/dev/null; hyprctl dispatch 'hl.dsp.exec_cmd("alacritty")' >/dev/null; sleep 1.2; hyprctl clients -j | jq -r '.[] | select(.title | startswith("hyprdots settings")) | .size[0]' > "$OUT/narrow"
+while IFS= read -r p; do page "$p"; sleep .22; qs ipc --path "$S" call settings spills; done < "$OUT/pages" > "$OUT/spills" 2>&1; hyprctl dispatch 'hl.dsp.focus({window="class:Alacritty"})' >/dev/null; hyprctl eval 'PRESS("Close window")' >/dev/null; shut; sleep .3
 mark "hidden window in the overview"; hyprctl dispatch 'hl.dsp.exec_cmd("alacritty")' >/dev/null; sleep 1.2; hyprctl eval 'PRESS("Hide window")' >/dev/null; sleep .3; hyprctl clients -j | jq -r '.[].workspace.name' > "$OUT/hidden"; key overview; sleep 1; key overview; sleep .5; hyprctl eval 'PRESS("Show or hide the scratchpad")' >/dev/null; sleep .3; hyprctl eval 'PRESS("Close window")' >/dev/null
 mark "notification history"; /usr/bin/notify-send -a tests "KEEPME one"; /usr/bin/notify-send -a tests -u critical "KEEPME two"; sleep .5; hyprctl dispatch 'hl.dsp.global("hyprdots:notifications-close")' >/dev/null; sleep .5; cat "$HOME"/.local/state/quickshell/by-shell/*/notices.json > "$OUT/notices"
+mark "text on the screen"; "$HOME/.config/hyprdots/bin/shot" live; sleep 1.2; hyprctl layers | grep -c hyprdots-text > "$OUT/live"; "$HOME/.config/hyprdots/bin/shot" live; sleep .4; hyprctl layers | grep -c hyprdots-text >> "$OUT/live"
 mark "training"; qs ipc --path "$S" call training open; sleep .8; hyprctl layers > "$OUT/training"
 for l in Glass Flat Classic Ink; do mark "look $l"; "$HOME/.config/hyprdots/bin/look" apply $l >/dev/null 2>> "$OUT/look"; sleep .6; page Theme; sleep .3; shut; done; hyprctl configerrors >> "$OUT/config"
 K="$HOME/.config/hyprdots/bin/keys"; bound() { hyprctl binds -j | jq -c "[.[] | select(.description == \"Programs: $1\") | [.modmask, .key]]"; }
@@ -58,7 +61,7 @@ def desktop():
             if not nodes: raise Skip("needs a graphics card")
             env = {"OUT": out, "LIBSEAT_BACKEND": "noop", "WLR_BACKENDS": "headless", "WLR_LIBINPUT_NO_DEVICES": "1", "HYPRLAND_NO_CRASHREPORTER": "1", "HYPRLAND_NO_SD_NOTIFY": "1", "HYPRLAND_NO_SD_VARS": "1", "XDG_SESSION_TYPE": "wayland",
                    "LABWC_LIBS": os.path.join(os.path.dirname(os.path.dirname(labwc)), "lib")}
-            r = b.run("dbus-run-session", "--", "bash", "-c", f'LD_LIBRARY_PATH=$LABWC_LIBS exec "{labwc}" -S {b.top}/inner.sh > $OUT/labwc.log 2>&1', timeout=150, env=env, devices=nodes[:1], show=[os.path.dirname(os.path.dirname(os.path.dirname(labwc)))] if labwc.startswith("/tmp") else [])
+            r = b.run("dbus-run-session", "--", "bash", "-c", f'LD_LIBRARY_PATH=$LABWC_LIBS exec "{labwc}" -S {b.top}/inner.sh > $OUT/labwc.log 2>&1', timeout=170, env=env, devices=nodes[:1], show=[os.path.dirname(os.path.dirname(os.path.dirname(labwc)))] if labwc.startswith("/tmp") else [])
             for p in glob.glob(out + "/*"): done[os.path.basename(p)] = open(p, errors="replace").read()
             if "end" not in done: done.setdefault("fatal", f"it did not get to the end. {last(r.stderr) or last(done.get('hyprland.log', ''))}")
         return done
@@ -88,10 +91,18 @@ def memory():
 def second_screen():
     t = desktop().get("two", "")
     if t and t.count("namespace: hyprdots-bar") != 2: yield f"with two screens there are {t.count('namespace: hyprdots-bar')} bars"
+def narrow_windows():
+    """the settings beside another window: nothing sticks out, on no page"""
+    d = desktop()
+    if "narrow" not in d: return
+    if not 300 < int(d["narrow"].strip() or 0) < 900: yield f"the window is not narrow: {d['narrow'].strip()}"
+    for l in d["spills"].splitlines():
+        if l.strip(): yield l
 def hiding_and_training():
     d = desktop()
     if "hidden" in d and "special:scratch" not in d["hidden"]: yield "hiding a window does not work"
     if "notices" in d and d["notices"].count("KEEPME") != 2: yield "closed notifications are not in the history"
+    if "live" in d and d["live"].split() != ["1", "0"]: yield f"the key for text does not open and close it: {d['live'].split()}"
     if "training" in d and "hyprdots-training" not in d["training"]: yield "the training does not open"
 def changing_keys():
     """in the running desktop: other keys, taking one, going back, waiting for new ones, another main key"""
@@ -103,5 +114,5 @@ def looks_live():
     if t := desktop().get("look", "").strip(): yield last(t)
 
 
-TESTS = [it_starts, pages_and_menus, menus_open_and_close, looks_live, hiding_and_training, changing_keys, second_screen, memory]
+TESTS = [it_starts, pages_and_menus, menus_open_and_close, looks_live, narrow_windows, hiding_and_training, changing_keys, second_screen, memory]
 AT_ONCE = 1

@@ -59,6 +59,7 @@ these work with simulated devices and networks. if one does not work for you, th
 - `./setup` on a completely fresh arch
 - hotspot while connected to wi-fi, internet from a phone
 - wi-fi with user names (eduroam), login pages of hotels
+- everything under `phone`: screen, camera, microphone, photos
 - encrypted dns, openvpn with user name and password
 
 ## scripts

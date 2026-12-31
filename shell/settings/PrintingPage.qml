@@ -137,7 +137,7 @@ Page {
             },
             Row {
                 spacing: 8
-                Field { id: address; width: 300; hint: "IP address"; onAccepted: byHand.clicked() }
+                Field { id: address; want: 300; hint: "IP address"; onAccepted: byHand.clicked() }
                 Button { id: byHand; filled: true; anchors.verticalCenter: address.verticalCenter; enabled: !page.busy; text: page.busy === "add by hand" ? "…" : "Add"
                          onClicked: { const t = address.text.trim(); if (t) page.run("add", "add by hand", ["add", t], () => { address.text = ""; page.look() }) } }
             }

@@ -73,7 +73,7 @@ Page {
                             Label { visible: again.active && text !== ""; width: parent.width; wrapMode: Text.Wrap; text: Nets.status; color: Nets.bad ? Theme.urgent : Theme.fgDim; font.pixelSize: Theme.smallPx }
                             FormLine {
                                 text: "Login page"; visible: entry.net.kind !== "company"
-                                Field { id: portal; width: 220; implicitHeight: 30; hint: "Automatic"; text: Portal.pages[entry.net.name] ?? ""; onAccepted: save.clicked() }
+                                Field { id: portal; want: 220; implicitHeight: 30; hint: "Automatic"; text: Portal.pages[entry.net.name] ?? ""; onAccepted: save.clicked() }
                                 Button { id: save; filled: true; visible: portal.text.trim() !== (Portal.pages[entry.net.name] ?? ""); text: "Save"
                                          onClicked: { const page = Portal.keep(entry.net.name, portal.text); if (page || !portal.text.trim()) portal.text = page; else portal.input.selectAll() } }
                                 Button { filled: true; visible: entry.net.on ?? false; text: "Open"; onClicked: Portal.log() }
@@ -91,8 +91,8 @@ Page {
                                           onChosen: v => { if (v) { options.fixing = true; address.grab(); Settings.unfolded(end) } else if (entry.net.fixed) entry.run(["address", "auto"], () => options.fixing = false); else options.fixing = false } }
                             }
                             // it begins with the address it has right now
-                            FormLine { text: "Address"; visible: options.fixed; Field { id: address; width: 220; implicitHeight: 30; hint: "192.168.1.50"; Component.onCompleted: text = options.short(entry.net.address || entry.net.now); onAccepted: router.grab() } }
-                            FormLine { text: "Router"; visible: options.fixed; Field { id: router; width: 220; implicitHeight: 30; hint: "192.168.1.1"; Component.onCompleted: text = entry.net.router || (entry.net.via ?? ""); onAccepted: options.save() } }
+                            FormLine { text: "Address"; visible: options.fixed; Field { id: address; want: 220; implicitHeight: 30; hint: "192.168.1.50"; Component.onCompleted: text = options.short(entry.net.address || entry.net.now); onAccepted: router.grab() } }
+                            FormLine { text: "Router"; visible: options.fixed; Field { id: router; want: 220; implicitHeight: 30; hint: "192.168.1.1"; Component.onCompleted: text = entry.net.router || (entry.net.via ?? ""); onAccepted: options.save() } }
                             FormLine { visible: options.fixed && options.typed; Button { filled: true; color: Theme.accent; ink: Theme.onAccent; enabled: !NetState.busy; text: NetState.busy === entry.key ? "Checking…" : "Save"; onClicked: options.save() } }
                             Wrong { card: "saved:" + entry.key; topPadding: 4; bottomPadding: 4 }
                             Row {

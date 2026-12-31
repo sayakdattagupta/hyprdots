@@ -132,7 +132,7 @@ Page {
                 }
                 Line { text: "Colour"; Choices { options: (page.can?.modes ?? []).map(v => ({ value: v, text: ({ Color: "Colour", Gray: "Grey", Lineart: "Black and white" })[v] ?? v })); value: page.now?.mode; onChosen: v => page.like("mode", v) } }
                 Line { text: "Resolution"; Choices { options: [...new Set([...(page.can?.dpi ?? []), ...(page.now ? [page.now.dpi] : [])])].sort((a, b) => a - b).map(v => ({ value: v, text: String(v) })); value: page.now?.dpi; onChosen: v => page.like("dpi", v) }
-                       Field { width: 62; implicitHeight: 28; hint: "dpi"; validator: IntValidator { bottom: 1; top: 9999 } onAccepted: t => { if (t && page.setDpi(t)) text = "" } } }
+                       Field { want: 62; implicitHeight: 28; hint: "dpi"; validator: IntValidator { bottom: 1; top: 9999 } onAccepted: t => { if (t && page.setDpi(t)) text = "" } } }
                 Line { text: "Source"; visible: (page.can?.sources ?? []).length > 1; Choices { options: (page.can?.sources ?? []).map(v => ({ value: v, text: ({ Flatbed: "Glass", ADF: "Feeder", "ADF Duplex": "Feeder, both sides" })[v] ?? v })); value: page.now?.source; onChosen: v => page.like("source", v) } }
                 Item { width: 1; height: 8 }
                 Row {
@@ -172,7 +172,7 @@ Page {
             },
             Row {
                 spacing: 8
-                Field { id: title; width: 280; hint: "Scan " + Qt.formatDate(new Date(), "yyyy-MM-dd"); onAccepted: asPdf.clicked() }
+                Field { id: title; want: 280; hint: "Scan " + Qt.formatDate(new Date(), "yyyy-MM-dd"); onAccepted: asPdf.clicked() }
                 Button { id: asPdf; anchors.verticalCenter: title.verticalCenter; filled: true; color: Theme.accent; ink: Theme.onAccent; enabled: !page.working && !page.scanning; text: page.working ? "…" : "Save as PDF"; onClicked: page.run(["save", "pdf", title.text], text => { page.saved = text; title.text = "" }) }
                 Button { anchors.verticalCenter: title.verticalCenter; filled: true; enabled: !page.working && !page.scanning; text: page.pages.length > 1 ? "Save as images" : "Save as image"; onClicked: page.run(["save", "png", title.text], text => { page.saved = text; title.text = "" }) }
             }

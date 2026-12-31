@@ -29,6 +29,13 @@ Column {
             }
             Label { visible: text !== ""; x: 32; width: parent.width - 32; height: 24; color: Theme.fgDim; font.pixelSize: Theme.smallPx; elide: Text.ElideRight; text: device.d.needs ? "Needs a package:  sudo pacman -S " + device.d.needs : device.several ? "" : device.space(device.d.parts[0]) }
             function space(p) { return !p?.size ? "" : p.locked ? System.size(p.size) + ", locked" : p.free !== undefined ? System.size(p.free) + " free of " + System.size(p.size) : System.size(p.size) }
+            Column {      // more than files, for an Android phone
+                visible: device.d.kind === "phone" && Phone.phone !== null
+                x: 32; width: parent.width - 32; topPadding: 4; bottomPadding: 8; spacing: 8
+                PhoneControls { onPicked: what => { const phone = Phone; if (what !== "photos") Drops.close(); phone.act(what) } }
+                Label { visible: Phone.busy === "" && (Phone.error || Phone.status) !== ""; width: parent.width; wrapMode: Text.Wrap; text: Phone.error || Phone.status; color: Phone.error ? Theme.urgent : Theme.fgDim; font.pixelSize: Theme.smallPx }
+                Button { filled: true; text: Phone.debug ? "Phone settings" : "Screen, camera and more"; onClicked: { Drops.close(); Settings.show("Phone") } }
+            }
             Repeater {
                 model: device.several ? device.d.parts.map(p => p.id) : []
                 Item {

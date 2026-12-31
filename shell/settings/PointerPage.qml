@@ -11,7 +11,7 @@ Page {
         property real now: 0
         property Sender sender: Sender { command: v => [Run.root + "/bin/pointer", speed.kind, ...v] }
         tip: "From -1, slow, to 1, fast"
-        Field { width: 70; implicitHeight: 28; hint: (Math.round(slider.shown * 100) / 100).toString()
+        Field { want: 70; implicitHeight: 28; hint: (Math.round(slider.shown * 100) / 100).toString()
                 onAccepted: t => { const v = parseFloat(t.replace(",", ".")); if (!isNaN(v)) speed.sender.send([String(Math.max(-1, Math.min(1, v))), "keep"]); text = "" } }
         below: Slider { id: slider; wheel: false; width: parent.width; from: -1; to: 1; step: 0.05; jump: 0.1; value: speed.now
                         onMoved: v => speed.sender.send([v.toFixed(2)]); onReleased: v => speed.sender.send([v.toFixed(2), "keep"]) }

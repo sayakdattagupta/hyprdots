@@ -42,10 +42,10 @@ all shortcuts are in [keys](keys.md).
 - click the clock for the calendar, right click shows the date with seconds
 - click the volume for the sound menu, middle click mutes, right click opens the mixer, scrolling changes the volume
 - click the wi-fi name to switch, join or forget networks, and the bluetooth symbol to connect, pair or forget devices. a right click on either opens its page in the settings. everything else about them is in the settings
-- a phone, usb stick or drive that is plugged in shows up as a symbol left of the rest. click it to open its files in thunar or to eject it. on an android phone, unlock it and choose file transfer first
+- a phone, usb stick or drive that is plugged in shows up as a symbol left of the rest. click it to open its files in thunar or to eject it. on an android phone, unlock it and choose file transfer first. there is [more it can do](#phone)
 - a low battery tells you at 20, 10 and 5 percent. the last one stays until you plug it in, at 2 percent the laptop switches off
 - click the battery for quick settings: brightness, night light, power preset, refresh rate, keyboard light and keep awake
-- click the bell for new notifications and do not disturb. the ones about a screenshot or a recording can still open the file. clearing them there only puts them away, the [history](#history) keeps them
+- click the bell for new notifications and do not disturb. the ones about a screenshot or a recording can still open the file. a click on one about something copied (a screenshot, text, a colour) copies it again. they are grouped by app: a click on the name collapses it, `clear` beside it puts away all of that app. clearing them there only puts them away, the [history](#history) keeps them
 - signs appear next to the volume while a program uses the **camera** or the **microphone**, while the **screen is shared**, and while a **recording** runs. click one to see which program it is, or to stop the recording
 
 ## search
@@ -88,7 +88,7 @@ everything can be used without a mouse. the first arrow key shows a frame around
 
 ## screenshots and recording
 
-- `print` or `mod+shift+s`: drag an area or click a window. the picture is copied and saved in `~/Pictures/Screenshots`, the notification offers to view it, draw on it or delete it
+- `print` or `mod+shift+s`: drag an area or click a window. the picture is copied and saved in `~/Pictures/Screenshots` (copying can be switched off in the settings under `history`, `clipboard`), the notification offers to view it, draw on it or delete it
 - `mod+shift+v` starts and stops recording the screen with sound, saved in `~/Videos/Recordings`
 - `mod+shift+a` opens the capture panel: picture or video, of the screen, a window, an area or the webcam, with the laptop sound, the microphone, both or neither. the webcam can also go in the corner of any other recording. it remembers the last choice. arrows and `enter` are enough, or the letters `p` `v` (picture, video), `s` `w` `a` `b` (screen, window, area, webcam), `l` `m` (laptop sound, microphone), `f` (webcam in the corner), `d` (draw) and `c` (pick a colour)
 - a recorded window is recorded wherever it is, also when it is covered or on another workspace. closing it ends the recording
@@ -96,10 +96,16 @@ everything can be used without a mouse. the first arrow key shows a frame around
 
 ## text from the screen
 
-- `mod+shift+o`, then drag over any text, also in pictures and videos: it is on the clipboard. or click a window for all of it
-- also as "text" in the capture panel (`mod+shift+a`), there with the keyboard too, and as a button after every screenshot
-- the picture is not sent anywhere. `l`, `1` and `I` can get mixed up, so check commands before you run them
-- **qr codes** too: drag around one and what it says is copied, a link can be opened from the notification. from a wi-fi code only the password is copied, and it stays out of the clipboard history
+`mod+shift+o` freezes the screen and puts a box around every word it can read, also in pictures and videos. qr codes get a frame.
+- drag from one word to another to select everything between them, like in a text editor. a click adds a word or takes it away, `shift` and a click takes everything up to there
+- drag from an empty place to draw a large box: all text in it is selected. its edges can be moved afterwards. with `ctrl` it can begin on a word too
+- the panel at the bottom shows what will be copied, `enter` copies it. without a choice it copies everything
+- with the keyboard: arrows go from word to word, with `shift` they take more, `a` is all, `tab` the qr code, `escape` clears the choice and then closes
+- a **qr code** shows what it says before anything happens. a link can be opened with `o`. from a wi-fi code only the password is copied, and it stays out of the clipboard history
+- after a **screenshot**, the button "copy text" opens the same for the picture. if there is a qr code in it, there is a button for that too
+- also as "text" in the capture panel (`mod+shift+a`)
+- the layout of code and terminals is kept. `l`, `1` and `I` can get mixed up, so check commands before you run them
+- the picture is not sent anywhere
 - another language: install `tesseract-data-jpn`, `-hin`, `-ben` and so on, then the capture panel lets you choose
 
 ## calendar
@@ -175,6 +181,30 @@ in the settings under `devices`:
 - **connected** shows what is plugged in or connected: drives and phones (open and eject them here too), usb devices, bluetooth devices, external screens, and what is built in
 - **webcam** shows the picture of your camera, to see how you look before a call. choose the camera and the resolution, `mirrored` flips it like a mirror. it also shows the real frame rate, which drops in a dark room. nothing is recorded, and the camera switches off when you leave the page or after five minutes
 
+## phone
+
+for android phones on a usb cable, from the phone symbol in the bar, the settings under `devices`, `phone`, or the search ("phone screen", "import photos"). nothing starts by itself when a phone is plugged in.
+
+without any preparation:
+- **files**: unlock the phone and choose file transfer on it
+- **import photos** copies new photos and videos from the camera folder to `~/Pictures/Phone`, by month. what was copied once is not copied again, even if you deleted it here
+- **keyboard and mouse**: this laptop's keys and pointer control the phone. the left `alt` gives the mouse back
+
+with usb debugging, a switch in the developer options of the phone. the settings show how to get there, and the phone asks once whether this laptop is allowed:
+- **screen** in a window, with mouse and keyboard. what you copy on one side is there on the other, a file dropped on the window lands in the phone's downloads. `alt+h` is home, `alt+b` back, `alt+s` the open apps, `alt+f` fullscreen
+- **open an app** in a window of its own, while the phone shows something else
+- **camera** in a window (android 12), front or back. `alt+up` and `alt+down` zoom, `alt+t` is the light. in a video call, share this window
+- **microphone** (android 11): choose "phone microphone" in the call. **sound** plays the phone on the laptop
+- **record** and **screenshot** of the phone's screen, saved next to those of the laptop
+- **webcam mode**, only shown if the phone has one (android 14 at the earliest): programs then see a normal webcam. it may also be in the phone's own usb options, without usb debugging
+
+good to know:
+- while the camera, the microphone or a recording of the phone is on, the bar shows it, and a click there can stop it
+- usb debugging lets an allowed computer control the whole phone. only allow your own, and switch it off if you do not need it. some banking apps refuse to work while it is on
+- the connection for it (adb) only runs while something uses it
+- protected videos stay black, and some apps do not let their sound out
+- in a terminal: `~/.config/hyprdots/bin/phone`
+
 ## printing and scanning
 
 in the settings under `devices`, or "printers" and "scan a document" in the launcher. rest the pointer on the name of a setting for an explanation:
@@ -190,6 +220,7 @@ in the settings under `devices`, or "printers" and "scan a document" in the laun
 in the settings under `history`, also from the notification list and the clipboard menu:
 - **notifications** and **clipboard**, by day, with the time and what kind it is: messages, web, system, or text, links, pictures. the search looks through all of the text (for the clipboard, the first 5000 letters of each)
 - a click shows the whole text or picture. copied things can be copied again, links and files opened
+- notifications can be grouped by app instead of by day. a click on an app shows or hides its notifications, `delete` beside it removes all of them
 - to delete: the x or the `delete` key for one, tick several, or everything at once. `delete older than` clears out old ones now, `delete automatically after` does it by itself, after a month unless you change it
 - the last 1000 notifications and 500 copied things are kept at most. both are only on this laptop, not encrypted and not in the backup
 - what was copied before the times were recorded only says "before", and copies over 5 MB are not kept

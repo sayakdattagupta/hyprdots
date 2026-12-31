@@ -142,7 +142,7 @@ Page {
     }
     Setting {
         title: "Cloud address"; words: "google drive dropbox onedrive upload website"; tip: "\"Open cloud\" opens it in the browser, for uploading the file yourself"
-        Field { width: 300; implicitHeight: 30; hint: "drive.google.com"; text: page.s.cloud ?? ""; onAccepted: t => BackupState.set("cloud", t) }
+        Field { want: 300; implicitHeight: 30; hint: "drive.google.com"; text: page.s.cloud ?? ""; onAccepted: t => BackupState.set("cloud", t) }
     }
     Setting {
         id: restoring

@@ -3,4 +3,4 @@
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
 color=$(hyprpicker --format hex --no-fancy 2>/dev/null) && [[ $color =~ ^#[0-9a-fA-F]{6}$ ]] || exit 0
 printf %s "${color,,}" | wl-copy
-say "${color,,}" color "Copied"
+notify-send -a hyprdots -h string:x-canonical-private-synchronous:color -h "string:x-hyprdots-copy:${color,,}" "${color,,}" "Copied"

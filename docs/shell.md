@@ -172,7 +172,9 @@ the first comment of each file, so you find the right one.
 | `Overlay.qml` | a box in the middle of the focused screen. Escape or a click beside it closes it |
 | `Panel.qml` | the box every menu, dropdown and notification is drawn in: background, line, shadow and how it moves |
 | `Pick.qml` | a setting with its choices folded away. options: [{ value, text }] |
+| `Phone.qml` | what can be done with an Android phone on the cable. bin/phone does the work |
 | `Privacy.qml` | who is using the microphone, the camera and the screen right now |
+| `Room.qml` | how wide something may get, so that buttons and choices fit into narrow windows |
 | `Rotate.qml` | another wallpaper after a while |
 | `Run.qml` | starts programs through Hyprland, so they are not children of the shell and survive its restart |
 | `Sender.qml` | for sliders: runs one command at a time, always with the newest value, so dragging never lags behind |
@@ -229,6 +231,7 @@ the first comment of each file, so you find the right one.
 | `Notes.qml` | notifications that were not put away yet |
 | `PairWindow.qml` | the code while a Bluetooth device is being paired. When the other device began, the keyboard is left alone: nobody should say yes by typing |
 | `Pairing.qml` | connects and pairs. Lives longer than the dropdown |
+| `PhoneControls.qml` | what can be done with the phone, for the bar and the settings |
 | `PluggedList.qml` | what is plugged in: a click opens its files |
 | `Portal.qml` | networks that want a login on a web page, in a hostel or hotel. NetworkManager finds out, bin/portal opens the page |
 | `PrivacyList.qml` | what the indicators in the bar stand for |
@@ -249,6 +252,7 @@ the first comment of each file, so you find the right one.
 | `MenuRow.qml` | one line of a menu, see MenuWindow for what it can show. { head: "Files" } is a heading |
 | `MenuWindow.qml` | a list to pick from, opened with `present({ name, prompt, rows() })`. what a row can have is at the top of the file |
 | `Menus.qml` | launcher, window switcher and power menu: all of them are lists in the same window |
+| `TextPicker.qml` | text and QR codes on the screen or in a picture, to choose from before anything is copied |
 | `Training.qml` | what can be asked in the keyboard training, and how well it went so far |
 | `TrainingPanel.qml` | the training itself: questions, and a board for moving |
 | `SearchPanel.qml` | one search for programs, files, windows, the scratchpad and the clipboard, and it calculates. bin/search does files and sums |
@@ -298,6 +302,7 @@ the first comment of each file, so you find the right one.
 | `Page.qml` | a page. shown when `Settings.page` is its name, or when the search finds something on it |
 | `PastList.qml` | a history that can be searched, sorted out and deleted. Used for notifications and for the clipboard |
 | `PastNoticesPage.qml` | the notification history |
+| `PhonePage.qml` | the phone: what to do with it, USB debugging, quality and camera |
 | `PlanCard.qml` | what going back would change, before anything happens |
 | `PointerPage.qml` | touchpad and mouse |
 | `PointsPage.qml` | lists of package versions to go back to |

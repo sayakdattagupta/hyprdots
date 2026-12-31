@@ -13,7 +13,7 @@ Singleton {
     readonly property var groups: [
         { name: "System", icon: "overview", pages: ["Overview", "Disk space", "Drives", "Date and time"] },
         { name: "Network", icon: "network", pages: ["Wi-Fi", "Hotspot and tethering", "Firewall and VPN"] },
-        { name: "Devices", icon: "devices", pages: ["Connected", "Bluetooth", "Printing", "Scanning", "Webcam"] },
+        { name: "Devices", icon: "devices", pages: ["Connected", "Bluetooth", "Phone", "Printing", "Scanning", "Webcam"] },
         { name: "Screen", icon: "screen", pages: ["Screen"] }, { name: "Sound", icon: "sound", pages: ["Sound"] },
         { name: "History", icon: "history", pages: ["Notifications", "Clipboard", "Do not disturb"] },
         { name: "Programs", icon: "programs", pages: ["Default programs", "Startup"] },
@@ -34,10 +34,13 @@ Singleton {
     IpcHandler {   // for the launcher: qs ipc call settings open Scanning
         target: "settings"
         function open(name: string): void { if (root.there(name)) root.show(name) }
+        function spills(): string { root.measured = ""; root.measure(); return root.measured }     // see SettingsWindow
     }
     property var tipAt: null           // the title under the pointer, and what to say about it
     property string tip: ""
     function point(item: var, text: string): void { tipAt = item; if (item) tip = text }
+    signal measure()
+    property string measured: ""
     signal unfolded(var item)          // something opened further down: scroll until it can be seen
     property string wanted: ""         // the setting to scroll to
     function reveal(name: string, title: string): void { wanted = ""; show(name); wanted = title }

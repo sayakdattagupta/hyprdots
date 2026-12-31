@@ -36,7 +36,7 @@ Column {
                                                   value: one.saved.mode ?? "preferred"; onChosen: v => root.set(one.modelData.desc, "mode", v) } },
                 Line { text: "Scale"
                        Choices { options: ["auto", "1", "1.25", "1.5", "2"].map(o => ({ value: o, text: o === "auto" ? "Auto" : o })); value: one.saved.scale ?? "auto"; onChosen: v => root.set(one.modelData.desc, "scale", v) }
-                       Field { width: 62; implicitHeight: 28; hint: "1.6"; onAccepted: t => { if (t) root.set(one.modelData.desc, "scale", t.replace(",", ".")); text = "" } } },
+                       Field { want: 62; implicitHeight: 28; hint: "1.6"; onAccepted: t => { if (t) root.set(one.modelData.desc, "scale", t.replace(",", ".")); text = "" } } },
                 Label { visible: root.error !== ""; text: root.error; color: Theme.urgent }
             ]
         }

@@ -11,7 +11,8 @@ Item {
     property bool stretch: false   // text on the left, as wide as the row
     readonly property bool hovered: area.containsMouse
     signal clicked()
-    implicitWidth: label.implicitWidth + (filled ? 24 : 12); implicitHeight: 28
+    readonly property real want: label.implicitWidth + (filled ? 24 : 12)
+    implicitWidth: Math.min(want, stretch ? 100000 : Room.of(root)); implicitHeight: 28
     opacity: enabled ? 1 : 0.4
     Rectangle {
         anchors { fill: parent; leftMargin: root.stretch && !root.filled ? -8 : 0; rightMargin: anchors.leftMargin }
@@ -23,7 +24,7 @@ Item {
         id: label
         anchors { left: root.stretch ? parent.left : undefined; right: root.stretch ? parent.right : undefined
                   leftMargin: root.filled ? 8 : 0; rightMargin: root.filled ? 8 : 0; horizontalCenter: root.stretch ? undefined : parent.horizontalCenter }
-        height: parent.height; text: root.text; color: root.ink; elide: Text.ElideRight
+        width: root.stretch ? undefined : Math.min(implicitWidth, root.width); height: parent.height; text: root.text; color: root.ink; elide: Text.ElideRight
     }
     MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.clicked() }
 }

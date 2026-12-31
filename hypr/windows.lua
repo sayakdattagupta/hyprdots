@@ -20,6 +20,7 @@ dialog("mixer", { class = "^(org\\.pulseaudio\\.)?[Pp]avucontrol$" }, { 720, 480
 dialog("network-editor", { class = "^(nm-connection-editor|nm-applet)$" })
 dialog("settings", { title = "^hyprdots settings$" }, { 1020, 720 })
 dialog("task", { class = "^hyprdots-task$" }, { 900, 560 })
+dialog("phone", { class = "^(scrcpy|com\\.genymobile\\.scrcpy)$" })      -- the screen or camera of a phone
 dialog("calendar", { title = "^hyprdots calendar$" }, { 1100, 760 })
 dialog("files-small", { class = "^([Tt]hunar|xarchiver)$", title = "^(File Operation Progress|Rename.*|.*- Properties|Create.*|Extract.*|Confirm.*|Attention.*)$" })
 dialog("portal", { class = "^xdg-desktop-portal-gtk$" }, { 720, 480 })

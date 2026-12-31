@@ -96,6 +96,7 @@ Singleton {
     }
     // --- one search for everything
     SearchPanel { id: searching }
+    TextPicker {}
     // --- clipboard
     property var clips: []
     function clipboard(): void {

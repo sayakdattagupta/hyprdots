@@ -20,7 +20,7 @@ Column {
     spacing: 8
     function grab() { find.grab() }
     Component.onCompleted: Qt.callLater(() => { if (typeof find?.grab === "function") { find.grab(); Settings.unfolded(root) } })      // it may be closed again by then
-    Field { id: find; width: 300; hint: root.hint; onEdited: t => root.typed = t; onAccepted: if (root.list.length) root.chosen(root.list[0].value) }
+    Field { id: find; want: 300; hint: root.hint; onEdited: t => root.typed = t; onAccepted: if (root.list.length) root.chosen(root.list[0].value) }
     ListView {
         width: parent.width; height: Math.min(contentHeight, 240); clip: true; boundsBehavior: Flickable.StopAtBounds
         model: root.list

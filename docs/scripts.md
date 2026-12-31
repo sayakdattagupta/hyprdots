@@ -375,9 +375,11 @@ the shell starts it for as long as something is being paired. its lines: `{"ask"
 ### shot
 
 ```
-usage: shot [pick | choose | window | screen] [draw | text] [at=<x>,<y> <w>x<h> | at=<address of a window>]
-  pick: drag an area, or click a window. choose: click a window. window: the one in use. The picture is copied and saved
+usage: shot [pick | choose | window | screen] [draw | text] [at=<x>,<y> <w>x<h> | at=<address of a window>] | shot live [<picture>] | shot done <picture>
+  pick: drag an area, or click a window. choose: click a window. window: the one in use. The picture is saved, and copied unless SHOT_COPY is off
   text: only the text in it is copied, or what a QR code says. Nothing is saved
+  live: choose text and QR codes on the screen or in a picture, before anything is copied
+  done: only the last part, for a picture from somewhere else, like the phone
 ```
 
 `grim`, `slurp`, `satty`
@@ -403,6 +405,8 @@ is that window, once. Everything else gets the normal question
 
 ```
 usage: read-text <picture>          prints the text in it. Everything stays on this computer
+       read-text words <picture> [<x>,<y> <w>x<h>]   where each word is, and each QR code, as JSON. Of all of it or an area
+       read-text join              puts some of these words back together, as they were laid out. They come over stdin
        read-text languages          the installed ones as JSON, and which one is used
        read-text language <code>    use this one from now on. English is always read along with it
 More languages: install tesseract-data-<code>, for example jpn, hin or ben.
@@ -421,7 +425,7 @@ click anywhere, the colour is copied as #rrggbb
 ### clip
 
 ```
-usage: clip <watch | json | history | show <id> | copy <id> | text <text> | delete <id>... | older <days> | wipe>
+usage: clip <watch | json | history | show <id> | copy <id> | text <text> | picture <file> | delete <id>... | older <days> | wipe>
 Clipboard history. What a password manager marks as secret is never stored.
 cliphist does not know when something was copied, that is kept in a file next to its database: id, seconds, and a ~ if it was there before
 ```
@@ -471,6 +475,22 @@ It asks gvfs, like the file manager does, so both always agree
 ```
 
 talks to gvfs, which handles phones (gvfs-mtp, gvfs-afc) and usb drives (udisks)
+
+### phone
+
+```
+usage: phone json                     the phone that is plugged in, what it can do and what runs with it
+       phone connect                  asks on the phone for permission, and reads what it can do
+       phone start <what> [<app>]     screen, app, camera, mic, sound, record, input. stop <what> ends it, stop all ends everything
+       phone apps                     what is installed on it
+       phone shot                     a picture of its screen
+       phone photos                   copies new photos to Pictures/Phone, no USB debugging needed
+       phone webcam <on | off>        its own webcam mode, if it has one
+       phone set <name> <value>       how the screen and the camera are shown
+scrcpy does most of it. adb only runs while something needs it, because every program could use it too
+```
+
+`scrcpy`, `adb`. whether a phone is there and usb debugging is on comes from `/sys/bus/usb/devices`, so looking does not contact the phone. each use is a service of its own, `hyprdots-phone-<what>`, what it wrote is in `$XDG_RUNTIME_DIR/hyprdots/phone-<what>.log`. for tests, `HYPRDOTS_USB` is another folder to look in
 
 ### devices
 

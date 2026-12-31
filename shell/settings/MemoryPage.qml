@@ -34,7 +34,7 @@ Page {
             },
             Grid {
                 id: grid
-                width: parent.width; columns: 4; spacing: 8
+                width: parent.width; columns: width < 440 ? 2 : 4; spacing: 8
                 Repeater {
                     model: page.options
                     Rectangle {
@@ -42,7 +42,7 @@ Page {
                         required property var modelData
                         readonly property bool now: modelData.mb === page.next
                         readonly property bool on: page.want === -2 ? now : page.want === modelData.id
-                        width: Math.floor((grid.width - 24) / 4); height: 62
+                        width: Math.floor((grid.width - 8 * (grid.columns - 1)) / grid.columns); height: 62
                         radius: Theme.radiusSmall
                         color: on ? Theme.accent : area.containsMouse ? Theme.hover : Theme.alpha(Theme.overlay, 0.45)
                         border { width: now && !on ? 1 : 0; color: Theme.accent }

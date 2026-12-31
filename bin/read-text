@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """usage: read-text <picture>          prints the text in it. Everything stays on this computer
+       read-text words <picture> [<x>,<y> <w>x<h>]   where each word is, and each QR code, as JSON. Of all of it or an area
+       read-text join              puts some of these words back together, as they were laid out. They come over stdin
        read-text languages          the installed ones as JSON, and which one is used
        read-text language <code>    use this one from now on. English is always read along with it
 More languages: install tesseract-data-<code>, for example jpn, hin or ben."""
 import json, os, re, statistics, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+from xml.etree import ElementTree
 
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "hyprdots", "read-language")
 NAMES = {"eng": "English", "jpn": "Japanese", "jpn_vert": "Japanese, vertical", "hin": "Hindi", "ben": "Bengali", "chi_sim": "Chinese", "chi_tra": "Chinese, traditional", "kor": "Korean", "deu": "German",
@@ -34,13 +38,13 @@ def chosen(there):
     return code if code in there else there[0] if there else ""
 
 
-def prepare(picture, to):
+def prepare(picture, to, area="", most=6000000):
     """black on white, twice as large and with some room around it, that is what tesseract reads best"""
     def filtered(filters, *more):
-        return subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", picture, "-vf", filters, "-frames:v", "1", *more], capture_output=True, check=True).stdout
+        return subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", picture, "-vf", area + filters, "-frames:v", "1", *more], capture_output=True, check=True).stdout
     dark = filtered("scale=1:1:flags=area,format=gray", "-f", "rawvideo", "-")[0] < 110
     # a large picture has large letters, or takes too long
-    filtered(("format=gray," + ("negate," if dark else "")) + "scale='if(lt(iw*ih,6000000),iw*2,iw)':-1:flags=lanczos,pad=iw+60:ih+60:30:30:color=white", to)
+    filtered(("format=gray," + ("negate," if dark else "")) + "scale='if(lt(iw*ih," + str(most) + "),iw*2,iw)':-1:flags=lanczos,pad=iw+60:ih+60:30:30:color=white", to)
 
 
 def lines_of(tsv):
@@ -59,13 +63,13 @@ def lines_of(tsv):
     return lines
 
 
-def assemble(lines):
+def assemble(lines, layout=True):
     """the text again, with empty lines between paragraphs. Where all letters are equally wide, as in code, the indents and columns too"""
     if not lines:
         return ""
     widths = [w[2] / len(w[4]) for l in lines for w in l["words"] if len(w[4]) > 3] or [w[2] / len(w[4]) for l in lines for w in l["words"]]
     wide = statistics.median(widths)
-    code = len(widths) > 3 and statistics.median(abs(w - wide) for w in widths) < 0.035 * wide
+    code = layout and len(widths) > 3 and statistics.median(abs(w - wide) for w in widths) < 0.035 * wide
     if code:      # from the start of one word to the next, more exact than the words themselves
         steps = [(b[0] - a[0]) / (len(a[4]) + 1) for l in lines for a, b in zip(l["words"], l["words"][1:]) if b[0] - a[0] - a[2] < 2 * wide]
         wide = statistics.median(steps) if steps else wide
@@ -91,6 +95,108 @@ def assemble(lines):
     return "\n".join(out)
 
 
+def look(picture, area, language):
+    """tesseract's list of words, and what the numbers in it have to be divided by"""
+    size = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", picture], capture_output=True, text=True).stdout.strip().split(",")
+    if len(size) < 2 or not size[0].isdigit():
+        sys.exit("This picture cannot be read")
+    width, height = int(size[0]), int(size[1])
+    x, y, w, h = area or (0, 0, width, height)
+    x, y = min(x, width - 1), min(y, height - 1)
+    w, h = max(1, min(w, width - x)), max(1, min(h, height - y))
+    most = 2500000      # a whole screen is quick this way, an area gets the larger letters
+    with tempfile.TemporaryDirectory() as folder:
+        try:
+            prepare(picture, folder + "/ready.pgm", f"crop={w}:{h}:{x}:{y}," if area else "", most)
+        except (subprocess.CalledProcessError, IndexError):
+            sys.exit("This picture cannot be read")
+        out = subprocess.run(["tesseract", folder + "/ready.pgm", "-", "-l", language, "--psm", "3", "-c", "tessedit_create_tsv=1", "-c", "tessedit_create_txt=0"], capture_output=True, text=True).stdout
+    by, words, line, last = 2 if w * h < most else 1, [], -1, None
+    for row in out.splitlines()[1:]:
+        c = row.split("\t")
+        if len(c) < 12 or c[0] != "5" or not c[11].strip():
+            continue
+        if float(c[10]) < (30 if re.search(r"\w\w", c[11]) else 60):      # symbols and pictures that look like letters
+            continue
+        if c[1:5] != last:
+            line, last = line + 1, c[1:5]
+        a, b, p, q = map(int, c[6:10])
+        words.append({"x": x + (a - 30) / by, "y": y + (b - 30) / by, "w": p / by, "h": q / by, "text": c[11].strip(), "line": line, "block": int(c[2])})
+    columns(words)
+    return {"width": width, "height": height, "words": words}
+
+
+def columns(words):
+    """numbers the parts of the picture that belong together, like a list at the side and the text beside it. A line with a wide gap is in several"""
+    if not words:
+        return
+    tall = statistics.median(w["h"] for w in words)
+    pieces = []
+    for w in words:
+        last = pieces[-1] if pieces else None
+        if last and last["line"] == w["line"] and 0 <= w["x"] - last["r"] < 1.8 * tall:
+            last["r"], last["t"], last["b"] = w["x"] + w["w"], min(last["t"], w["y"]), max(last["b"], w["y"] + w["h"])
+            last["words"].append(w)
+        else:
+            pieces.append({"line": w["line"], "l": w["x"], "r": w["x"] + w["w"], "t": w["y"], "b": w["y"] + w["h"], "words": [w]})
+    pieces.sort(key=lambda p: p["t"])
+    of = list(range(len(pieces)))
+    def root(i):
+        while of[i] != i:
+            i = of[i]
+        return i
+    for i, p in enumerate(pieces):
+        for j in range(i + 1, len(pieces)):
+            q = pieces[j]
+            if q["t"] - p["b"] > 2.6 * tall:
+                break
+            if min(p["r"], q["r"]) > max(p["l"], q["l"]):
+                of[root(j)] = root(i)
+    for i, p in enumerate(pieces):
+        for w in p["words"]:
+            w["part"] = root(i)
+
+
+def codes(picture):
+    """every QR code and its place. Small and light ones are tried too when there is none"""
+    def read(path, by):
+        try:
+            out = subprocess.run(["zbarimg", "-q", "--nodbus", "--xml", "--polygon", "-Sdisable", "-Sqrcode.enable", path], capture_output=True, text=True).stdout
+            found = ElementTree.fromstring(re.sub(r" xmlns='[^']*'", "", out)) if out.strip() else []
+        except (OSError, ElementTree.ParseError):
+            return []
+        list_ = []
+        for s in found.iter("symbol") if out.strip() else []:
+            points = [(int(a), int(b)) for a, b in re.findall(r"([+-]\d+),([+-]\d+)", s.find("polygon").get("points", "") if s.find("polygon") is not None else "")]
+            if points and s.findtext("data"):
+                xs, ys = [p[0] / by for p in points], [p[1] / by for p in points]
+                list_.append({"x": min(xs), "y": min(ys), "w": max(xs) - min(xs), "h": max(ys) - min(ys), "text": s.findtext("data")})
+        return list_
+    found = read(picture, 1)
+    with tempfile.TemporaryDirectory() as folder:
+        for change, by in (() if found else (("negate,scale=iw*2:-1:flags=neighbor", 2), ("scale=iw*3:-1:flags=neighbor", 3))):
+            if subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", picture, "-vf", change, "-frames:v", "1", folder + "/code.pgm"], capture_output=True).returncode == 0:
+                found = found or read(folder + "/code.pgm", by)
+    return found
+
+
+def join(words):
+    """like assemble, but only the chosen ones"""
+    lines, last = [], None
+    for w in words:
+        if (w["line"], w["block"]) != last:
+            last = (w["line"], w["block"])
+            lines.append({"block": w["block"], "words": []})
+        lines[-1]["words"].append((w["x"], w["y"], w["w"], w["h"], w["text"]))
+    for l in lines:
+        l["left"], l["top"], l["bottom"] = l["words"][0][0], min(w[1] for w in l["words"]), max(w[1] + w[3] for w in l["words"])
+    # on a whole screen there are buttons and lists in such letters too. In code and terminals the lines are evenly apart
+    tops = sorted(l["top"] + l["bottom"] for l in lines)
+    steps = [(b - a) / 2 for a, b in zip(tops, tops[1:]) if b - a > 0.8 * (lines[0]["bottom"] - lines[0]["top"])]
+    even = bool(steps) and all(abs(s / min(steps) - round(s / min(steps))) < 0.17 for s in steps) and min(steps) < 1.9 * statistics.median(l["bottom"] - l["top"] for l in lines)
+    return assemble(lines, even)
+
+
 def main(args):
     if not args or args[0] in ("-h", "--help"):
         sys.exit(__doc__)
@@ -103,12 +209,26 @@ def main(args):
         os.makedirs(os.path.dirname(STATE), exist_ok=True)
         with open(STATE, "w") as f:
             f.write(args[1] + "\n")
+    elif args[0] == "join":
+        try:
+            print(join(json.load(sys.stdin)))
+        except (ValueError, KeyError, TypeError):
+            sys.exit("These are no words")
     else:
         if not there:
             sys.exit("Install tesseract-data-eng first")
         language = chosen(there)
+        if args[0] == "words":
+            area = re.fullmatch(r"(\d+),(\d+) (\d+)x(\d+)", args[2]) if len(args) == 3 else None
+            if not 2 <= len(args) <= 3 or len(args) == 3 and not area:
+                sys.exit(__doc__)
+            with ThreadPoolExecutor(2) as pool:
+                signs = None if area else pool.submit(codes, args[1])
+                found = look(args[1], tuple(map(int, area.groups())) if area else None, language if language == "eng" or "eng" not in there else language + "+eng")
+                print(json.dumps({**found, "codes": signs.result() if signs else []}, ensure_ascii=False))
+            return
         with tempfile.TemporaryDirectory() as folder:
-            ready = folder + "/ready.png"
+            ready = folder + "/ready.pgm"
             try:
                 prepare(args[0], ready)
             except (subprocess.CalledProcessError, IndexError):

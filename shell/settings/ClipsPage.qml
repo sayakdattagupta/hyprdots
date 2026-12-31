@@ -10,6 +10,8 @@ Page {
     onWatchingChanged: count(watching)
     Component.onCompleted: count(watching)
     Component.onDestruction: count(false)
+    Setting { title: "Copy screenshots automatically"; tip: "When it is off, they are only saved. The notification has a button for copying"; words: "clipboard screenshot auto copy picture"
+              Toggle { on: Theme.t.shot_copy ?? true; onToggled: on => Run.job(["theme-set", "SHOT_COPY", on ? "on" : "off"], "", (ok, text) => Clips.error = ok ? "" : text.trim()) } }
     Setting { title: "Delete automatically after"; words: "clipboard history keep old clear"; KeepFor { value: Clips.days; onChosen: v => Clips.days = v } }
     Setting {
         title: "Delete older than"; words: "clipboard history clean clear remove"

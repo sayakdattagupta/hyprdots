@@ -47,7 +47,7 @@ Page {
                 }
                 Row {
                     spacing: 8; topPadding: 4
-                    Field { id: port; width: 260; hint: "Port or service"; onAccepted: add.clicked() }
+                    Field { id: port; want: 260; hint: "Port or service"; onAccepted: add.clicked() }
                     Button { id: add; filled: true; anchors.verticalCenter: port.verticalCenter; text: NetState.busy === "add" ? "…" : "Allow"
                              onClicked: { const t = port.text.trim().toLowerCase(); if (t) NetState.run("firewall", "add", ["network", "allow", t], "", () => port.text = "") } }
                 }
@@ -87,7 +87,7 @@ Page {
             },
             Row {
                 spacing: 8; visible: dns.now === "own"
-                Field { id: own; width: 360; hint: "Server addresses"; text: NetState.net?.provider === "own" ? NetState.net.own : ""; onAccepted: useOwn.clicked() }
+                Field { id: own; want: 360; hint: "Server addresses"; text: NetState.net?.provider === "own" ? NetState.net.own : ""; onAccepted: useOwn.clicked() }
                 Button { id: useOwn; filled: true; anchors.verticalCenter: own.verticalCenter; text: "Use"; onClicked: if (own.text.trim()) dns.use("own", own.text.trim()) }
             },
             Wrong { card: "dns" },
@@ -143,8 +143,8 @@ Page {
                         }
                         Row {
                             visible: tunnel.modelData.type === "vpn"; spacing: 8
-                            Field { id: user; width: 180; hint: "User name"; text: tunnel.modelData.user; onAccepted: pass.grab() }
-                            Field { id: pass; width: 180; hint: "Password"; hidden: true; onAccepted: login.clicked() }
+                            Field { id: user; want: 180; hint: "User name"; text: tunnel.modelData.user; onAccepted: pass.grab() }
+                            Field { id: pass; want: 180; hint: "Password"; hidden: true; onAccepted: login.clicked() }
                             Button { id: login; filled: true; anchors.verticalCenter: pass.verticalCenter; text: "Log in"
                                      onClicked: { const p = pass.text; pass.text = ""; NetState.run("vpn", "vpn:" + tunnel.modelData.uuid, ["network", "vpn", "login", tunnel.modelData.uuid, user.text], p, null) } }
                         }
@@ -166,7 +166,7 @@ Page {
             },
             Row {
                 spacing: 8
-                Field { id: path; width: 360; hint: "~/Downloads/file.conf or .ovpn"; onAccepted: addFile.clicked() }
+                Field { id: path; want: 360; hint: "~/Downloads/file.conf or .ovpn"; onAccepted: addFile.clicked() }
                 Button { id: addFile; filled: true; anchors.verticalCenter: path.verticalCenter; text: "Add"; onClicked: { const t = path.text.trim(); if (t) NetState.run("vpn", "file", ["network", "vpn", "import", t], "", () => path.text = "") } }
             }
         ]

@@ -59,10 +59,10 @@ Page {
             Wrong { card: "hotspot" },
             Column {
                 width: parent.width; spacing: 2; visible: !hot.lacking; height: visible ? implicitHeight : 0
-                FormLine { text: "Name"; Field { id: ssid; width: 280; implicitHeight: 30; text: page.spot.name ?? ""; onAccepted: save.clicked() } }
+                FormLine { text: "Name"; Field { id: ssid; want: 280; implicitHeight: 30; text: page.spot.name ?? ""; onAccepted: save.clicked() } }
                 FormLine { text: "Password"
                        Button { filled: true; anchors.verticalCenter: pass.verticalCenter; text: pass.hidden ? "Show" : "Hide"; onClicked: pass.hidden = !pass.hidden }
-                       Field { id: pass; width: 280; implicitHeight: 30; hidden: true; hint: "Automatic"; text: page.spot.password ?? ""; onAccepted: save.clicked() } }
+                       Field { id: pass; want: 280; implicitHeight: 30; hidden: true; hint: "Automatic"; text: page.spot.password ?? ""; onAccepted: save.clicked() } }
                 FormLine { text: "Band"; visible: !page.spot.station   // next to a connection the channel is given
                        Choices { options: [{ value: "auto", text: "2.4 GHz" }, { value: "a", text: "5 GHz" }]; value: page.spot.band === "a" ? "a" : "auto"
                                  onChosen: v => page.run("hotspot", "save", ["hotspot", "set", page.spot.name, v], "", null) } }

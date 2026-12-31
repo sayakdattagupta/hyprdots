@@ -41,5 +41,14 @@ Column {
             onActed: audio.muted = !audio.muted
         }
     }
-    Status { text: Privacy.recording || Privacy.shared || Privacy.cameras.length || Privacy.mics.length ? "" : "Nothing any more" }
+    Repeater {
+        model: Phone.running.filter(w => w !== "input")
+        Line {
+            required property string modelData
+            glyph: Theme.ic.phone ?? ""; ink: Theme.fg
+            text: ({ screen: "Phone screen", app: "Phone app", camera: "Phone camera", mic: "Phone microphone", sound: "Phone sound", record: "Recording the phone" })[modelData] ?? ""
+            action: "Stop"; onActed: Phone.job(modelData, ["stop", modelData], null)
+        }
+    }
+    Status { text: Phone.running.length || Privacy.recording || Privacy.shared || Privacy.cameras.length || Privacy.mics.length ? "" : "Nothing any more" }
 }

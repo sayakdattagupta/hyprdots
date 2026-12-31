@@ -50,8 +50,8 @@ Page {
             width: parent.width; height: 34
             color: one.hit ? Theme.accent : "transparent"
             Behavior on color { ColorAnimation { duration: Theme.fade } }
-            Label { x: one.hit ? 8 : 0; height: parent.height; text: one.text; color: one.hit ? Theme.onAccent : Theme.fgDim }
-            Button { anchors { right: parent.right; verticalCenter: parent.verticalCenter } filled: true; text: (one.opened ? "▴ " : "▾ ") + (one.side ? page.sides.find(s => s.value === one.value)?.text ?? "" : page.called(one.value)); ink: one.hit ? Theme.onAccent : Theme.fg
+            Label { x: one.hit ? 8 : 0; width: parent.width - choice.width - 12 - x; elide: Text.ElideRight; height: parent.height; text: one.text; color: one.hit ? Theme.onAccent : Theme.fgDim }
+            Button { id: choice; anchors { right: parent.right; verticalCenter: parent.verticalCenter } filled: true; text: (one.opened ? "▴ " : "▾ ") + (one.side ? page.sides.find(s => s.value === one.value)?.text ?? "" : page.called(one.value)); ink: one.hit ? Theme.onAccent : Theme.fg
                      onClicked: page.open = one.opened ? "" : one.key }
         }
         Repeater {

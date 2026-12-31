@@ -113,11 +113,13 @@ Page {
                         readonly property bool mine: page.at === modelData.about
                         width: body.width
                         Item {
-                            width: parent.width; height: 34
-                            Label { height: parent.height; width: parent.width - side.width - 16; text: line.modelData.about; elide: Text.ElideRight }
+                            readonly property bool tight: side.width > 0 && width - side.width < 140      // the keys go below
+                            width: parent.width; height: tight ? 60 : 34
+                            Label { height: parent.tight ? 30 : parent.height; width: parent.tight ? parent.width : parent.width - side.width - 16; text: line.modelData.about; elide: Text.ElideRight }
                             Row {
                                 id: side
-                                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                anchors.right: parent.right; y: parent.tight ? 30 : 3
+                                transformOrigin: Item.Right; scale: Math.min(1, parent.width / Math.max(1, width))      // several long ones in a very narrow window
                                 spacing: 8
                                 Asking { visible: line.mine && recorder.waiting; removable: page.which >= 0 }
                                 Repeater {

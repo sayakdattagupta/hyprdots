@@ -10,7 +10,7 @@ Overlay {
     id: root
     WlrLayershell.namespace: "hyprdots-capture"
     boxWidth: 620
-    help: [[["P"], "Picture"], [["V"], "Video"], [["T"], "Text"], ...(stops ? [] : [[["S"], "Screen"], [["W"], "Window"], [["A"], "Area"], ...(video ? [[["B"], "Webcam"]] : []), ...(by.length ? [[["K"], "Keyboard or pointer"]] : []),
+    help: [[["P"], "Picture"], [["V"], "Video"], [["T"], "Text"], ...(stops || words ? [] : [[["S"], "Screen"], [["W"], "Window"], [["A"], "Area"], ...(video ? [[["B"], "Webcam"]] : []), ...(by.length ? [[["K"], "Keyboard or pointer"]] : []),
         ...(video ? [[["L"], "System sound"], [["M"], "Microphone"], ...(webcam ? [] : [[["F"], "Webcam in the corner"]])] : words ? [] : [[["D"], "Edit first"]]), [["C"], "Pick a colour"]])]
 
     property var saved: ({})
@@ -24,8 +24,8 @@ Overlay {
     property string camera: ""      // its name, empty when there is none
     readonly property bool recording: Privacy.recording !== null
     readonly property bool stops: video && recording      // there is only one recording at a time
-    readonly property var rows: stops ? ["mode"] : webcam ? ["mode", "what", "sound", "voice"] : video ? ["mode", "what", ...by, "sound", "voice", "pointer", "face"] : words ? ["mode", "what", ...by, ...(languages.all.length > 1 ? ["language"] : [])] : ["mode", "what", ...by, "draw"]
-    readonly property var by: what === "window" || what === "area" ? ["by"] : []
+    readonly property var rows: stops ? ["mode"] : webcam ? ["mode", "what", "sound", "voice"] : video ? ["mode", "what", ...by, "sound", "voice", "pointer", "face"] : words ? ["mode", ...(languages.all.length > 1 ? ["language"] : [])] : ["mode", "what", ...by, "draw"]
+    readonly property var by: !words && (what === "window" || what === "area") ? ["by"] : []
     signal ask(string kind, var words)      // choose the window or area with the keyboard, then run this
     property int at: 0
     readonly property string row: rows[Math.min(at, rows.length - 1)]
@@ -57,7 +57,7 @@ Overlay {
     })[now.mode][what] ?? ""
     readonly property string summary: {
         if (stops) return "Stop recording   " + Privacy.clock()
-        if (words) return "Copy text"
+        if (words) return "Choose text"
         if (!video) return "Take screenshot"
         return "Start recording"
     }
@@ -71,7 +71,7 @@ Overlay {
         const later = !stops && by.length && now.by === "keys" ? (...words) => { hideNow(); ask(what, words) } : root.later
         if (stops) later("record", "stop")
         else if (video) later("record", what, ...["sound", "voice"].filter(k => now[key(k)]), ...(webcam || now.pointer ? [] : ["nopointer"]), ...(now.face && !webcam ? ["face"] : []))
-        else if (words) later("shot", { screen: "screen", window: "choose", area: "pick" }[what], "text")
+        else if (words) later("shot", "live")
         else later("shot", { screen: "screen", window: "choose", area: "pick" }[what], ...(now.draw ? ["draw"] : []))
     }
 
@@ -119,9 +119,9 @@ Overlay {
                 case Qt.Key_P: root.put("mode", "picture"); break
                 case Qt.Key_V: root.put("mode", "video"); break
                 case Qt.Key_T: root.put("mode", "text"); break
-                case Qt.Key_S: root.put(root.now.mode, "screen"); break
-                case Qt.Key_W: root.put(root.now.mode, "window"); break
-                case Qt.Key_A: root.put(root.now.mode, "area"); break
+                case Qt.Key_S: if (!root.words) root.put(root.now.mode, "screen"); break
+                case Qt.Key_W: if (!root.words) root.put(root.now.mode, "window"); break
+                case Qt.Key_A: if (!root.words) root.put(root.now.mode, "area"); break
                 case Qt.Key_B: if (root.video) root.put("video", "camera"); break
                 case Qt.Key_F: if (root.video && !root.webcam) root.flip("face"); break
                 case Qt.Key_D: if (!root.words) root.put("draw", !root.now.draw); break

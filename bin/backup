@@ -33,7 +33,7 @@ CONF, BOOK = ".config/hyprdots/theme/theme.conf", ".local/share/hyprdots/calenda
 NOT_THEME = re.compile(r"^(KB_|CLOCK_FORMAT)")     # keyboard and time are set up anew
 
 # never packed, whatever is chosen: logins and what gives something away
-LOCKED = [".pki", ".aws", ".azure", ".kube", ".docker", ".mozilla", ".thunderbird", ".config/mozilla", ".config/gh", ".config/glab-cli", ".config/chromium", ".config/google-chrome*",
+LOCKED = [".pki", ".android", ".aws", ".azure", ".kube", ".docker", ".mozilla", ".thunderbird", ".config/mozilla", ".config/gh", ".config/glab-cli", ".config/chromium", ".config/google-chrome*",
           ".config/BraveSoftware", ".config/vivaldi*", ".config/microsoft-edge*", ".config/rclone", ".config/gcloud", ".config/op", ".config/Bitwarden*", ".config/keepassxc", ".local/share/keyrings", ".local/share/kwalletd",
           ".*_history", ".lesshst", ".viminfo", BOOK]
 LOGIN = re.compile(r"^(\.netrc|\.pgpass|\.git-credentials|\.?credentials(\.json)?|logins\.json|key[34]\.db|\.npmrc|\.pypirc|\.my\.cnf)$", re.I)

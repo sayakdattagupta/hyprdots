@@ -315,6 +315,101 @@ def settings_topics():
                     if p.strip() not in topics | set(pages) | set(former): yield f"{n} opens {p}, which does not exist"
 
 
+def phone_on_the_cable():
+    """a pretend phone: what is asked of it, that adb ends with the last use, and photos are copied once"""
+    with Box() as b:
+        usb, log, up = b.home + "/usb/3-9", b.home + "/log", b.home + "/units"
+        os.mkdir(up)
+        def part(n, *values):
+            os.makedirs(f"{usb}/3-9:1.{n}", exist_ok=True)
+            for name, v in zip(("bInterfaceClass", "bInterfaceSubClass", "bInterfaceProtocol", "interface"), values): open(f"{usb}/3-9:1.{n}/{name}", "w").write(v + "\n")
+        part(0, "06", "01", "01", "MTP"); open(usb + "/serial", "w").write("SER1\n"); open(usb + "/product", "w").write("Pixel\n")
+        b.stub("systemctl", f'u=${{@: -1}}; case "$*" in *is-active*) [ -e {up}/$u ] && echo active;; *stop*) [ -e {up}/$u ] && {{ rm {up}/$u; echo "stop $u" >> {log}; }};; esac')
+        b.stub("systemd-run", f'for w in "$@"; do case $w in --unit=*) u=${{w#--unit=}};; esac; done; touch {up}/$u; echo "$*" >> {log}; case "$*" in *nodaemon*) setsid -f adb server nodaemon >/dev/null 2>&1;; esac')
+        b.stub("adb", """case "$*" in *nodaemon*) exec python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(1,2,1); s.bind(("127.0.0.1",5037)); s.listen(); time.sleep(9)';; devices) printf 'List\\nSER1\\tdevice\\n';; *getprop*) printf '[ro.product.manufacturer]: [Acme]\\n[ro.product.model]: [One]\\n[ro.build.version.sdk]: [30]\\n';; esac""")
+        b.stub("scrcpy", "printf ' - My app   org.example.app\\n * Old  com.old\\n'"); b.stub("pactl", f'echo "pactl $*" >> {log}'); b.stub("notify-send", "exit 0")
+        env = {"HYPRDOTS_USB": b.home + "/usb"}
+        # adb has to be there for the next command too, and the box ends with each
+        phone = lambda *a: b.run("bash", "-c", " ; ".join(f"{b.config}/bin/phone {x}; echo \"= $?\"" for x in a), env=env, timeout=30)
+        said = lambda: open(log).read() if os.path.exists(log) else ""
+        if "USB debugging is off" not in phone("start screen").stderr or said(): yield "it starts without USB debugging"
+        part(1, "ff", "42", "01", "ADB")
+        s = json.loads(phone("json").stdout.split("\n= ")[0])
+        if not s["phone"]["debug"] or said(): yield "looking at it already talks to the phone"
+        r = phone("start screen", "start mic", "json", "stop mic", "stop screen")
+        if "= 1" in r.stdout: yield f"starting or stopping fails: {last(r.stderr)}"
+        if '"running": ["screen", "mic"]' not in r.stdout: yield "it does not know what runs"
+        if "PIPEWIRE_NODE=hyprdots_mic_phone" not in said(): yield "the microphone would come out of the speakers"
+        order = re.findall(r"stop (\S+)", said())
+        if order != ["hyprdots-phone-mic", "hyprdots-phone-screen", "hyprdots-phone-adb"]: yield f"adb does not end after the last one: {order}"
+        if "Android 12" not in phone("start camera").stderr: yield "it tries the camera of an old Android"
+        for bad in ("start app 'x;y'", "start app --otg", "start nothing", "set size 7", "set nothing on"):
+            if phone(bad).stdout.strip() != "= 1": yield f"it takes: {bad}"
+        if '"org.example.app"' not in phone("apps").stdout: yield "it does not read the list of apps"
+        # photos: bin/plugged says where they are
+        files = b.home + "/mtp/Internal/DCIM/Camera"; os.makedirs(files)
+        for n in ("a.jpg", "b.mp4", "notes.txt"): open(f"{files}/{n}", "w").write(n * 50)
+        open(b.config + "/bin/plugged", "w").write(f"""#!/bin/sh\n[ "$1" = json ] && echo '[{{"id":"mtp://x/","kind":"phone","parts":[{{}}]}}]' || echo {b.home}/mtp\n""")
+        found = lambda: sorted(os.path.basename(p) for p in glob.glob(b.home + "/Pictures/Phone/*/*"))
+        phone("photos")
+        if found() != ["a.jpg", "b.mp4"]: yield f"photos: {found()}"
+        for p in glob.glob(b.home + "/Pictures/Phone/*/a.jpg"): os.unlink(p)
+        os.makedirs(files + "/more"); open(files + "/more/b.mp4", "w").write("another one")
+        phone("photos")
+        if found() != ["b (2).mp4", "b.mp4"]: yield f"the second time: {found()}"
+
+
+def copying():
+    """a screenshot is copied unless that is switched off, and what was copied goes with the notification"""
+    needs("ffmpeg")
+    with Box() as b:
+        log = b.home + "/log"; pic = b.home + "/a.png"
+        b.stub("wl-copy", f'echo "copied $*" >> {log}; cat > /dev/null'); b.stub("notify-send", f'printf "%s|" "$@" >> {log}')
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:s=64x64", "-frames:v", "1", pic], check=True)
+        def said(*words, **more):
+            open(log, "w").close(); r = b.run(f"{b.config}/bin/{words[0]}", *words[1:], **more); return r.returncode, open(log).read()
+        _, on = said("shot", "done", pic)
+        if "copied --type image/png" not in on or "Screenshot copied" not in on or "x-hyprdots-file:" + pic not in on: yield f"it is not copied: {on}"
+        b.run(b.config + "/bin/theme-set", "SHOT_COPY", "off")
+        if json.load(open(b.config + "/generated/shell.json")).get("shot_copy") is not False: yield "the settings do not know that it is off"
+        _, off = said("shot", "done", pic)
+        if "copied --type" in off or "Screenshot saved" not in off or "copy=Copy" not in off: yield f"it is copied although that is off: {off}"
+        if b.run(b.config + "/bin/theme-set", "SHOT_COPY", "maybe").returncode == 0: yield "it takes SHOT_COPY=maybe"
+        if "copied --type image/png" not in said("clip", "picture", pic)[1]: yield "a picture cannot be copied again"
+        for bad in (b.config + "/theme/theme.conf", "/nowhere.png"):
+            if said("clip", "picture", bad)[0] == 0: yield f"it copies {bad} as a picture"
+        b.stub("hyprpicker", "echo '#AABBCC'")
+        if "x-hyprdots-copy:#aabbcc" not in said("pick-color")[1]: yield "a colour cannot be copied again"
+
+
+def live_text():
+    """where the words and QR codes of a picture are, all of it or an area, and how they are put together again"""
+    needs("tesseract", "ffmpeg", "zbarimg", "qrencode")
+    with Box() as b:
+        pic = b.home + "/a.png"
+        draw = lambda text, x, y, size=30, font="DejaVu Sans": f"drawtext=text='{text}':x={x}:y={y}:fontsize={size}:fontcolor=white:font='{font}'"
+        subprocess.run(["qrencode", "-s", "6", "-o", b.home + "/q.png", "https://example.org/q"], check=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=black:s=1600x900", "-i", b.home + "/q.png", "-filter_complex", "[0]" + ",".join([draw("Kingdom of the lake", 100, 100), draw("Morning paper", 100, 400), draw("Another column", 900, 100)]) + "[t];[t][1]overlay=1100:500", "-frames:v", "1", pic], check=True)
+        read = lambda *a, **k: b.run(b.config + "/bin/read-text", *a, **k)
+        found = json.loads(read("words", pic).stdout); at = {w["text"]: w for w in found["words"]}
+        for word, x, y in (("Kingdom", 100, 100), ("Morning", 100, 400), ("Another", 900, 100)):
+            if word not in at: yield f"it does not find {word}: {list(at)}"
+            elif abs(at[word]["x"] - x) > 12 or abs(at[word]["y"] - y) > 14: yield f"{word} is not where it says: {at[word]}"
+        if len({at[w]["part"] for w in ("Kingdom", "lake", "Another") if w in at}) != 2 or at["Kingdom"]["part"] != at["lake"]["part"]: yield "two columns are taken for one"
+        c = found["codes"]
+        if len(c) != 1 or c[0]["text"] != "https://example.org/q" or abs(c[0]["x"] - 1124) > 14 or abs(c[0]["y"] - 524) > 14: yield f"the QR code: {c}"
+        part = json.loads(read("words", pic, "80,380 500x90").stdout)
+        if [w["text"] for w in part["words"]] != ["Morning", "paper"] or abs(part["words"][0]["y"] - 400) > 14: yield f"an area: {part['words']}"
+        if read("join", input=json.dumps([w for w in found["words"] if w["text"] in ("Kingdom", "lake")])).stdout.strip() != "Kingdom lake": yield "some words of a line are not put together"
+        word = lambda text, x, y, line: {"x": x, "y": y, "w": 10 * len(text), "h": 14, "text": text, "line": line, "block": 1}
+        code = [word("while", 0, 0, 0), word("running:", 60, 0, 0), word("print(count)", 40, 20, 1), word("return", 0, 40, 2), word("result", 70, 40, 2)]
+        if read("join", input=json.dumps(code)).stdout != "while running:\n    print(count)\nreturn result\n": yield f"code loses its layout: {read('join', input=json.dumps(code)).stdout!r}"
+        rows = [word("Delete", 40, 0, 0), word("older", 200, 0, 0), word("Search", 0, 51, 1), word("clipboard", 70, 51, 1), word("Pictures", 90, 85, 2)]
+        if "  " in read("join", input=json.dumps(rows)).stdout or read("join", input=json.dumps(rows)).stdout[0] == " ": yield "buttons are laid out like code"
+        for bad in (("words",), ("words", "/nowhere.png"), ("words", pic, "1;2"), ("join",)):
+            if read(*bad, input="x").returncode == 0: yield f"it takes {bad}"
+
+
 def key_names():
     """what may be a shortcut, and that it is always written the same way"""
     k = load("keys"); k.MAIN = "SUPER"
@@ -332,5 +427,5 @@ def settings_list():
     for p in pages - found - {"Keybinds", "Drives", "Printing", "Scanning", "Past updates"}: yield f"no setting of the page {p} is found"      # those have headings that depend on what is there
 
 
-TESTS = [sums, calendar_words, calendar_damage, calendar_nonsense, calendar_moves, backup, going_back, installing, screen_goes_back, wallpaper_turns, login_screen, clipboard_history, settings_topics, key_names, settings_list]
+TESTS = [sums, calendar_words, calendar_damage, calendar_nonsense, calendar_moves, backup, going_back, installing, screen_goes_back, wallpaper_turns, login_screen, clipboard_history, settings_topics, phone_on_the_cable, copying, live_text, key_names, settings_list]
 AT_ONCE = 4

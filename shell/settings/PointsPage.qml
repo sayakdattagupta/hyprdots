@@ -15,7 +15,7 @@ Page {
     Setting {
         title: "New restore point"; words: "create save system restore snapshot rollback"
         tip: "Remembers the version of every package. Your files and settings are not part of it. One is made by itself before each update from here"
-        Field { id: title; width: 220; implicitHeight: 30; hint: "Name"; onAccepted: page.save() }
+        Field { id: title; want: 220; implicitHeight: 30; hint: "Name"; onAccepted: page.save() }
         Button { filled: true; text: "Create"; onClicked: page.save() }
     }
     Repeater {

@@ -53,7 +53,7 @@ Page {
                 width: parent.width; visible: place.opened; height: visible ? implicitHeight : 0; spacing: 8
                 Item {
                     width: parent.width; height: 34
-                    Field { id: find; width: 260; hint: "Search…"; text: place.typed; onEdited: t => place.typed = t; onAccepted: { const first = place.list[0]?.name; if (first) { page.open = ""; place.choose(first) } } }
+                    Field { id: find; want: 260; hint: "Search…"; text: place.typed; onEdited: t => place.typed = t; onAccepted: { const first = place.list[0]?.name; if (first) { page.open = ""; place.choose(first) } } }
                     Button { visible: place.mono; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: Theme.bullet(place.all) + "Show all"; ink: Theme.fgDim; onClicked: place.all = !place.all }
                 }
                 ListView {

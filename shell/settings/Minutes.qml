@@ -4,6 +4,7 @@ import qs.common
 // minutes to pick from, or a number of your own. 0 is never
 Row {
     id: root
+    readonly property bool isRow: true
     property int value: 0
     property var options: [0, 5, 10, 15, 30]
     signal chosen(int minutes)
@@ -15,7 +16,7 @@ Row {
         onChosen: v => root.chosen(v)
     }
     Field {
-        width: 62; implicitHeight: 28; hint: "min"
+        width: 62; want: 62; implicitHeight: 28; hint: "min"
         validator: IntValidator { bottom: 0; top: 600 }
         onAccepted: t => { if (t !== "") root.chosen(parseInt(t)); text = "" }
     }

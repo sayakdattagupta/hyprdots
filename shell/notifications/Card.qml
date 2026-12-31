@@ -23,6 +23,7 @@ Panel {
 
     function act(button: int): void {
         if (button >= 0) actions[button].invoke()
+        else if (Notices.hasCopy(note)) Notices.copyAgain(note)
         else if (note.file) Run.script("open", note.file)
     }
     // left and right choose a button, Enter presses it, Delete takes the notification away
@@ -34,7 +35,7 @@ Panel {
             if (event.isAutoRepeat) return true
             const button = hot
             Notices.steered = false
-            if (button < 0 && !note.file) note.notification?.actions.find(a => a.identifier === "default")?.invoke(); else act(button)
+            if (button < 0 && !note.file && !note.copy) note.notification?.actions.find(a => a.identifier === "default")?.invoke(); else act(button)
             Notices.drop(note, true)
         }
         else return false

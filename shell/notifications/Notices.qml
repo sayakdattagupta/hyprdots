@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.Notifications
+import qs.common
 import qs.drop
 
 // takes notifications from programs and keeps them. The dropdown shows the ones that were not put away, the settings all of them
@@ -13,6 +14,16 @@ Singleton {
     property var history: []    // the same, newest first. done: put away, only the history still has it
     readonly property var fresh: history.filter(h => !h.done)
     readonly property int most: 1000
+    property var folded: []     // apps whose notifications are collapsed in the dropdown
+    property bool byApp: false  // how the history is grouped
+    // the ones in the dropdown by app, the one with the newest first: { app, name, list }
+    readonly property var groups: {
+        const m = new Map()
+        for (const h of fresh) { if (m.has(h.app)) m.get(h.app).list.push(h); else m.set(h.app, { app: h.app, name: nameOf(h), list: [h] }) }
+        return [...m.values()]
+    }
+    function nameOf(e: var): string { return e.app === "hyprdots" ? "hyprdots" : DesktopEntries.heuristicLookup(e.desktop || e.app)?.name ?? (e.app || "Other") }
+    function fold(app: string): void { folded = folded.includes(app) ? folded.filter(a => a !== app) : [...folded, app] }
     property int days: 30       // older ones are deleted, 0: never
     property int nextKey: 1
     property int unread: 0
@@ -30,7 +41,7 @@ Singleton {
     property var seen: []              // programs that have sent something
     property bool resting: false       // it is one of the quiet hours
     readonly property bool still: quiet || resting
-    readonly property string own: JSON.stringify({ timed, from, to, skip, rules, seen, days })
+    readonly property string own: JSON.stringify({ timed, from, to, skip, rules, seen, days, folded, byApp })
     onOwnChanged: { if (loaded) rulesFile.setText(own); check() }
     onDaysChanged: if (loaded) older(days)
     Timer { interval: 3600000; repeat: true; running: true; onTriggered: root.older(root.days) }
@@ -53,7 +64,7 @@ Singleton {
         id: rulesFile
         path: Quickshell.statePath("quiet.json")
         blockLoading: true; printErrors: false
-        onLoaded: { try { const j = JSON.parse(text()); for (const k of ["timed", "from", "to", "skip", "rules", "seen", "days"]) if (j[k] !== undefined) root[k] = j[k] } catch (e) {} root.check() }
+        onLoaded: { try { const j = JSON.parse(text()); for (const k of ["timed", "from", "to", "skip", "rules", "seen", "days", "folded", "byApp"]) if (j[k] !== undefined) root[k] = j[k] } catch (e) {} root.check() }
     }
     onHistoryChanged: save()
 
@@ -73,12 +84,13 @@ Singleton {
     function save(): void { if (loaded) file.setText(JSON.stringify({ quiet, history: history.map(h => Object.assign({}, h, { notification: null, image: "" })) })) }
     function remember(entry: var): void {
         // what our own scripts say about a value or a setting is not worth keeping
-        if (entry.app === "hyprdots" && !entry.actions) return
+        if (entry.app === "hyprdots" && !entry.actions && !entry.copy) return
         history = [Object.assign({}, entry, { notification: null, image: "", done: false, title: entry.title.slice(0, 500), body: entry.body.slice(0, 5000) }), ...history.filter(h => h.key !== entry.key)].slice(0, most)
         if (Drops.name !== "notes") unread++
     }
     function away(key: int): void { history = history.map(h => h.key === key ? Object.assign({}, h, { done: true }) : h) }
     function clear(): void { history = history.map(h => h.done ? h : Object.assign({}, h, { done: true })); unread = 0 }
+    function awayAll(app: string): void { history = history.map(h => h.done || h.app !== app ? h : Object.assign({}, h, { done: true })) }
     // for good
     function remove(keys: var): void { const gone = new Set(keys); history = history.filter(h => !gone.has(h.key)); unread = Math.min(unread, fresh.length) }
     function older(than: int): int {
@@ -86,9 +98,15 @@ Singleton {
         if (old.length) remove(old)
         return old.length
     }
+    // what was copied when it came: a text, or the picture in the file
+    function hasCopy(e: var): bool { return !!e.copy || /\.(png|jpe?g|webp)$/i.test(e.file ?? "") }
+    function copyAgain(e: var): void {
+        if (e.copy) Run.script("clip", "text", e.copy); else Run.script("clip", "picture", e.file)
+        local("Copied", "")
+    }
     // what a program says about itself, or else what kind of program it is
     function kind(e: var): string {
-        if (e.file) return "Captures"
+        if (e.file || e.copy) return "Captures"
         const said = (e.category ?? "").split(".")[0]
         if (["im", "email", "call", "presence"].includes(said)) return "Messages"
         if (["device", "network"].includes(said) || e.app === "hyprdots") return "System"
@@ -159,7 +177,7 @@ Singleton {
         onNotification: n => {
             n.tracked = true
             const entry = {
-                key: root.nextKey++, notification: n, time: Date.now(), actions: n.actions.length > 0, file: n.appName === "hyprdots" ? n.hints["x-hyprdots-file"] ?? "" : "", app: n.appName || n.desktopEntry, desktop: n.desktopEntry, category: String(n.hints["category"] ?? ""), tag: root.tag(n), title: n.summary, body: n.body,
+                key: root.nextKey++, notification: n, time: Date.now(), actions: n.actions.length > 0, file: n.appName === "hyprdots" ? n.hints["x-hyprdots-file"] ?? "" : "", copy: n.appName === "hyprdots" ? n.hints["x-hyprdots-copy"] ?? "" : "", app: n.appName || n.desktopEntry, desktop: n.desktopEntry, category: String(n.hints["category"] ?? ""), tag: root.tag(n), title: n.summary, body: n.body,
                 icon: n.appIcon, image: n.image, urgency: n.urgency, count: 1, value: n.hints["value"] ?? -1,
                 seconds: root.stay(n)
             }

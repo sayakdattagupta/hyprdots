@@ -107,7 +107,7 @@ Overlay {
         })
     }
     function options(): var {
-        const all = [], about = { Backup: "save files encrypt cloud restore copy", Printing: "printer paper type size photo glossy plain quality duplex", Connected: "devices usb drive stick eject phone bluetooth", Webcam: "camera test", Scanning: "scanner scan area select preview dpi resolution document" }     // their cards are called like the device
+        const all = [], about = { Backup: "save files encrypt cloud restore copy", Printing: "printer paper type size photo glossy plain quality duplex", Connected: "devices usb drive stick eject phone bluetooth", Webcam: "camera test", Phone: "android mobile screen mirror camera microphone usb debugging photos", Scanning: "scanner scan area select preview dpi resolution document" }     // their cards are called like the device
         for (const g of Settings.groups) for (const p of g.pages) all.push({ title: p, page: p, words: g.name + " " + (about[p] ?? ""), icon: g.icon, side: g.pages.length > 1 ? g.name : "", whole: true })
         for (const s of settings) { const g = Settings.groups.find(g => g.pages.includes(s.page)); if (g) all.push({ title: s.title, page: s.page, words: s.words + " " + s.page + " " + g.name, icon: g.icon, side: g.name === s.page ? s.page : g.name + ", " + s.page, whole: false }) }
         return (typed ? pick(all, s => s.title, s => s.words, s => s.whole ? 3 : 0) : all.filter(s => s.whole)).map(s => ({ key: "setting " + s.page + " " + s.title + s.whole, type: "setting", fits: typed ? fit(s.title, s.words) : 0, text: s.title, side: s.side, glyph: Theme.ic["set_" + s.icon] ?? "",
@@ -145,6 +145,10 @@ Overlay {
         return [...Countdown.list.map(t => row("Stop " + (t.name || "timer"), "until " + Theme.time(new Date(t.end)), t.id, () => Countdown.stop(t.id))),
                 ...[5, 10, 25].map(n => row("Timer " + n + " min", "until " + Theme.time(new Date(Date.now() + n * 60000)), "quick" + n, () => Countdown.start({ ms: n * 60000, end: 0, name: "", clock: false })))]
     }
+    function phone(): var {      // only while one is plugged in
+        if (!Phone.phone || typed.length < 2) return []
+        return pick(Phone.actions, a => a.name, a => "phone android " + a.words, a => 0).map(a => ({ key: "phone " + a.what, type: "phone", fits: fit(a.name, "phone android " + a.words), text: (Phone.isOn(a.what) ? "Stop: " : "") + a.name, side: "", glyph: Theme.ic.phone ?? "", run: () => Phone.act(a.what) }))
+    }
     readonly property var rows: {
         if (faces) return []
         if (kind === "apps") return programs()
@@ -161,7 +165,7 @@ Overlay {
             return out
         }
         // the kind with the best result comes first, otherwise in this order
-        const kinds = [["Apps", programs(), 5], ["Scratchpad", windows(true), 4], ["Open windows", windows(false), 4], ["Shortcuts", shortcuts(), 4], ["Settings", options(), 4], ["Files", typed.length > 1 ? files() : [], 6], ["Clipboard", copied(), 4]]
+        const kinds = [["Phone", phone(), 4], ["Apps", programs(), 5], ["Scratchpad", windows(true), 4], ["Open windows", windows(false), 4], ["Shortcuts", shortcuts(), 4], ["Settings", options(), 4], ["Files", typed.length > 1 ? files() : [], 6], ["Clipboard", copied(), 4]]
             .map(([head, list, most], i) => ({ head, nth: i, list: list.slice(0, most), points: head === "Clipboard" || !list.length ? 0 : list[0].fits - i * 2 }))
         kinds.sort((a, b) => b.points - a.points || a.nth - b.nth)
         for (const k of kinds) add(k.head, k.list)

@@ -70,7 +70,7 @@ def saved_files():
 def answers():
     """the scripts that only tell how things are, with the real services"""
     if not os.path.isdir(HERE): raise Skip("not installed")
-    for n in ("system", "network", "wifi", "clock", "storage", "updates", "battery", "sound", "devices", "plugged", "startup", "defaults", "backup", "look", "fonts", *(["keys", "screens"] if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else [])):
+    for n in ("system", "network", "wifi", "clock", "storage", "updates", "battery", "sound", "devices", "plugged", "phone", "startup", "defaults", "backup", "look", "fonts", *(["keys", "screens"] if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else [])):
         start = time.time()
         try: r = subprocess.run([f"{HERE}/bin/{n}", *([] if n in ("devices", "battery") else ["json"])], capture_output=True, text=True, timeout=25, stdin=subprocess.DEVNULL)
         except subprocess.TimeoutExpired: yield f"{n} does not answer"; continue

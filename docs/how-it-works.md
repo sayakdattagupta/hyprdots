@@ -192,6 +192,7 @@ playing on several devices is something else: a `combine-sink` that `bin/outputs
 | timers | `common/Countdown.qml`, `drop/TimerList.qml`, `bar/Indicators.qml` | | kept in the state folder of quickshell |
 | low battery warning | `notifications/LowBattery.qml` | | upower |
 | zoom | | `hypr/keys.lua` | hyprland |
+| text and qr codes from the screen | `menu/TextPicker.qml` | `shot live`, `read-text` | tesseract, zbar |
 | screenshots, recording | `menu/CapturePanel.qml`, `menu/AreaPicker.qml` | `shot`, `record`, `share-picker`, `read-text` (the text in a picture) | grim, gpu-screen-recorder, tesseract, zbar (qr codes) |
 | notifications | `notifications/` | | |
 | overview of workspaces | `overview/Overview.qml` | | hyprland |
@@ -211,6 +212,7 @@ playing on several devices is something else: a `combine-sink` that `bin/outputs
 | settings: gestures | `GesturesPage.qml`, `ControlState.qml` | `controls`, `hypr/gestures.lua` | hyprland, theme.conf |
 | settings: date and time | `TimePage.qml` | `clock`, `theme-set` | systemd-timedated |
 | settings: connected devices | `ConnectedPage.qml`, `drop/PluggedList.qml` | `devices`, `plugged` | `/sys/bus/usb`, gvfs, bluez |
+| phone: screen, camera, sound, photos | `common/Phone.qml`, `drop/PhoneControls.qml`, `settings/PhonePage.qml` | `phone`, `plugged` | scrcpy, adb, gvfs, pipewire |
 | settings: webcam | `WebcamPage.qml` | `webcam` | v4l2, ffmpeg |
 | settings: printing, scanning | `PrintingPage.qml`, `ScanningPage.qml` | `printing`, `scan`, `paper.py` | cups, sane |
 | settings: power and fans, sleep and lid | `SettingsWindow.qml`, `Editor.qml`, `FanCurve.qml` | `presets`, `charge`, `sleep-set` | laptop-power, hypridle |
@@ -258,6 +260,7 @@ parts that many others use: `shell/common/Theme.qml` (colours and sizes), `shell
 | equaliser and noise filter | `~/.local/state/hyprdots/sound.json` |
 | external screens | `~/.config/hyprdots/screens.json` |
 | your shortcuts | `~/.config/hyprdots/keys.json` |
+| phone: choices, what is known about it, which photos were copied | `~/.config/hyprdots/phone.json`, `~/.local/state/hyprdots/phones.json`, `phone-photos.json` |
 | the last five versions before an install | `~/.config/hyprdots-backup-<date>` |
 
 ## next

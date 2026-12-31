@@ -4,7 +4,7 @@
     "accent": "{{accent}}", "accent2": "{{accent2}}", "on_accent": "{{on_accent}}",
     "urgent": "{{urgent}}", "warn": "{{warn}}", "ok": "{{ok}}", "dark": {{is_dark}},
     "colours": ["{{color1}}", "{{color2}}", "{{color3}}", "{{color4}}", "{{color5}}", "{{color6}}"],
-    "palette": "{{PALETTE}}", "wallpaper": "{{wallpaper}}", "wallpaper_mode": "{{wallpaper_mode}}", "wallpaper_change": "{{wallpaper_change}}", "wallpaper_order": "{{wallpaper_order}}", "terminal": "{{terminal}}", "mod": "{{hypr_mod}}",
+    "palette": "{{PALETTE}}", "wallpaper": "{{wallpaper}}", "wallpaper_mode": "{{wallpaper_mode}}", "wallpaper_change": "{{wallpaper_change}}", "wallpaper_order": "{{wallpaper_order}}", "shot_copy": {{shot_copy}}, "terminal": "{{terminal}}", "mod": "{{hypr_mod}}",
     "font": "{{font}}", "font_px": {{font_px}}, "bar_font": "{{bar_font}}", "bar_font_px": {{bar_font_px}}, "icons": "{{ICONS}}", "effects": {{effects}},
     "border": {{border}}, "border_color": "{{border_color}}", "popup_border": "{{popup_border}}", "radius": {{radius}},
     "gaps_inner": {{gaps_inner}}, "gaps_outer": {{gaps_outer}}, "shadows": "{{shadows}}",

@@ -11,7 +11,9 @@ Rectangle {
     signal accepted(string text)
     signal edited(string text)
     function grab() { input.forceActiveFocus() }
-    implicitWidth: 200; implicitHeight: 30
+    property real want: 200
+    readonly property real most: Room.of(root)
+    implicitWidth: want < most - 90 ? want : Math.max(80, most - 90); implicitHeight: 30      // there is often a button beside it
     color: Theme.alpha(Theme.overlay, 0.45); radius: Theme.radiusSmall
     border { width: input.activeFocus ? 1 : 0; color: Theme.accent }
     MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onPressed: mouse => { root.grab(); mouse.accepted = false } }
@@ -34,6 +36,6 @@ Rectangle {
         }
         onAccepted: root.accepted(text)
         onTextEdited: root.edited(text)
-        Label { visible: input.text === ""; text: root.hint; color: Theme.muted; height: parent.height }
+        Label { visible: input.text === ""; text: root.hint; color: Theme.muted; width: parent.width; elide: Text.ElideRight; height: parent.height }
     }
 }

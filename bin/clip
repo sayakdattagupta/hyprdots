@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: clip <watch | json | history | show <id> | copy <id> | text <text> | delete <id>... | older <days> | wipe>
+# usage: clip <watch | json | history | show <id> | copy <id> | text <text> | picture <file> | delete <id>... | older <days> | wipe>
 # Clipboard history. What a password manager marks as secret is never stored.
 # cliphist does not know when something was copied, that is kept in a file next to its database: id, seconds, and a ~ if it was there before
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
@@ -63,6 +63,10 @@ case ${1:-} in
         if [[ $(file -b --mime-type "$file") == image/* ]]; then jq -nc --arg p "$file" '{ picture: $p }'
         else head -c 20000 "$file" | iconv -c -f utf-8 -t utf-8 | jq -Rsc '{ text: . }'; rm -f "$file"; fi ;;
     text)   printf %s "$2" | wl-copy ;;
+    picture)
+        [[ -f ${2:-} ]] || { say "Copy" clip "${2##*/} is not there any more"; fail "The picture is not there any more"; }
+        kind=$(file -b --mime-type "$2"); [[ $kind == image/* ]] || fail "That is not a picture"
+        wl-copy --type "$kind" < "$2" ;;
     copy)   cliphist decode <<< "$2"$'\t' | wl-copy ;;
     delete) alone; shift; forget "$@" ;;
     older)

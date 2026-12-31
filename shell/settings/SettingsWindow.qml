@@ -14,10 +14,30 @@ FloatingWindow {
     implicitWidth: 1020; implicitHeight: 720
     minimumSize: Qt.size(700, 480)
     color: Theme.popup
+    // beside other windows it can get any size: then the topics are only symbols, and tabs go into more than one line
+    readonly property bool slim: width < 640
+    readonly property int edge: slim ? 72 : 256       // where the page begins
     readonly property var s: Laptop.s
     readonly property string query: search.text.trim()
     function go(name: string): void { Settings.page = name; view.contentY = 0 }
 
+    // for the tests: everything that can be seen on this page, but sticks out of it or lies under the window buttons
+    function spills(): string {
+        const out = []
+        const walk = (item, at) => {
+            for (const c of item.children) {
+                if (!c.visible || c.opacity === 0 || c.width <= 0 || c.height <= 0) continue
+                const x = c.mapToItem(view, 0, 0).x
+                if ((c.text !== undefined || c.pressedButtons !== undefined) && (x < -9 || x + c.width > view.width + 9)) out.push(Settings.page + ": " + (c.title || c.text || at) + " " + Math.round(x) + " to " + Math.round(x + c.width) + " of " + Math.round(view.width))
+                else walk(c, c.title || c.text || at)
+            }
+        }
+        walk(body, "")
+        for (const c of tabs.children) { const p = c.mapToItem(corner, 0, 0); if (c.modelData && p.y < corner.height && p.x + c.width - tabs.gap > corner.width - corner.room + 14) out.push("tab " + c.modelData) }
+        if (names.height > topics.height + 1 && !topics.interactive) out.push("topics")
+        return out.join("\n")
+    }
+    Connections { target: Settings; function onMeasure() { Settings.measured = root.spills() } }
     function turn(list: var, now: string, by: int): string { return list[(list.indexOf(now) + by + list.length) % list.length] }
     Steer {
         id: keys
@@ -58,22 +78,34 @@ FloatingWindow {
         Look { active: root.visible; readings: root.visible && (root.query !== "" || Settings.page === "Power and fans") }
 
         // --- left: search and sections
-        Column {
+        Item {
             id: side
-            x: 16; y: 16; width: 200; spacing: 2
-            Field { id: search; width: parent.width; hint: "Search…" }
-            Item { width: 1; height: 8 }
-            Repeater {
-                model: Settings.groups
-                Item {
-                    id: entry
-                    required property var modelData
-                    readonly property bool on: !root.query && Settings.group.name === modelData.name
-                    width: side.width; height: 34
-                    Rectangle { anchors.fill: parent; radius: Theme.radiusSmall; color: entry.on ? Theme.accent : over.containsMouse ? Theme.hover : "transparent"; Behavior on color { ColorAnimation { duration: Theme.fade } } }
-                    Label { id: symbol; x: 10; width: text ? 28 : 0; height: parent.height; text: Theme.ic["set_" + entry.modelData.icon] ?? ""; color: entry.on ? Theme.onAccent : Theme.accent }
-                    Label { x: 10 + symbol.width; height: parent.height; text: entry.modelData.name; color: entry.on ? Theme.onAccent : Theme.fg }
-                    MouseArea { id: over; property bool current: entry.on; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { search.text = ""; if (!entry.on) root.go(entry.modelData.pages[0]) } }
+            x: 16; y: 16; width: root.slim ? 40 : 200; height: parent.height - 32
+            Field { id: search; x: root.slim ? root.edge - side.x : 0; width: root.slim ? root.width - root.edge - corner.room - 12 : side.width; hint: "Search…" }
+            Flickable {
+                id: topics
+                readonly property int nth: Settings.groups.indexOf(Settings.group)
+                function follow(): void { const y = nth * 36; contentY = Math.max(0, Math.min(contentHeight - height, contentY > y ? y : Math.max(contentY, y + 34 - height))) }
+                onNthChanged: follow()
+                onHeightChanged: follow()
+                y: root.slim ? 0 : 42; width: parent.width; height: parent.height - y
+                contentHeight: names.height; clip: true; boundsBehavior: Flickable.StopAtBounds
+                Column {
+                    id: names
+                    width: parent.width; spacing: 2
+                    Repeater {
+                        model: Settings.groups
+                        Item {
+                            id: entry
+                            required property var modelData
+                            readonly property bool on: !root.query && Settings.group.name === modelData.name
+                            width: side.width; height: 34
+                            Rectangle { anchors.fill: parent; radius: Theme.radiusSmall; color: entry.on ? Theme.accent : over.containsMouse ? Theme.hover : "transparent"; Behavior on color { ColorAnimation { duration: Theme.fade } } }
+                            Label { id: symbol; x: 10; width: text ? 28 : root.slim ? 20 : 0; height: parent.height; text: Theme.ic["set_" + entry.modelData.icon] || (root.slim ? entry.modelData.name.slice(0, 2) : ""); color: entry.on ? Theme.onAccent : Theme.accent }
+                            Label { x: 10 + symbol.width; height: parent.height; visible: !root.slim; text: entry.modelData.name; color: entry.on ? Theme.onAccent : Theme.fg }
+                            MouseArea { id: over; property bool current: entry.on; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { search.text = ""; if (!entry.on) root.go(entry.modelData.pages[0]) } }
+                        }
+                    }
                 }
             }
         }
@@ -81,18 +113,19 @@ FloatingWindow {
         KeyHelp {
             id: help
             x: 16; y: parent.height - height - 16; z: 4
-            boxed: parent.height - tall - 28 < side.y + side.height
+            boxed: root.slim || parent.height - tall - 28 < side.y + topics.y + names.height
             readonly property var fans: { const p = power.active; return !!p && !p.fixed && (p.fan_cpu !== "auto" || p.fan_gpu !== "auto") }
             keys: [...(Settings.group.pages.length > 1 ? [[["Tab"], "Next tab"]] : []), ...(["Notifications", "Clipboard"].includes(Settings.page) ? [[["Delete"], "Delete"]] : []), [["Ctrl", "↓"], "Next topic"], [["?"], "Explain"],
                    ...(["Screen", "Look", "Fonts", "Animations", "Mouse and touchpad", "Gestures", "Keyboard"].includes(Settings.page) || Settings.page === "Power and fans" && fans ? [[["Shift", "→"], "Bigger steps"]] : []),
                    ...(Settings.page === "Power and fans" && fans ? [[["Enter"], "Grab fan point"]] : []), ...(Settings.page === "Keyboard" ? [[[Theme.mod, "I"], "Next language"]] : []), ...(Settings.page === "Sound" && Tone.now.on ? [[["Enter"], "Grab a band"]] : []), ...(Settings.page === "Scanning" ? [[["Enter"], "Grab the area"], [["Shift", "→"], "Resize it"]] : [])]
         }
-        Rectangle { x: 232; width: 1; height: parent.height; color: Theme.alpha(Theme.overlay, 0.6) }
+        Rectangle { x: root.edge - 24 + (root.slim ? 8 : 0); width: 1; height: parent.height; color: Theme.alpha(Theme.overlay, 0.6) }
 
         // --- tabs, for the topics that have more than one page
-        Row {
+        Flow {
             id: tabs
-            x: 256; y: 19; height: 38; spacing: 24
+            readonly property int gap: Settings.group.pages.length > 5 ? 16 : 24
+            x: root.edge; y: root.slim ? 52 : 19; width: Math.max(80, parent.width - x - (root.slim ? 0 : corner.room))
             visible: !root.query
             Repeater {
                 model: Settings.group.pages
@@ -100,14 +133,14 @@ FloatingWindow {
                     id: tab
                     required property string modelData
                     readonly property bool on: Settings.page === modelData
-                    width: name.implicitWidth; height: 32
-                    Label { id: name; text: tab.modelData; color: tab.on ? Theme.accent : hit.containsMouse ? Theme.fg : Theme.fgDim; font { bold: tab.on; pixelSize: Theme.fontPx + 4 } }
-                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 2; color: Theme.accent; opacity: tab.on ? 1 : 0; Behavior on opacity { NumberAnimation { duration: Theme.fade } } }
-                    MouseArea { id: hit; property bool current: tab.on; anchors { fill: parent; margins: -6 } hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go(tab.modelData) }
+                    width: name.implicitWidth + tabs.gap; height: 38
+                    Label { id: name; height: 32; text: tab.modelData; color: tab.on ? Theme.accent : hit.containsMouse ? Theme.fg : Theme.fgDim; font { bold: tab.on; pixelSize: Theme.fontPx + 4 } }
+                    Rectangle { y: 30; width: name.width; height: 2; color: Theme.accent; opacity: tab.on ? 1 : 0; Behavior on opacity { NumberAnimation { duration: Theme.fade } } }
+                    MouseArea { id: hit; property bool current: tab.on; anchors { fill: name; margins: -4 } hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go(tab.modelData) }
                 }
             }
         }
-        Label { visible: !tabs.visible; x: 256; y: 19; height: 32; text: "Results"; color: Theme.fgDim; font.pixelSize: Theme.fontPx + 4 }
+        Label { visible: !tabs.visible; x: root.edge; y: tabs.y; height: 32; text: "Results"; color: Theme.fgDim; font.pixelSize: Theme.fontPx + 4 }
         Rectangle {
             id: tip
             z: 5
@@ -120,10 +153,10 @@ FloatingWindow {
             color: Theme.bg; border { width: 1; color: Theme.overlay }
             Label { id: tipText; x: 10; y: 6; width: Math.min(implicitWidth, 420); wrapMode: Text.Wrap; text: Settings.tip; font.pixelSize: Theme.smallPx }
         }
-        WindowButtons { anchors { top: parent.top; right: parent.right; topMargin: 14; rightMargin: 14 } name: "settings"; fullWidth: 1020; fullHeight: 720; onClosed: Settings.open = false }
+        WindowButtons { id: corner; readonly property int room: 128; anchors { top: parent.top; right: parent.right; topMargin: 14; rightMargin: 14 } name: "settings"; fullWidth: 1020; fullHeight: 720; onClosed: Settings.open = false }
         Flickable {
             id: view
-            anchors { fill: parent; leftMargin: 256; rightMargin: 24; topMargin: 66; bottomMargin: 12 }
+            anchors { fill: parent; leftMargin: root.edge; rightMargin: root.slim ? 12 : 24; topMargin: tabs.y + (tabs.visible ? tabs.height : 38) + 9; bottomMargin: 12 }
             contentHeight: body.height
             boundsBehavior: Flickable.StopAtBounds
             clip: true
@@ -176,6 +209,7 @@ FloatingWindow {
                 ClipsPage { query: root.query }
                 ConnectedPage { query: root.query }
                 WebcamPage { query: root.query }
+                PhonePage { query: root.query }
                 PrintingPage { query: root.query }
                 ScanningPage { query: root.query }
 
@@ -201,7 +235,7 @@ FloatingWindow {
                         title: "Scale"; tip: "Size of everything. Other numbers snap to the nearest one this screen can show sharply"; words: "size zoom bigger smaller"
                         Choices { options: [1, 1.25, 1.6, 2].concat([1, 1.25, 1.6, 2].some(v => Math.abs(v - root.s.scale) < 0.01) ? [] : [root.s.scale ?? 1]).sort().map(v => ({ value: v, text: String(Math.round(v * 100) / 100) }))
                                   value: options.map(o => o.value).find(v => Math.abs(v - root.s.scale) < 0.01); onChosen: v => Laptop.tryScreen("scale", String(v)) }
-                        Field { width: 70; implicitHeight: 28; hint: "1.6"; onAccepted: t => { if (t) Laptop.tryScreen("scale", t); text = "" } }
+                        Field { want: 70; implicitHeight: 28; hint: "1.6"; onAccepted: t => { if (t) Laptop.tryScreen("scale", t); text = "" } }
                     }
                     Setting {
                         id: nightRow
@@ -255,7 +289,7 @@ FloatingWindow {
                         below: [
                             Item {
                                 width: parent.width; height: 34; visible: power.naming !== ""
-                                Field { id: nameField; width: 300; hint: "Name"; onAccepted: save.clicked() }
+                                Field { id: nameField; want: 300; hint: "Name"; onAccepted: save.clicked() }
                                 Button { id: save; anchors { left: nameField.right; leftMargin: 8; verticalCenter: nameField.verticalCenter } filled: true; text: power.naming === "new" ? "Create" : "Rename"
                                          onClicked: { const name = nameField.text.trim(), now = power.active.name
                                                       Laptop.run("preset", power.naming === "new" ? ["presets", "create", name, now] : ["presets", "rename", now, name]); power.naming = "" } }

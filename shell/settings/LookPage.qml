@@ -21,7 +21,7 @@ Page {
         below: [
             Item {
                 width: parent.width; height: 34; visible: page.naming !== ""
-                Field { id: field; width: 280; hint: "Name"; onAccepted: ok.clicked() }
+                Field { id: field; want: 280; hint: "Name"; onAccepted: ok.clicked() }
                 Button { id: ok; anchors { left: field.right; leftMargin: 8; verticalCenter: field.verticalCenter } filled: true; text: page.naming === "new" ? "Save" : "Rename"
                          onClicked: { const name = field.text.trim(); LookState.manage(page.naming === "new" ? ["save", name] : ["rename", page.mine.name, name]); page.naming = "" } }
             },
@@ -44,7 +44,7 @@ Page {
         property string key
         property var options: []
         Choices { options: colour.options; value: page.n[colour.key]; onChosen: v => LookState.set({ [colour.key]: v }) }
-        Field { width: 92; implicitHeight: 28; hint: /^#/.test(page.n[colour.key] ?? "") ? page.n[colour.key] : "#rrggbb"
+        Field { want: 92; implicitHeight: 28; hint: /^#/.test(page.n[colour.key] ?? "") ? page.n[colour.key] : "#rrggbb"
                 validator: RegularExpressionValidator { regularExpression: /#[0-9a-fA-F]{6}/ }
                 onAccepted: t => { LookState.set({ [colour.key]: t }); text = "" } }
     }

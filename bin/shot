@@ -1,13 +1,26 @@
 #!/usr/bin/env bash
-# usage: shot [pick | choose | window | screen] [draw | text] [at=<x>,<y> <w>x<h> | at=<address of a window>]
-#   pick: drag an area, or click a window. choose: click a window. window: the one in use. The picture is copied and saved
+# usage: shot [pick | choose | window | screen] [draw | text] [at=<x>,<y> <w>x<h> | at=<address of a window>] | shot live [<picture>] | shot done <picture>
+#   pick: drag an area, or click a window. choose: click a window. window: the one in use. The picture is saved, and copied unless SHOT_COPY is off
 #   text: only the text in it is copied, or what a QR code says. Nothing is saved
+#   live: choose text and QR codes on the screen or in a picture, before anything is copied
+#   done: only the last part, for a picture from somewhere else, like the phone
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
 source "$ROOT/bin/pictures.sh"
 folder=$(folder_of PICTURES Pictures)/Screenshots
 mkdir -p "$folder"
 file="$folder/$(date +%Y-%m-%d_%H-%M-%S).png"
 
+# the shell shows it, see shell/menu/TextPicker.qml. "code" goes to the QR code right away
+live() { [[ $(timeout 3 qs ipc --path "$ROOT/shell" call text open "$1" "$2" 2>&1) == ok ]]; }
+if [[ ${1:-} == live ]]; then
+    if [[ ${2:-} ]]; then [[ -s $2 ]] || fail "There is no such picture"; live "$2" picture || fail "The shell is not running"; exit; fi
+    [[ $(timeout 3 qs ipc --path "$ROOT/shell" call text close 2>&1) != closed ]] || exit 0      # the same key again
+    rm -f "$RUN"/live-*
+    grim -t ppm -o "$(hyprctl monitors -j | jq -r '.[] | select(.focused) | .name')" "$RUN/live-$$.ppm" || { say "Screenshot" shot "That did not work"; exit 1; }
+    live "$RUN/live-$$.ppm" screen && exit
+    rm -f "$RUN/live-$$.ppm"; set -- pick text      # without the shell: choose first, then copy
+fi
+[[ ${1:-} != forget ]] || { rm -f "$RUN"/live-*; exit; }       # the view was closed
 at="" draw="" text=""
 for word in "${@:2}"; do case $word in at=*) at=${word#at=} ;; draw) draw=1 ;; text) text=1 ;; esac; done
 [[ -z $text ]] || file="$RUN/text-$$.png"   # gone again at the end
@@ -15,6 +28,10 @@ for word in "${@:2}"; do case $word in at=*) at=${word#at=} ;; draw) draw=1 ;; t
 if [[ $at == 0x* ]]; then at=$(hyprctl clients -j | jq -r --arg a "$at" '.[] | select(.address == $a) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"'); [[ $at ]] || { say "Screenshot" shot "The window is gone"; exit 1; }; fi
 if [[ $at && ! $at =~ ^-?[0-9]+,-?[0-9]+\ [0-9]+x[0-9]+$ ]]; then fail "That is not an area: $at"; fi
 
+if [[ ${1:-} == done ]]; then
+    [[ -s ${2:-} ]] || fail "There is no such picture"
+    file=$2
+elif [[ ${1:-} != take ]]; then
 snapshot   # first of all: what you saw when you pressed the key
 trap 'thaw; rm -f "$RUN"/snap-* "$RUN/text-$$.png"' EXIT
 [[ $at ]] && set -- given
@@ -25,11 +42,14 @@ case $1 in
     choose)    freeze; area=$(choose_window '%x,%y %wx%h') || exit 0; thaw ;;
     window)    area=$(hyprctl activewindow -j | jq -r 'select(.at) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"'); [[ $area ]] || { say "Screenshot" shot "There is no window here"; exit 1; } ;;
     screen)    area=$(jq -r '.[] | select(.focused) | "\(.x),\(.y) \(.width / .scale | round)x\(.height / .scale | round)"' "$RUN/snap-screens") ;;
-    *) sed -n '2,3s/^# //p' "$0" >&2; exit 1 ;;
+    *) sed -n '2,6s/^# //p' "$0" >&2; exit 1 ;;
 esac
 cut_out "$area" "$file" && [[ -s $file ]] || { rm -f "$file"; say "Screenshot" shot "That did not work"; exit 1; }
+fi
 esc() { local t=${1:0:300}; t=${t//&/"&amp;"}; t=${t//</"&lt;"}; printf %s "${t//$'\n'/<br>}"; }
 ask() { notify-send -a hyprdots "$@"; }
+# what was copied goes with the notification, a click on it copies it again
+again() { (( ${#1} > 20000 )) || printf '%s\0' -h "string:x-hyprdots-copy:$1"; }
 # the QR code in a picture. Small ones and light ones on dark are tried too, when thorough
 read_code() { # read_code <picture> [thorough]
     local found way
@@ -47,6 +67,7 @@ read_code() { # read_code <picture> [thorough]
 copy_code() { # copy_code <what it says> [<picture, to read the text instead>]
     local code=$1 name pass actions=()
     [[ -z ${2:-} ]] || actions=(-A "text=Copy text")
+    local hint; mapfile -d "" hint < <(again "$code")
     if [[ $code == WIFI:* ]]; then     # its password, not for the clipboard history
         field() { perl -e '$_ = <STDIN>; chomp; my $k = shift; if (/^WIFI:(?:(?:\\.|[^;\\])*;)*?$k:((?:\\.|[^;\\])*)/) { my $v = $1; $v =~ s/\\(.)/$1/g; print $v }' "$1" <<< "$code"; }     # not as an argument, others could see it
         name=$(field S) pass=$(field P)
@@ -56,7 +77,7 @@ copy_code() { # copy_code <what it says> [<picture, to read the text instead>]
     fi
     printf %s "$code" | wl-copy
     [[ ! $code =~ ^https?://[^[:space:]]+$ ]] || actions=(-A open=Open "${actions[@]}")
-    case $(ask "${actions[@]}" "QR code copied" "$(esc "$code")") in
+    case $(ask "${hint[@]}" "${actions[@]}" "QR code copied" "$(esc "$code")") in
         open) xdg-open "$code" ;;      # only after you have seen where it leads
         text) copy_text "$2" ;;
     esac
@@ -66,22 +87,36 @@ copy_text() { # copy_text <picture> [<the code in it>]
     found=$("$ROOT/bin/read-text" "$1" 2>&1) || { say "Text" shot "${found##*$'\n'}"; return 1; }
     [[ $found =~ [^[:space:]] ]] || { [[ -z ${2:-} ]] || { copy_code "$2"; return; }; say "No text found" shot; return 1; }
     printf %s "$found" | wl-copy
-    if [[ ${2:-} ]]; then [[ $(ask -A "code=Copy QR code" "Text copied" "$(esc "$found")") != code ]] || copy_code "$2"
-    else say "Text copied" shot "$(esc "$found")"; fi
+    local hint; mapfile -d "" hint < <(again "$found")
+    if [[ ${2:-} ]]; then [[ $(ask "${hint[@]}" -A "code=Copy QR code" "Text copied" "$(esc "$found")") != code ]] || copy_code "$2"
+    else ask "${hint[@]}" -h "string:x-canonical-private-synchronous:shot" "Text copied" "$(esc "$found")"; fi
 }
+if [[ ${1:-} == take ]]; then       # chosen in the live view, it comes over stdin
+    chosen=$(cat)
+    if [[ ${2:-} == code ]]; then copy_code "$chosen"; exit; fi
+    chosen=$("$ROOT/bin/read-text" join <<< "$chosen") && [[ $chosen ]] || fail "There is no text"
+    printf %s "$chosen" | wl-copy
+    mapfile -d "" hint < <(again "$chosen")
+    ask "${hint[@]}" -h "string:x-canonical-private-synchronous:shot" "Text copied" "$(esc "$chosen")"; exit
+fi
 if [[ $text ]]; then
     # an area around a code means the code. In a whole window it may be there by chance, the text comes first
     if [[ $1 == given || $1 == pick ]]; then code=$(read_code "$file" thorough) || true; [[ ! $code ]] || { copy_code "$code" "$file"; exit; }; copy_text "$file"
     else code=$(read_code "$file") || true; copy_text "$file" "$code"; fi
     exit
 fi
-wl-copy --type image/png < "$file"
-draw() { satty --filename "$file" --output-filename "${file%.png}-edited.png" --copy-command wl-copy --early-exit --corner-radius 0 --actions-on-enter save-to-clipboard,save-to-file,exit; }
+copy=$(conf_get SHOT_COPY)
+if [[ $copy == off ]]; then title="Screenshot saved" more=(-A copy=Copy) enter=save-to-file,exit
+else title="Screenshot copied" more=() enter=save-to-clipboard,save-to-file,exit; wl-copy --type image/png < "$file"; fi
+draw() { satty --filename "$file" --output-filename "${file%.png}-edited.png" --copy-command wl-copy --early-exit --corner-radius 0 --actions-on-enter "$enter"; }
 if [[ $draw ]]; then draw; exit; fi
-case $(notify-send -a hyprdots -h "string:x-hyprdots-file:$file" -i "$file" -A view=View -A edit=Edit -A text="Copy text" -A folder=Folder -A delete=Delete "Screenshot copied" "${file##*/}") in
+[[ ! $(read_code "$file") ]] || more+=(-A code="QR code")
+case $(notify-send -a hyprdots -h "string:x-hyprdots-file:$file" -i "$file" "${more[@]}" -A view=View -A edit=Edit -A text="Copy text" -A folder=Folder -A delete=Delete "$title" "${file##*/}") in
+    copy)   wl-copy --type image/png < "$file" ;;
     view)   open_file "$file" ;;
     edit)   draw ;;
-    text)   copy_text "$file" "$(read_code "$file")" ;;
+    text)   live "$file" picture || copy_text "$file" "$(read_code "$file")" ;;
+    code)   live "$file" code || copy_code "$(read_code "$file")" ;;
     folder) open_file "$folder" ;;
     delete) rm -f "$file" ;;
 esac

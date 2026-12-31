@@ -118,7 +118,7 @@ bind("MOD + Print", "Screenshots and recording", shell("capture"))
 -- the same for small keyboards, which have no Print key
 bind("MOD + SHIFT + A", "Screenshots and recording", shell("capture"))
 bind("MOD + SHIFT + V", "Start or stop recording", run(bin .. "record toggle sound"))
-bind("MOD + SHIFT + O", "Copy text from the screen", run(bin .. "shot pick text"))
+bind("MOD + SHIFT + O", "Copy text from the screen", run(bin .. "shot live"))
 bind("MOD + C", "Clipboard history", shell("clipboard"))
 
 -- focus and move

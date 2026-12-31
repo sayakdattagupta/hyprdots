@@ -33,7 +33,7 @@ Page {
             value: page.s.once ? -1 : page.s.limit
             onChosen: v => Laptop.run("charge", ["charge", v === 100 ? "off" : v], { limit: v, once: false })
         }
-        Field { width: 56; implicitHeight: 28; hint: "%"; validator: IntValidator { bottom: 20; top: 100 } onAccepted: t => { Laptop.run("charge", ["charge", t]); text = "" } }
+        Field { want: 56; implicitHeight: 28; hint: "%"; validator: IntValidator { bottom: 20; top: 100 } onAccepted: t => { Laptop.run("charge", ["charge", t]); text = "" } }
         Button { filled: true; visible: page.s.limit !== 100; text: "Charge to 100% once"; onClicked: Laptop.run("charge", ["charge", "once"]) }
     }
     Setting {

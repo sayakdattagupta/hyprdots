@@ -7,7 +7,7 @@ import qs.drop
 Row {
     id: root
     height: Theme.barHeight
-    readonly property bool shown: Languages.several || External.list.length > 0 || Countdown.next !== null || Privacy.recording !== null || Privacy.shared || Privacy.cameras.length > 0 || Privacy.mics.length > 0
+    readonly property bool shown: Languages.several || External.list.length > 0 || Countdown.next !== null || Privacy.recording !== null || Privacy.shared || Privacy.cameras.length > 0 || Privacy.mics.length > 0 || Phone.running.length > 0
     function details(item) { Drops.toggle("privacy", item, item.QsWindow.window.screen) }
 
     BarItem {
@@ -38,6 +38,16 @@ Row {
         glyph: Theme.ic.record ?? "REC"; glyphColor: Theme.urgent
         text: Privacy.clock(); textColor: Theme.urgent
         onClicked: button => { if (button === Qt.LeftButton) Run.script("record", "stop"); else root.details(this) }
+    }
+    Repeater {   // the phone's camera, microphone or screen
+        model: ["record", "camera", "mic"].filter(w => Phone.isOn(w))
+        BarItem {
+            required property string modelData
+            glyph: Theme.ic[modelData] ?? "PHONE"; glyphColor: ({ record: Theme.urgent, camera: Theme.ok, mic: Theme.warn })[modelData]
+            text: "Phone"
+            active: Drops.name === "privacy"
+            onClicked: root.details(this)
+        }
     }
     BarItem {
         visible: Privacy.shared

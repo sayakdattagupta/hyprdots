@@ -1,0 +1,333 @@
+#!/usr/bin/env python3
+# usage: phone json                     the phone that is plugged in, what it can do and what runs with it
+#        phone connect                  asks on the phone for permission, and reads what it can do
+#        phone start <what> [<app>]     screen, app, camera, mic, sound, record, input. stop <what> ends it, stop all ends everything
+#        phone apps                     what is installed on it
+#        phone shot                     a picture of its screen
+#        phone photos                   copies new photos to Pictures/Phone, no USB debugging needed
+#        phone webcam <on | off>        its own webcam mode, if it has one
+#        phone set <name> <value>       how the screen and the camera are shown
+# scrcpy does most of it. adb only runs while something needs it, because every program could use it too
+import glob, json, os, re, shutil, socket, subprocess, sys, time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "hyprdots", "phone.json")
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "hyprdots")
+RUN = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "hyprdots")
+USB = os.environ.get("HYPRDOTS_USB", "/sys/bus/usb/devices")
+ACTIVE = os.path.join(RUN, "phone-active")        # what runs, a line each. The shell watches it
+KINDS = ("screen", "app", "camera", "mic", "sound", "record", "input")
+CHOICES = {"size": ("1024", "1600", "0"), "dark": ("on", "off"), "sound": ("on", "off"), "facing": ("back", "front"), "camera": ("1280", "1920", "3840")}
+USUAL = {"size": "1600", "dark": "off", "sound": "on", "facing": "back", "camera": "1920"}
+SINK, SOURCE = "hyprdots_mic_phone", "hyprdots_phone"
+ADB = "hyprdots-phone-adb"
+
+
+class Problem(Exception): pass
+
+
+def read(path):
+    try:
+        with open(path, errors="replace") as f: return f.read().strip()
+    except OSError: return ""
+def load(path):
+    try: found = json.loads(read(path) or "{}")
+    except ValueError: found = {}
+    return found if isinstance(found, dict) else {}
+def store(path, what):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".new", "w") as f: json.dump(what, f, ensure_ascii=False)
+    os.replace(path + ".new", path)
+def run(*words, timeout=10, **more):
+    try: return subprocess.run(words, capture_output=True, text=True, errors="replace", timeout=timeout, **more)
+    except FileNotFoundError: raise Problem(f"{words[0]} is not installed") from None
+    except subprocess.TimeoutExpired: return subprocess.CompletedProcess(words, 124, "", "it took too long")
+def options(): return {k: v if (v := load(CONFIG).get(k)) in CHOICES[k] else USUAL[k] for k in CHOICES}
+def known(): return load(STATE + "/phones.json")
+def unit(what): return f"hyprdots-phone-{what}"
+def runs(what): return run("systemctl", "--user", "is-active", unit(what)).stdout.strip() in ("active", "activating")
+
+
+# --- what the kernel says about it, the phone does not notice
+def plugged():
+    seen = known()
+    for at in sorted(glob.glob(USB + "/*")):
+        parts = [(read(i + "/bInterfaceClass"), read(i + "/bInterfaceSubClass"), read(i + "/bInterfaceProtocol"), read(i + "/interface")) for i in sorted(glob.glob(at + "/*:*"))]
+        serial = read(at + "/serial")
+        debug, files, camera = any(p[:3] == ("ff", "42", "01") for p in parts), any(p[3] == "MTP" for p in parts), any(p[0] == "0e" for p in parts)
+        if debug or files or camera and serial in seen:
+            return {"serial": serial, "name": seen.get(serial, {}).get("name") or read(at + "/product") or "Phone", "debug": debug, "files": files, "webcam": camera}
+    return None
+
+
+def here(debug=True):
+    phone = plugged()
+    if not phone: raise Problem("No phone is plugged in")
+    if debug and not phone["debug"]: raise Problem("USB debugging is off on the phone")
+    if not re.fullmatch(r"[\w.:-]+", phone["serial"]): raise Problem("The phone does not say which one it is")
+    return phone
+
+
+# --- adb: a service, so it can be ended. One that was running already is somebody else's and stays
+def answers():
+    try: socket.create_connection(("127.0.0.1", 5037), 0.3).close(); return True
+    except OSError: return False
+def begin():
+    if not shutil.which("adb") or not shutil.which("scrcpy"): raise Problem("Needs two packages:  sudo pacman -S scrcpy android-tools")
+    if answers(): return
+    run("systemctl", "--user", "reset-failed", ADB)
+    run("systemd-run", "--user", "--quiet", "--collect", f"--unit={ADB}", "--setenv=ADB_MDNS=0", "adb", "server", "nodaemon")
+    for _ in range(40):
+        if answers(): return
+        time.sleep(0.1)
+    raise Problem("adb did not start")
+def release(besides=""):
+    left = [k for k in KINDS if k != besides and runs(k)]
+    os.makedirs(RUN, exist_ok=True)
+    if read(ACTIVE).split() != left or not os.path.exists(ACTIVE):
+        with open(ACTIVE, "w") as f: f.write("".join(k + "\n" for k in left))
+    if not [k for k in left if k != "input"]: run("systemctl", "--user", "stop", ADB)
+    return left
+
+
+def adb(serial, *words, timeout=10): return run("adb", "-s", serial, *words, timeout=timeout)
+def allowed(serial, patience=45):
+    """waits until somebody said yes on the phone"""
+    end, state = time.time() + patience, ""
+    while time.time() < end:
+        state = next((l.split()[1] for l in run("adb", "devices").stdout.splitlines()[1:] if l.split()[:1] == [serial] and len(l.split()) > 1), "")
+        if state == "device": return
+        if state == "no": raise Problem("The laptop may not talk to the phone. Unplug it and plug it in again")
+        if not plugged(): raise Problem("The phone was unplugged")
+        time.sleep(0.4)
+    raise Problem("Unlock the phone, allow USB debugging on it and try again" if state != "offline" else "The phone does not answer. Unplug it and plug it in again")
+
+
+def details(serial):
+    said = adb(serial, "shell", "getprop").stdout
+    prop = lambda n: (re.search(r"^\[" + re.escape(n) + r"\]: \[(.*)\]\r?$", said, re.M) or ["", ""])[1]
+    number = lambda text: int(text) if text.isdigit() else 0
+    maker, model = prop("ro.product.manufacturer"), prop("ro.product.marketname") or prop("ro.product.model")
+    level = re.search(r"^\s*level: (\d+)", adb(serial, "shell", "dumpsys", "battery").stdout, re.M)
+    name = model if not maker or model.lower().startswith(maker.lower()) else maker[:1].upper() + maker[1:] + " " + model
+    return {"name": name or "Phone", "android": prop("ro.build.version.release"), "sdk": number(prop("ro.build.version.sdk")), "webcam": prop("ro.usb.uvc.enabled") == "true",
+            "picky": maker.lower() in ("xiaomi", "redmi", "poco"), "battery": int(level[1]) if level else None}
+
+
+def ready():
+    phone = here()
+    begin()
+    allowed(phone["serial"])
+    seen = known()
+    if seen.get(phone["serial"]) != (now := details(phone["serial"])): store(STATE + "/phones.json", {**seen, phone["serial"]: now})
+    return phone["serial"], now
+
+
+# --- showing it
+def words_for(what, serial, app, o):
+    base = ["scrcpy", f"--serial={serial}", "--shortcut-mod=lalt"]
+    size = [] if o["size"] == "0" else [f"--max-size={o['size']}"]
+    quiet = ["--no-audio"] if o["sound"] == "off" or runs("sound") else []
+    return {"screen": [*base, "--window-title=Phone", *size, *quiet, "--stay-awake", *(["--turn-screen-off"] if o["dark"] == "on" else [])],
+            "app": [*base, "--window-title=Phone app", "--new-display", "--flex-display", "--no-vd-destroy-content", *quiet, f"--start-app={app}"],
+            "camera": [*base, "--window-title=Phone camera", "--video-source=camera", f"--camera-facing={o['facing']}", "--camera-ar=16:9", f"--max-size={o['camera']}", "--no-audio"],
+            "mic": [*base, "--no-window", "--no-video", "--audio-source=mic", "--require-audio"],
+            "sound": [*base, "--no-window", "--no-video", "--audio-source=output", "--require-audio"],
+            "input": ["scrcpy", "--otg", f"--serial={serial}", "--window-title=Phone keyboard and mouse"]}[what]
+
+
+def folder(name, usual):
+    said = run("bash", "-c", 'source "$1/bin/lib.sh"; source "$1/bin/pictures.sh"; folder_of "$2" "$3"', "_", os.path.dirname(HERE), name, usual).stdout.strip()
+    return said or os.path.expanduser("~/" + usual)
+
+
+def why(what):
+    """what scrcpy wrote, in words that help"""
+    log = read(f"{RUN}/phone-{what}.log")
+    for pattern, text in ((r"unauthorized", "Unlock the phone, allow USB debugging on it and try again"), (r"INJECT_EVENTS", "Switch on “USB debugging (Security settings)” on the phone too, then restart it"),
+                          (r"[Cc]amera.*(not supported|Android 12|API 31)", "The camera needs Android 12"), (r"[Aa]udio.*(not supported|Android 11|disabled)", "Sound needs Android 11, and an unlocked phone"),
+                          (r"[Cc]amera.*(in use|disconnected|access)", "The phone does not give its camera. Is another app using it?"), (r"Could not find|not found|disconnected", "The phone was unplugged")):
+        if re.search(pattern, log): return text
+    errors = re.findall(r"ERROR: (.+)", log)
+    return errors[-1][:160] if errors else "That did not work on this phone"
+
+
+def microphone(on):
+    """a sink nobody sees takes the sound, and a microphone that programs can choose gives it back"""
+    for line in run("pactl", "list", "modules", "short").stdout.splitlines():
+        if re.search(rf"(sink_name={SINK}|source_name={SOURCE})\b", line): run("pactl", "unload-module", line.split()[0])
+    if not on: return
+    for words in (("module-null-sink", f"sink_name={SINK}", "sink_properties=device.description=Phone priority.session=0"),
+                  ("module-remap-source", f"master={SINK}.monitor", f"source_name={SOURCE}", "source_properties=device.description='Phone microphone' priority.session=0")):
+        if run("pactl", "load-module", *words).returncode: microphone(False); raise Problem("The microphone could not be set up")
+
+
+def start(what, app=""):
+    if what == "app" and not re.fullmatch(r"[A-Za-z][\w]*(\.\w+)+", app): raise Problem("Which app?")
+    if runs(what):
+        if what != "app": raise Problem("That is on already")
+        stop(what)
+    if what == "input":
+        if not shutil.which("scrcpy"): raise Problem("Needs two packages:  sudo pacman -S scrcpy android-tools")
+        serial, about = here(debug=False)["serial"], {}
+    else:
+        serial, about = ready()
+        if what == "camera" and about["sdk"] < 31: raise Problem("The camera needs Android 12")
+        if what in ("mic", "sound") and about["sdk"] < 30: raise Problem("Sound needs Android 11")
+    file, env = "", ["--setenv=SDL_APP_ID=scrcpy"]      # the window rule goes by it
+    if what == "record":
+        os.makedirs(to := folder("VIDEOS", "Videos") + "/Recordings", exist_ok=True)
+        file = f"{to}/phone_{time.strftime('%Y-%m-%d_%H-%M-%S')}.mp4"
+        words = ["scrcpy", f"--serial={serial}", "--no-window", "--no-playback", "--no-control", f"--record={file}"]
+        if about["sdk"] < 30: words.append("--no-audio")
+    else: words = words_for(what, serial, app, options())
+    if what == "mic":
+        microphone(True)
+        env += ["--setenv=SDL_AUDIO_DRIVER=pipewire", f"--setenv=PIPEWIRE_NODE={SINK}"]      # PULSE_SINK is ignored: it would come out of the speakers
+    os.makedirs(RUN, exist_ok=True)
+    log, trying = f"{RUN}/phone-{what}.log", f"{RUN}/phone-trying-{what}"
+    open(log, "w").close(); open(trying, "w").close()
+    try:
+        run("systemctl", "--user", "reset-failed", unit(what))
+        # as a service: it goes on when the shell restarts, and SIGINT lets it finish a recording properly
+        r = run("systemd-run", "--user", "--quiet", "--collect", f"--unit={unit(what)}", "-p", "KillSignal=SIGINT", "-p", "TimeoutStopSec=10", "-p", f"StandardOutput=append:{log}", "-p", f"StandardError=append:{log}",
+                "-p", f"ExecStopPost={HERE}/phone ended {what} {file.replace('%', '%%')}".rstrip(), *env, *words)
+        if r.returncode:
+            if what == "mic": microphone(False)
+            raise Problem("It did not start")
+        for _ in range(15):
+            time.sleep(0.2)
+            if not runs(what): raise Problem(why(what))
+    finally:
+        if os.path.exists(trying): os.unlink(trying)
+    release()
+
+
+def stop(what):
+    for k in KINDS if what == "all" else [what]: run("systemctl", "--user", "stop", unit(k), timeout=15)
+def ended(what, file=""):
+    """called by the service when it ends, whatever the reason"""
+    if what == "mic": microphone(False)
+    release(besides=what)
+    if file:
+        if not os.path.exists(file) or not os.path.getsize(file):
+            with open(RUN + "/record-why", "w") as f: f.write(why(what))      # record reads it out
+        run("systemd-run", "--user", "--quiet", "--collect", HERE + "/record", "finished", file)
+    # it began well and broke later. 2: unplugged, that is no news
+    elif os.environ.get("EXIT_STATUS") == "1" and not os.path.exists(f"{RUN}/phone-trying-{what}"): tell("Phone", why(what))
+def tell(title, text, *more): run("notify-send", "-a", "hyprdots", *more, title, text)
+
+
+def apps(serial):
+    found = re.findall(r"^\s*([-*])\s+(.+?)\s+([A-Za-z]\w*(?:\.\w+)+)\s*$", run("scrcpy", f"--serial={serial}", "--list-apps", timeout=40).stdout, re.M)
+    return [{"id": i, "name": name} for _, name, i in sorted(found, key=lambda a: (a[0] == "*", a[1].lower()))]
+
+
+def shot(serial):
+    os.makedirs(to := folder("PICTURES", "Pictures") + "/Screenshots", exist_ok=True)
+    file = f"{to}/phone_{time.strftime('%Y-%m-%d_%H-%M-%S')}.png"
+    try: said = subprocess.run(["adb", "-s", serial, "exec-out", "screencap", "-p"], capture_output=True, timeout=20).stdout
+    except subprocess.TimeoutExpired: said = b""
+    if not said.startswith(b"\x89PNG"): raise Problem("The phone gave no picture")
+    with open(file, "wb") as f: f.write(said)
+    run("systemd-run", "--user", "--quiet", "--collect", HERE + "/shot", "done", file)      # copies it and tells about it
+    print(file)
+
+
+def webcam(on):
+    serial, about = ready()
+    if on and not about["webcam"]: raise Problem("This phone has no webcam mode")
+    stop("all"); begin(); allowed(serial, 5)      # the phone plugs itself in anew, that ends everything else
+    adb(serial, "shell", "svc", "usb", "setFunctions", "uvc" if on else "mtp")
+    for _ in range(40):
+        time.sleep(0.25)
+        if (p := plugged()) and p["webcam"] == on: return
+    raise Problem("The phone did not switch. Try it in its USB options")
+
+
+# --- photos, through the file transfer
+def photos():
+    phone = here(debug=False)
+    listed = json.loads(run(HERE + "/plugged", "json", timeout=20).stdout or "[]")
+    ours = [d for d in listed if d["kind"] == "phone" and d["parts"]]
+    if not ours: raise Problem("Unlock the phone, choose file transfer on it and try again")
+    opened = run(HERE + "/plugged", "open", ours[0]["id"], timeout=60)
+    if opened.returncode: raise Problem(opened.stderr.strip() or "The files of the phone could not be opened")
+    import gi
+    gi.require_version("Gio", "2.0")
+    from gi.repository import Gio, GLib
+    names, plain = "standard::name,standard::type,standard::size,time::modified", Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS
+    def inside(at):
+        try: return list(at.enumerate_children(names, plain, None))
+        except GLib.Error: return []
+    def walk(at, depth=0):
+        for i in inside(at):
+            if i.get_name().startswith("."): continue
+            if i.get_file_type() == Gio.FileType.DIRECTORY:
+                if depth < 6: yield from walk(at.get_child(i.get_name()), depth + 1)
+            elif re.search(r"\.(jpe?g|png|heic|heif|webp|dng|avif|gif|mp4|mov|3gp|webm|mkv)$", i.get_name(), re.I): yield at.get_child(i.get_name()), i
+    root = Gio.File.new_for_uri(opened.stdout.strip()) if "://" in opened.stdout else Gio.File.new_for_path(opened.stdout.strip())
+    camera = [f for part in inside(root) if (f := root.get_child(part.get_name()).get_child("DCIM")).query_exists(None)]
+    if not camera: raise Problem("The phone shows no photos. Unlock it and try again")
+    book = f"{STATE}/phone-photos.json"
+    had = load(book); mine = set(had.get(phone["serial"], []))
+    new = [(f, i) for at in camera for f, i in walk(at) if f"{f.get_basename()} {i.get_size()}" not in mine]
+    to, done, missed = folder("PICTURES", "Pictures") + "/Phone", 0, 0
+    need = sum(i.get_size() for _, i in new)
+    os.makedirs(to, exist_ok=True)
+    if need > shutil.disk_usage(to).free - 2 * 10**9: raise Problem(f"There is not enough space for {len(new)} photos and videos")
+    try:
+        for n, (f, i) in enumerate(new, 1):
+            print(f"progress {n} {len(new)}", flush=True)
+            taken = i.get_attribute_uint64("time::modified")
+            part = f"{to}/{time.strftime('%Y-%m', time.localtime(taken)) if taken else 'undated'}"
+            os.makedirs(part, exist_ok=True)
+            stem, end = os.path.splitext(f.get_basename()); path, k = f"{part}/{stem}{end}", 2
+            while os.path.exists(path) and os.path.getsize(path) != i.get_size(): path, k = f"{part}/{stem} ({k}){end}", k + 1
+            if not os.path.exists(path):
+                try: f.copy(Gio.File.new_for_path(path + ".part"), Gio.FileCopyFlags.OVERWRITE, None, None)
+                except GLib.Error:
+                    missed += 1
+                    if os.path.exists(path + ".part"): os.unlink(path + ".part")
+                    if missed > 3 and not plugged(): break
+                    continue
+                if os.path.getsize(path + ".part") != i.get_size(): os.unlink(path + ".part"); missed += 1; continue
+                if taken: os.utime(path + ".part", (taken, taken))
+                os.replace(path + ".part", path)
+            mine.add(f"{f.get_basename()} {i.get_size()}"); done += 1
+    finally: store(book, {**load(book), phone["serial"]: sorted(mine)})
+    print(f"done {done} {missed}")
+    if missed: raise Problem(f"{done} copied, {missed} did not work. Try again for the rest")
+
+
+def show():
+    phone, seen = plugged(), known()
+    os.makedirs(RUN, exist_ok=True)
+    if not os.path.exists(ACTIVE): open(ACTIVE, "w").close()
+    print(json.dumps({"phone": phone, "known": seen.get(phone["serial"]) if phone else None, "tools": bool(shutil.which("scrcpy") and shutil.which("adb")),
+                      "running": [k for k in read(ACTIVE).split() if k in KINDS and runs(k)], "set": options()}, ensure_ascii=False))
+
+
+def main(args):
+    what, rest = args[0] if args else "", args[1:]
+    if what == "json": return show()
+    if what == "set" and len(rest) == 2 and rest[1] in CHOICES.get(rest[0], ()): return store(CONFIG, {**options(), rest[0]: rest[1]})
+    if what == "set": raise Problem("That cannot be set")
+    if what == "ended" and rest and rest[0] in KINDS: return ended(rest[0], " ".join(rest[1:]))
+    if what == "stop" and len(rest) == 1 and rest[0] in (*KINDS, "all"): stop(rest[0]); release(); return
+    if what == "photos" and not rest: return photos()
+    try:
+        if what == "start" and rest and rest[0] in KINDS and len(rest) == (2 if rest[0] == "app" else 1): return start(*rest)
+        if what == "connect" and not rest: ready(); return
+        if what == "apps" and not rest: print(json.dumps(apps(ready()[0]), ensure_ascii=False)); return
+        if what == "shot" and not rest: return shot(ready()[0])
+        if what == "webcam" and rest in (["on"], ["off"]): return webcam(rest == ["on"])
+    finally:
+        if what in ("start", "connect", "apps", "shot", "webcam"): release()
+    with open(__file__) as f: raise Problem("".join(line[2:] for line in f.readlines()[1:9]).strip())
+
+
+if __name__ == "__main__":
+    try: main(sys.argv[1:])
+    except Problem as e: sys.exit(str(e))
+    except KeyboardInterrupt: sys.exit(1)
