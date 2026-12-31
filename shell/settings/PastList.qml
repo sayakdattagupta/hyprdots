@@ -21,6 +21,7 @@ Column {
     signal wiped()
     signal copied(var key)
     signal opened(string what)
+    signal reached(var key)            // to the app it came from, for items with "app"
 
     property string kind: ""
     property var picked: ({})
@@ -163,10 +164,11 @@ Column {
                                 fillMode: Image.PreserveAspectFit; sourceSize.width: 900
                                 width: Math.min(parent.width, implicitWidth); height: visible && implicitWidth ? Math.min(320, width * implicitHeight / implicitWidth) : 0; horizontalAlignment: Image.AlignLeft }
                         Row {
-                            visible: row.wide && (!!row.e.copy || !!row.e.file || !!row.e.link)
+                            visible: row.wide && (!!row.e.copy || !!row.e.file || !!row.e.link || !!row.e.app)
                             topPadding: 4; bottomPadding: 4; spacing: 8
                             Button { visible: !!row.e.copy; filled: true; text: "Copy"; onClicked: root.copied(row.e.key) }
                             Button { visible: !!row.e.file || !!row.e.link; filled: true; text: "Open"; onClicked: root.opened(row.e.file || row.e.link) }
+                            Button { visible: !!row.e.app; filled: true; text: "Open " + row.e.source; onClicked: root.reached(row.e.key) }
                             Button { visible: !!row.e.file; filled: true; text: "Folder"; onClicked: root.opened(row.e.file.replace(/\/[^\/]*$/, "")) }
                         }
                     }

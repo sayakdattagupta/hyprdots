@@ -45,6 +45,7 @@ all shortcuts are in [keys](keys.md).
 - a phone, usb stick or drive that is plugged in shows up as a symbol left of the rest. click it to open its files in thunar or to eject it. on an android phone, unlock it and choose file transfer first. there is [more it can do](#phone)
 - a low battery tells you at 20, 10 and 5 percent. the last one stays until you plug it in, at 2 percent the laptop switches off
 - click the battery for quick settings: brightness, night light, power preset, refresh rate, keyboard light and keep awake
+- a click on a notification opens its app: it goes to the window, also on another workspace, and the app shows the message or tab it was about. if it is not running, it is started. this works on the screen, in the list behind the bell and in the history
 - click the bell for new notifications and do not disturb. the ones about a screenshot or a recording can still open the file. a click on one about something copied (a screenshot, text, a colour) copies it again. they are grouped by app: a click on the name collapses it, `clear` beside it puts away all of that app. clearing them there only puts them away, the [history](#history) keeps them
 - signs appear next to the volume while a program uses the **camera** or the **microphone**, while the **screen is shared**, and while a **recording** runs. click one to see which program it is, or to stop the recording
 

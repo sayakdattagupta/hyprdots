@@ -132,7 +132,7 @@ Singleton {
             const rule = rules[entry.app]
             if (rule) {
                 if (rule === "list") remember(entry)
-                if (entry.notification) entry.notification.dismiss()
+                release(entry, rule === "list")
                 return
             }
         }
@@ -144,7 +144,7 @@ Singleton {
         }
         if (still && entry.urgency !== NotificationUrgency.Critical && entry.app !== "hyprdots") {
             remember(entry)
-            if (entry.notification) entry.notification.dismiss()
+            release(entry, true)
             return
         }
         popups = [entry, ...popups]
@@ -157,8 +157,59 @@ Singleton {
         if (!popups.some(p => p.key === entry.key)) return
         popups = popups.filter(p => p.key !== entry.key)
         if (keep) remember(entry)
-        if (entry.notification) entry.notification.dismiss()
+        release(entry, keep)
     }
+    // --- a click opens the app. As long as a notification is in the dropdown its app can still be told which one it was
+    property var live: ({})            // { key: notification }
+    function first(n: var): var { return n?.actions.find(a => a.identifier === "default") ?? null }
+    function release(entry: var, keep: bool): void {
+        const n = entry.notification
+        if (!n) return
+        if (!keep || entry.app === "hyprdots" || !first(n)) return n.dismiss()      // notify-send waits until it is over
+        live = Object.assign({}, live, { [entry.key]: n })
+        const old = Object.keys(live).map(Number).sort((a, b) => a - b)
+        if (old.length > 50) end(old[0])
+    }
+    function end(key: int): void { const n = live[key]; if (!n) return; const all = Object.assign({}, live); delete all[key]; live = all; n.dismiss() }
+    onFreshChanged: { const there = new Set(fresh.map(h => h.key)); for (const key of Object.keys(live).map(Number)) if (!there.has(key) && !popups.some(p => p.key === key)) end(key) }
+
+    function canOpen(e: var): bool { return e.app === "Calendar" || e.app !== "hyprdots" && (first(e.notification ?? live[e.key]) !== null || DesktopEntries.heuristicLookup(e.desktop || e.app) !== null || Windows.of(e.app, e.desktop ?? "") !== null) }
+    signal calendar()
+    property var going: null           // { app, desktop, told, until }
+    function open(e: var): bool {
+        if (!canOpen(e)) return false
+        if (e.app === "Calendar") { calendar(); return true }
+        const n = e.notification ?? live[e.key], act = first(n)
+        going = { app: e.app, desktop: e.desktop ?? "", told: act !== null, until: Date.now() + 2500 }
+        Hyprland.refreshToplevels()
+        if (act) act.invoke()          // it opens the right chat or tab, and asks for attention with one of its windows
+        arrive.restart()
+        return true
+    }
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (event.name !== "urgent" || !root.going || Date.now() > root.going.until) return
+            const w = Hyprland.toplevels.values.find(w => w.address.replace(/^0x/, "") === event.data.replace(/^0x/, ""))
+            if (!w) return
+            arrive.stop(); root.going = null; Windows.go(w)
+        }
+    }
+    Timer {     // it did not ask: the window that was used last, or the app is started
+        id: arrive
+        interval: 350
+        onTriggered: {
+            const to = root.going
+            if (!to) return
+            const w = Windows.of(to.app, to.desktop)
+            if (w) { Windows.go(w); return }       // it may still ask with another one
+            if (to.told) return
+            const entry = DesktopEntries.heuristicLookup(to.desktop || to.app)
+            root.going = null
+            if (entry) { if (entry.runInTerminal) Run.terminal(entry.command, entry.workingDirectory); else Run.command(entry.command, entry.workingDirectory) }
+        }
+    }
+    function finish(entry: var, opened: bool): void { drop(entry, true); if (opened) away(entry.key) }      // after a click
     function closeAll(): void { for (const p of [...popups].reverse()) drop(p, true) }
     function last(): void {
         if (!history.length) return
@@ -182,7 +233,7 @@ Singleton {
                 seconds: root.stay(n)
             }
             // the program took it back, or sent a new version of it
-            n.closed.connect(() => { entry.notification = null; root.drop(entry, true) })
+            n.closed.connect(() => { entry.notification = null; if (root.live[entry.key]) { const all = Object.assign({}, root.live); delete all[entry.key]; root.live = all } root.drop(entry, true) })
             root.add(entry)
         }
     }

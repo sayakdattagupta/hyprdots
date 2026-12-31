@@ -110,6 +110,7 @@ Singleton {
     }
 
     // --- the window
+    Connections { target: Notices; function onCalendar() { root.show() } }
     function show(): void {
         error = ""
         Drops.close()

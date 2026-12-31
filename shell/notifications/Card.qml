@@ -21,10 +21,12 @@ Panel {
     shown: false
     Component.onCompleted: shown = true
 
-    function act(button: int): void {
+    function act(button: int): bool {      // true: its app was opened, so it is dealt with
         if (button >= 0) actions[button].invoke()
         else if (Notices.hasCopy(note)) Notices.copyAgain(note)
         else if (note.file) Run.script("open", note.file)
+        else return Notices.open(note)
+        return false
     }
     // left and right choose a button, Enter presses it, Delete takes the notification away
     function steer(event: var): bool {
@@ -33,10 +35,9 @@ Panel {
         else if (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) Notices.drop(note, true)
         else if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) {
             if (event.isAutoRepeat) return true
-            const button = hot
+            const button = hot, all = Notices, it = note      // the app may take it back at once, and this card with it
             Notices.steered = false
-            if (button < 0 && !note.file && !note.copy) note.notification?.actions.find(a => a.identifier === "default")?.invoke(); else act(button)
-            Notices.drop(note, true)
+            all.finish(it, act(button))
         }
         else return false
         return true
@@ -63,13 +64,15 @@ Panel {
         }
         onClicked: mouse => {
             if (mouse.button === Qt.RightButton) return Notices.closeAll()
-            if (mouse.button === Qt.MiddleButton) root.note.notification?.actions.find(a => a.identifier === "default")?.invoke()
+            const all = Notices, it = root.note      // see above
+            let opened = false
+            if (mouse.button === Qt.MiddleButton) opened = Notices.open(root.note)
             else {
                 const button = find(mouse.x, mouse.y), at = mapToItem(body, mouse.x, mouse.y), link = body.visible ? body.linkAt(at.x, at.y) : ""
                 if (button < 0 && /^https?:/.test(link)) Run.command(["xdg-open", link], "")
-                else root.act(button)
+                else opened = root.act(button)
             }
-            Notices.drop(root.note, true)
+            all.finish(it, opened)
         }
     }
     IconImage {

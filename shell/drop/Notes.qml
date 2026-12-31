@@ -59,8 +59,13 @@ Column {
                     width: root.width; height: words.implicitHeight + 18
                     color: Theme.card
                     border { width: modelData.urgency === NotificationUrgency.Critical ? 1 : 0; color: Theme.urgent }
-                    MouseArea { anchors.fill: parent; enabled: !!note.modelData.file || note.copies; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                onClicked: if (note.copies) note.copy(); else { Run.script("open", note.modelData.file); Drops.close() } }
+                    MouseArea { anchors.fill: parent; enabled: !!note.modelData.file || note.copies || Notices.canOpen(note.modelData); cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: {
+                            if (note.copies) return note.copy()
+                            const e = note.modelData, all = Notices      // closing takes this away
+                            Drops.close()
+                            if (e.file) Run.script("open", e.file); else if (all.open(e)) all.away(e.key)
+                        } }
                     IconImage { id: icon; visible: note.picture !== ""; x: 10; y: 10; implicitSize: 28; source: note.picture }
                     Column {
                         id: words
