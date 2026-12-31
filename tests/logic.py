@@ -410,6 +410,30 @@ def live_text():
             if read(*bad, input="x").returncode == 0: yield f"it takes {bad}"
 
 
+def screens_in_lua():
+    """the same picture goes to the built-in screen whatever its name is, and what floats fits its screen"""
+    needs("lua")
+    stand_in = """
+        ROOT, T, said, on = "/r", { scale = 1.5 }, {}, {}
+        local quiet = setmetatable({}, { __index = function() return function(x) return x end end })
+        hl = setmetatable({ monitor = function(m) said[#said + 1] = m end, on = function(e, f) on[e] = f end, dispatch = function(x) said[#said + 1] = x end, timer = function(f) f() end, dsp = setmetatable({ window = quiet }, { __index = function() return function() end end }) },
+            { __index = function() return function() end end })
+        local function file(text) local done; return { read = function() if done then return end done = true; return text end, lines = function() return function() end end, close = function() end } end
+        io.open = function(p) if p == PANEL then return file("2560x1600") elseif p:match("card.*eDP") and p == EMPTY then return file(nil) elseif p == "/r/screens.lua" then return file("") end end
+        dofile = function() return { { output = "HDMI-A-1", mode = "preferred", place = "mirror" } } end
+    """
+    def run(before, name, after): return subprocess.run(["lua", "-e", before + stand_in + open(f"{ROOT}/hypr/{name}").read() + "\n" + after], capture_output=True, text=True)
+    for panel in ("eDP-1", "eDP-2"):
+        other = {"eDP-1": "eDP-2", "eDP-2": "eDP-1"}[panel]
+        r = run(f'PANEL, EMPTY = "/sys/class/drm/card1-{panel}/modes", "/sys/class/drm/card0-{other}/modes"\n', "monitors.lua", 'for _, m in ipairs(said) do if m.output == "HDMI-A-1" then print(m.mirror) end end')
+        if r.stdout.strip() != panel: yield f"with the built-in screen {panel} it mirrors {r.stdout.strip() or last(r.stderr)}"
+    ask = lambda w, h, mw, mh, scale, turned=0, event="window.open", kind="x": run("", "windows.lua", f'said = {{}}; on["{event}"]({{ floating = true, class = "{kind}", address = "0x1", size = {{ x = {w}, y = {h} }}, monitor = {{ width = {mw}, height = {mh}, scale = {scale}, transform = {turned} }} }}); print(said[1] and said[1].x or "", said[1] and said[1].y or "")')
+    for args, want in (((1500, 950, 2560, 1600, 1.6), "1120 760"), ((900, 600, 2560, 1600, 1.6), ""), ((2000, 600, 3840, 2160, 1.5), "1792 600"), ((1500, 1200, 3840, 2160, 1.5, 1), "1100 1200"),
+                       ((1020, 720, 1366, 768, 1), "1020 707"), ((400, 900, 2560, 1600, 1.6, 0, "window.open", "scrcpy"), ""), ((2300, 1300, 2560, 1600, 1.6, 0, "window.move_to_workspace"), "1536 920"), ((1500, 900, 2560, 1600, 1.6, 0, "window.move_to_workspace"), "")):
+        r = ask(*args); got = " ".join(r.stdout.split())
+        if got != want: yield f"{args} becomes {got or last(r.stderr) or 'nothing'}, not {want or 'nothing'}"
+
+
 def key_names():
     """what may be a shortcut, and that it is always written the same way"""
     k = load("keys"); k.MAIN = "SUPER"
@@ -427,5 +451,5 @@ def settings_list():
     for p in pages - found - {"Keybinds", "Drives", "Printing", "Scanning", "Past updates"}: yield f"no setting of the page {p} is found"      # those have headings that depend on what is there
 
 
-TESTS = [sums, calendar_words, calendar_damage, calendar_nonsense, calendar_moves, backup, going_back, installing, screen_goes_back, wallpaper_turns, login_screen, clipboard_history, settings_topics, phone_on_the_cable, copying, live_text, key_names, settings_list]
+TESTS = [sums, calendar_words, calendar_damage, calendar_nonsense, calendar_moves, backup, going_back, installing, screen_goes_back, wallpaper_turns, login_screen, clipboard_history, settings_topics, phone_on_the_cable, copying, live_text, screens_in_lua, key_names, settings_list]
 AT_ONCE = 4

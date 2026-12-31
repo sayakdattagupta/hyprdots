@@ -172,7 +172,7 @@ bind("MOD + E", "Ungroup, or rotate split", function()
     local w = hl.get_active_window()
     if w and w.group then go(hl.dsp.group.toggle()) else go(hl.dsp.layout("togglesplit")) end
 end)
-bind("MOD + SHIFT + space", "Float or tile", hl.dsp.window.float({ action = "toggle" }))
+bind("MOD + SHIFT + space", "Float or tile", function() go(hl.dsp.window.float({ action = "toggle" })); SOON_SMALLER(hl.get_active_window()) end)
 bind("MOD + CTRL + space", "Focus between floating and tiled", function()
     local ws, now = hl.get_active_workspace(), hl.get_active_window()
     if not ws then return end

@@ -14,10 +14,12 @@ if f then
     for line in f:lines() do rate = line:match("^refresh=(%d+%.?%d*)$") or rate end
     f:close()
 end
+local built_in      -- its name, eDP-1 on most laptops. A second graphics card can have one too, with nothing connected to it
 for card = 0, 9 do
     for output = 1, 2 do
         local size = first_line(("/sys/class/drm/card%d-eDP-%d/modes"):format(card, output))
         if size then
+            built_in = built_in or "eDP-" .. output
             hl.monitor({ output = "eDP-" .. output, mode = rate and (size .. "@" .. rate) or "preferred",
                          position = "0x0", scale = T.scale or "auto" })
         end
@@ -31,7 +33,7 @@ if saved then
     local places = { right = "auto-right", left = "auto-left", up = "auto-up", down = "auto-down" }
     for _, s in ipairs(dofile(ROOT .. "/screens.lua")) do
         if s.place == "off" then hl.monitor({ output = s.output, disabled = true })
-        elseif s.place == "mirror" then hl.monitor({ output = s.output, mode = s.mode, position = "auto", scale = 1, mirror = "eDP-1" })
+        elseif s.place == "mirror" and built_in then hl.monitor({ output = s.output, mode = s.mode, position = "auto", scale = 1, mirror = built_in })
         else hl.monitor({ output = s.output, mode = s.mode, position = places[s.place] or "auto", scale = tonumber(s.scale) or "auto" }) end
     end
 end
