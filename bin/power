@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: power <lock | logout | suspend | reboot | shutdown>   does it at once, the menus ask first
+# usage: power <lock | logout | sleep | reboot | shutdown>   does it at once, the menus ask first
 HERE="$(dirname "$(readlink -f "$0")")"
 SYSTEMCTL=${HYPRDOTS_SYSTEMCTL:-systemctl}   # the tests put a stand-in here
 
@@ -25,7 +25,7 @@ close_all() {
 case ${1,,} in
     lock)                 exec "$HERE/lock" ;;
     logout|"log out")     close_all "Logging out" && hyprctl -q dispatch 'hl.dsp.exit()' ;;
-    suspend)              $SYSTEMCTL suspend ;;
+    sleep|suspend)        $SYSTEMCTL suspend ;;
     reboot)               close_all "Restarting" && $SYSTEMCTL reboot ;;
     shutdown|"shut down") close_all "Shutting down" && $SYSTEMCTL poweroff ;;
     *) sed -n '2s/^# //p' "$0" >&2; exit 1 ;;

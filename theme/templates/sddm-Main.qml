@@ -148,7 +148,7 @@ Rectangle {
             anchors { right: parent.right; bottom: parent.bottom; margins: root.px(16) }
             spacing: root.px(4)
             Quiet { visible: (keyboard.layouts?.length ?? 0) > 1; text: keyboard.layouts?.[keyboard.currentLayout]?.shortName?.toUpperCase() ?? ""; onClicked: keyboard.currentLayout = (keyboard.currentLayout + 1) % keyboard.layouts.length }
-            Quiet { visible: sddm.canSuspend; text: "Suspend"; onClicked: sddm.suspend() }
+            Quiet { visible: sddm.canSuspend; text: "Sleep"; onClicked: sddm.suspend() }
             Quiet { visible: sddm.canReboot; text: "Reboot"; onClicked: sddm.reboot() }
             Quiet { visible: sddm.canPowerOff; text: "Shut down"; onClicked: sddm.powerOff() }
         }

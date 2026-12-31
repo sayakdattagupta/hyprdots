@@ -73,10 +73,10 @@ Singleton {
         window.present({ name: "confirm", prompt: question, width: 288, rows: () => [{ text: "No", run: () => {} }, { text: "Yes", run: yes }] })
     }
     function power(): void {
-        const ask = (label, glyph, what) => ({ text: label, glyph: glyph, stay: true, run: () => confirm(label + "?", () => Run.script("power", what)) })
+        const ask = (label, glyph, what) => ({ text: label, glyph: glyph, more: what === "sleep" ? "suspend" : "", stay: true, run: () => confirm(label + "?", () => Run.script("power", what)) })
         window.present({ name: "power", prompt: Theme.ic.power ?? "Power", width: 288, rows: () => [
             { text: "Lock", glyph: Theme.ic.lock, run: () => Run.script("lock") },
-            ask("Log out", Theme.ic.logout, "logout"), ask("Suspend", Theme.ic.suspend, "suspend"),
+            ask("Log out", Theme.ic.logout, "logout"), ask("Sleep", Theme.ic.suspend, "sleep"),
             ask("Reboot", Theme.ic.reboot, "reboot"), ask("Shut down", Theme.ic.power, "shutdown")
         ] })
     }

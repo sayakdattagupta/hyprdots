@@ -251,7 +251,7 @@ run by hyprdots-lock.service, which starts it again after a crash
 ### power
 
 ```
-usage: power <lock | logout | suspend | reboot | shutdown>   does it at once, the menus ask first
+usage: power <lock | logout | sleep | reboot | shutdown>   does it at once, the menus ask first
 ```
 
 ### power-menu
