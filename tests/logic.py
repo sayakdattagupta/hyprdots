@@ -410,6 +410,59 @@ def live_text():
             if read(*bad, input="x").returncode == 0: yield f"it takes {bad}"
 
 
+def charger():
+    """on battery another preset than while plugged in, and back"""
+    needs("jq", "flock")
+    with Box() as b:
+        s, mine = b.top + "/supply", b.home + "/.config/laptop-presets"
+        def put(path, value):
+            os.makedirs(os.path.dirname(f"{s}/{path}"), exist_ok=True); open(f"{s}/{path}", "w").write(str(value))
+        put("AC/type", "Mains"); put("AC/online", 1); put("BAT0/type", "Battery"); put("BAT0/status", "Charging"); put("BAT0/capacity", 60); put("BAT0/power_now", 61800000); put("BAT0/charge_control_end_threshold", 80)
+        os.makedirs(mine); os.makedirs(b.home + "/.local/state")
+        with open(mine + "/Train", "w") as f: f.write(open(ROOT + "/theme/presets/Quiet").read())
+        b.stub("sudo", 'shift; "$@"'); b.stub("helper", "cat > /dev/null")
+        b.stub("notify-send", 'for a; do last2=$last; last=$a; done; printf "%s|%s\\n" "$last2" "$last" | tr "\\n" "/" >> ' + b.top + '/said; echo >> ' + b.top + "/said")
+        # what it does to the screen and the keyboard light is written down here
+        for k, v in (("refresh", "165.00"), ("keyboard", "2")): open(f"{b.top}/{k}", "w").write(v)
+        with open(b.config + "/bin/laptop", "w") as f: f.write(f'#!/bin/sh\n[ -z "$2" ] && cat {b.top}/$1 || echo "$2" > {b.top}/$1\n')
+        with open(b.config + "/theme/apply.sh", "w") as f: f.write("#!/bin/sh\n")
+        env = {"HYPRDOTS_POWER_SUPPLY": s, "HYPRDOTS_POWER_HELPER": b.top + "/stub/helper", "HYPRDOTS_SECOND": "0.05"}
+        run = lambda *w: b.run(*([f"{b.config}/bin/{w[0]}", *w[1:]]), env=env)
+        now = lambda: " ".join([run("presets", "current").stdout.strip(), *(open(f"{b.top}/{k}").read().strip() for k in ("refresh", "keyboard"))])
+        said = lambda: (open(b.top + "/said").read().strip().split("\n") or [""])[-1] if os.path.exists(b.top + "/said") else ""
+        def plug(on, want, words=""):
+            put("AC/online", int(on)); r = run("charger", "changed")
+            if now() != want: return f"{'plugged in' if on else 'unplugged'}: {now()}, not {want} {last(r.stderr)}"
+            if words and not re.search(words, said()): return f"it says {said()!r}, not {words!r}"
+        def choose(*w):
+            r = run("presets", "charger", *w)
+            if r.returncode: return f"{w}: {last(r.stderr)}"
+        steps = [lambda: run("presets", "apply", "Balanced") and None,
+            lambda: plug(False, "Battery saver low off", r"Charger disconnected\|Battery at 60%/Power preset: Battery saver"),
+            lambda: plug(True, "Balanced 165.00 2", r"Charger connected\|Charging at 62 W/Power preset: Balanced"),
+            lambda: run("presets", "apply", "Performance") and None, lambda: plug(False, "Battery saver low off"), lambda: plug(True, "Performance 165.00 2"),
+            lambda: choose("battery", "Train") or choose("battery_refresh", "60.00") or choose("battery_keyboard", "1"), lambda: plug(False, "Train 60.00 1"),
+            lambda: choose("battery_keyboard", "off") or (None if now() == "Train 60.00 off" else "a change on battery is not there at once: " + now()),
+            lambda: run("presets", "rename", "Train", "Bus") and None, lambda: plug(True, "Performance 165.00 2"), lambda: plug(False, "Bus 60.00 off"),
+            lambda: choose("battery", "keep") or (None if now() == "Performance 60.00 off" else "no change, chosen on battery: " + now()), lambda: plug(True, "Performance 165.00 2"), lambda: plug(False, "Performance 60.00 off"),
+            lambda: choose("plugged", "Quiet"), lambda: plug(True, "Quiet 165.00 2"), lambda: choose("battery", "Bus"), lambda: run("presets", "delete", "Bus") and None, lambda: plug(False, "Quiet 60.00 off"),
+            lambda: choose("on", "off") or (None if now() == "Quiet 165.00 2" else "switched off: " + now()), lambda: plug(True, "Quiet 165.00 2"), lambda: plug(False, "Quiet 165.00 2", r"Charger disconnected\|Battery at 60%/$")]
+        for i, step in enumerate(steps):
+            if wrong := step(): yield f"step {i}: {wrong}"
+        for status, capacity, want in (("Not charging", 82, "Battery at 82%, the charge limit is 80%"), ("Full", 100, "Battery full"), ("Not charging", 40, "Battery at 40%, not charging")):
+            put("AC/online", 0); run("charger", "changed"); put("BAT0/status", status); put("BAT0/capacity", capacity)
+            if wrong := plug(True, "Quiet 165.00 2", re.escape(want)): yield wrong
+        put("AC/online", 0); run("charger", "changed"); put("BAT0/status", "Charging"); put("USB/type", "USB"); put("USB/online", 1); put("USB/voltage_max", 20000000); put("USB/current_max", 3250000)
+        if wrong := plug(True, "Quiet 165.00 2", "Charging at 62 W from a 65 W charger"): yield wrong
+        before = said(); run("charger", "changed")
+        if os.path.getsize(b.top + "/said") and open(b.top + "/said").read().count("\n") and said() != before: yield "it speaks although nothing changed"
+        for w in (("battery", "../../x"), ("battery", "Nope"), ("battery_refresh", "$(x)"), ("x", "1"), ("on", ""), ("plugged", "keep")):
+            if not run("presets", "charger", *w).returncode: yield f"{w} is accepted"
+        try:
+            if json.loads(run("presets", "json").stdout)["charger"]["plugged"] != "Quiet": yield "the settings are told something else"
+        except (ValueError, KeyError) as e: yield f"presets json: {e}"
+
+
 def screens_in_lua():
     """the same picture goes to the built-in screen whatever its name is, and what floats fits its screen"""
     needs("lua")
@@ -451,5 +504,5 @@ def settings_list():
     for p in pages - found - {"Keybinds", "Drives", "Printing", "Scanning", "Past updates"}: yield f"no setting of the page {p} is found"      # those have headings that depend on what is there
 
 
-TESTS = [sums, calendar_words, calendar_damage, calendar_nonsense, calendar_moves, backup, going_back, installing, screen_goes_back, wallpaper_turns, login_screen, clipboard_history, settings_topics, phone_on_the_cable, copying, live_text, screens_in_lua, key_names, settings_list]
+TESTS = [sums, calendar_words, calendar_damage, calendar_nonsense, calendar_moves, backup, going_back, installing, screen_goes_back, wallpaper_turns, login_screen, clipboard_history, settings_topics, phone_on_the_cable, copying, live_text, charger, screens_in_lua, key_names, settings_list]
 AT_ONCE = 4

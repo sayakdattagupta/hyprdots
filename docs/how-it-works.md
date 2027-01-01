@@ -181,6 +181,7 @@ playing on several devices is something else: a `combine-sink` that `bin/outputs
 | code while pairing | `drop/PairWindow.qml`, `drop/Pairing.qml` | `bluetooth-agent` | bluez |
 | login pages of networks | `drop/Portal.qml` | `portal` | networkmanager finds out, the browser opens it |
 | wi-fi with user names | `drop/CompanyForm.qml` | `wifi company` | networkmanager, certificates in `~/.local/share/hyprdots/certificates` |
+| charger plugged in or out | `notifications/Popups.qml` | `lid`, `charger`, `presets` | upower, `/sys`, laptop-power |
 | battery menu | `drop/Quick.qml` | `laptop`, `presets`, `brightness`, `night` | `/sys`, laptop-power |
 | camera, microphone, recording signs | `common/Privacy.qml`, `bar/Indicators.qml` | `watch-devices` | pipewire, `/proc` |
 | phones, sticks, drives in the bar | `common/External.qml`, `drop/PluggedList.qml`, `bar/Indicators.qml` | `plugged` | gvfs and udisks, like thunar |
@@ -253,6 +254,7 @@ parts that many others use: `shell/common/Theme.qml` (colours and sizes), `shell
 | settings from before a backup was restored | `~/.local/state/hyprdots/before-restore` |
 | sleep and lid | `~/.config/laptop-sleep.conf` |
 | power presets | `~/.config/laptop-presets` |
+| what the charger changes | `~/.config/hyprdots/charger.conf` |
 | last choices of the panels, reminders, notification history | `~/.local/state/quickshell/by-shell` |
 | clipboard history, and when each thing was copied | `~/.cache/cliphist` |
 | which program opens what | `~/.config/hyprland-mimeapps.list`, your own choices in `~/.config/hyprdots/defaults.list` |

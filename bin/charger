@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# usage: charger <changed | start>     switches the power preset when the charger came or went (see "presets charger"), and says so. "start" says nothing
+# The power is what goes into the battery. What the laptop uses at the same time is not measured anywhere
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+source "$ROOT/bin/sleep-conf.sh"
+[[ ${1:-} =~ ^(changed|start)$ ]] || { sed -n '2s/^# //p' "$0" >&2; exit 1; }
+SECOND=${HYPRDOTS_SECOND:-1}
+exec 9> "$RUN/charger.lock"; flock -w 30 9 || exit 0
+[[ $1 == start ]] || sleep "$(awk -v s="$SECOND" 'BEGIN { print s * 0.4 }')"      # a plug can bounce
+last=$(sed -n 's/^source=//p' "$STATE/hyprdots/power-source" 2>/dev/null)
+on_ac && now=plugged || now=battery
+[[ $now != "${last:-plugged}" ]] || exit 0
+if [[ $1 == start ]]; then "$ROOT/bin/presets" switch >/dev/null; exit; fi
+
+battery=$(compgen -G "$POWER_SUPPLY/BAT*" | head -1)
+value() { cat "$battery/$1" 2>/dev/null; }
+watts() { # from the two numbers in millionths, rounded
+    awk -v a="${1:-0}" -v b="${2:-1000000}" 'BEGIN { w = a * b / 1e12; if (w < 0) w = -w; if (w >= 1) printf "%.0f", w }'
+}
+into_battery() { local p; p=$(value power_now); if [[ $p ]]; then watts "$p"; else watts "$(value current_now)" "$(value voltage_now)"; fi; }
+usb_charger() { # what a charger on a USB-C port offers
+    local d
+    for d in "$POWER_SUPPLY"/*/; do
+        [[ $(cat "$d/type" 2>/dev/null) == USB && $(cat "$d/online" 2>/dev/null) == [1-9] ]] || continue
+        watts "$(cat "$d/voltage_max" 2>/dev/null)" "$(cat "$d/current_max" 2>/dev/null)"; return
+    done
+}
+charging() { # waits until the battery draws a steady power, or until it is clear that it does not
+    local power before="" idle=0 offers limit percent
+    for _ in {1..9}; do
+        on_ac || return
+        case $(value status) in
+            Charging)
+                idle=0; power=$(into_battery)
+                [[ $power && $before ]] && (( (power > before ? power - before : before - power) * 10 <= power )) && break
+                before=$power ;;
+            Full) power=""; break ;;
+            *) power=""; before=""; (( ++idle < 4 )) || break ;;
+        esac
+        sleep "$SECOND"
+    done
+    offers=$(usb_charger); percent=$(value capacity); limit=$(value charge_control_end_threshold)
+    if [[ $power ]]; then echo "Charging at $power W${offers:+ from a $offers W charger}"; return; fi
+    [[ -z $offers ]] || echo "$offers W charger"
+    if [[ $(value status) == Full || $percent == 100 ]]; then echo "Battery full"
+    elif (( ${limit:-100} < 100 && ${percent:-0} >= limit - 1 )); then echo "Battery at $percent%, the charge limit is $limit%"
+    elif [[ $(value status) == Charging ]]; then echo "Battery at $percent%, charging"
+    elif [[ $percent ]]; then echo "Battery at $percent%, not charging"; fi
+}
+
+[[ $now == plugged ]] && title="Charger connected" || title="Charger disconnected"
+percent=$(value capacity)
+say "$title" charger "${percent:+Battery at $percent%}"
+[[ $now == plugged ]] && exec {about}< <(charging)
+if preset=$("$ROOT/bin/presets" switch 2> "$RUN/charger.wrong"); then preset=${preset:+Power preset: $preset}
+else preset=$(tail -1 "$RUN/charger.wrong"); fi
+rm -f "$RUN/charger.wrong"
+if [[ $now == plugged ]]; then lines=$(cat <&"$about"); else lines=${percent:+Battery at $percent%}; fi
+on_ac && is=plugged || is=battery
+[[ $is == "$now" ]] || exit 0       # changed again meanwhile, the next one tells
+say "$title" charger "$lines${preset:+${lines:+$'\n'}$preset}"

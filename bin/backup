@@ -27,7 +27,7 @@ GROUPS = [("programs", "Installed programs"), ("theme", "Theme, fonts and wallpa
           ("power", "Power presets and charge limit"), ("sleep", "Sleep and lid"), ("startup", "Startup programs"), ("sound", "Equaliser"), ("git", "Git name and email"), ("bookmarks", "Firefox bookmarks"), ("shortcuts", "Keyboard shortcuts"), ("keys", "Keys and password files")]
 PATHS = {"theme": [".config/hyprdots/theme/palettes", ".config/hyprdots/looks", ".config/hyprdots/walls", ".config/hyprdots/effects-off", ".local/share/fonts"],
          "neovim": [".config/nvim"], "defaults": [".config/hyprdots/defaults.list", ".local/share/applications/hyprdots-own-*.desktop", ".local/share/mime/packages/hyprdots-*.xml"],
-         "calendar": [".local/share/hyprdots/calendars/*.ics"], "power": [".config/laptop-presets", ".local/state/laptop-preset"], "sleep": [".config/laptop-sleep.conf"],
+         "calendar": [".local/share/hyprdots/calendars/*.ics"], "power": [".config/laptop-presets", ".config/hyprdots/charger.conf", ".local/state/laptop-preset"], "sleep": [".config/laptop-sleep.conf"],
          "startup": [".config/autostart"], "sound": [".local/state/hyprdots/sound.json"], "shortcuts": [".config/hyprdots/keys.json"], "keys": [".ssh", ".gnupg", ".password-store"]}
 CONF, BOOK = ".config/hyprdots/theme/theme.conf", ".local/share/hyprdots/calendars/calendars.json"
 NOT_THEME = re.compile(r"^(KB_|CLOCK_FORMAT)")     # keyboard and time are set up anew

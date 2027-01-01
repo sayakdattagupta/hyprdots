@@ -96,9 +96,9 @@ Panel {
         }
         Label {
             id: body
-            visible: text !== ""
+            visible: root.note.body !== ""
             width: parent.width
-            text: root.note.body
+            text: root.note.body.trim().replace(/\n/g, "<br>")
             textFormat: Text.StyledText   // bold, italic and links, nothing that loads files
             linkColor: Theme.accent2
             color: root.low ? Theme.fgDim : Theme.fg

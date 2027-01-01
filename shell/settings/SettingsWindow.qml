@@ -278,6 +278,39 @@ FloatingWindow {
                             }
                         }
                     }
+                    readonly property var c: p?.charger ?? ({})
+                    function follow(key: string, value: string): void { Laptop.run("charger", ["presets", "charger", key, value], { presets: Object.assign({}, p, { charger: Object.assign({}, c, { [key]: value }) }) }) }
+                    component Follow: Item {
+                        property string text
+                        property string key
+                        property alias options: choice.options
+                        width: parent?.width ?? 0; height: Math.max(30, choice.height + 2); visible: options.length > 1
+                        Label { text: parent.text; color: Theme.fgDim; height: 30 }
+                        Choices { id: choice; width: Math.min(line, parent.width - 130); anchors { right: parent.right; verticalCenter: parent.verticalCenter } value: power.c[parent.key]; onChosen: v => power.follow(parent.key, v) }
+                    }
+                    component Source: Column {
+                        property string source
+                        property var first
+                        width: parent?.width ?? 0; spacing: 4
+                        Follow { text: "Preset"; key: parent.source; options: [parent.first].concat((power.p?.list ?? []).map(x => ({ value: x.name, text: x.name }))) }
+                        Follow { text: "Refresh rate"; key: parent.source + "_refresh"; options: [{ value: "preset", text: "As in preset" }].concat((root.s.rates ?? []).map(r => ({ value: r, text: Math.round(r) + " Hz" }))) }
+                        Follow { text: "Keyboard light"; key: parent.source + "_keyboard"; visible: !!root.s.keyboardMax
+                                 options: [{ value: "preset", text: "As in preset" }].concat(Array.from({ length: (root.s.keyboardMax ?? 0) + 1 }, (_, i) => ({ value: i ? String(i) : "off", text: root.s.keyboardMax === 3 ? ["Off", "Low", "Mid", "High"][i] : i ? String(i) : "Off" }))) }
+                    }
+                    Setting {
+                        title: "Switch with the charger"; words: "automatic battery plugged unplugged preset power saver"; available: !!power.p
+                        tip: "One preset on battery, another one while plugged in"
+                        Toggle { on: power.c.on === "on"; onToggled: on => power.follow("on", on ? "on" : "off") }
+                    }
+                    Setting {
+                        title: "On battery"; words: "charger disconnected unplugged preset refresh rate keyboard light saver"; available: !!power.p && power.c.on === "on"
+                        below: Source { source: "battery"; first: ({ value: "keep", text: "No change" }) }
+                    }
+                    Setting {
+                        title: "Plugged in"; words: "charger connected preset refresh rate keyboard light"; available: !!power.p && power.c.on === "on"
+                        tip: "“As before” is the preset you used before unplugging"
+                        below: Source { source: "plugged"; first: ({ value: "before", text: "As before" }) }
+                    }
                     Setting {
                         title: power.active?.fixed ? power.active.name : "Edit " + (power.active?.name ?? "")
                         tip: power.active?.fixed ? "Built-in presets cannot be changed. Duplicate it to set your own limits and fan curves" : ""

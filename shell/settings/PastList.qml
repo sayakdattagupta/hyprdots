@@ -157,7 +157,8 @@ Column {
                         }
                         Label {
                             visible: text !== ""; width: parent.width; bottomPadding: 4
-                            text: row.wide && row.more.text !== undefined ? row.more.text : row.e.body ?? ""; textFormat: root.rich ? Text.StyledText : Text.PlainText
+                            text: { const t = row.wide && row.more.text !== undefined ? row.more.text : row.e.body ?? ""; return root.rich ? t.trim().replace(/\n/g, "<br>") : t }
+                            textFormat: root.rich ? Text.StyledText : Text.PlainText
                             color: Theme.fgDim; font.pixelSize: Theme.smallPx; wrapMode: Text.Wrap; maximumLineCount: row.wide ? 200 : 2; elide: Text.ElideRight
                         }
                         Image { visible: row.wide && !!row.more.picture; source: visible ? "file://" + row.more.picture : ""; asynchronous: true; onStatusChanged: if (status === Image.Ready) Settings.unfolded(box)

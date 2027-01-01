@@ -189,6 +189,9 @@ usage: laptop <state | readings | refresh [low|<Hz>] | keyboard [off|<level>] | 
 
 ```
 usage: presets effects <name> <on|off>, or presets <json | current | apply <name> | change <name> <setting> <value> | create <name> <copy of> | rename <old> <new> | delete <name>>
+       presets switch                     the charger came or went: changes to the preset chosen for that, and prints its name
+       presets charger <setting> <value>  what to change to. on: on, off. battery: keep or a preset. plugged: before or a preset
+                                          battery_refresh, plugged_refresh: preset or Hz. battery_keyboard, plugged_keyboard: preset, off or a level
 Power presets. Own ones are files in ~/.config/laptop-presets.
 ```
 
@@ -210,6 +213,15 @@ usage: battery [day | week]     the battery and its history as JSON, for the set
 
 from upower
 
+### charger
+
+```
+usage: charger <changed | start>     switches the power preset when the charger came or went (see "presets charger"), and says so. "start" says nothing
+The power is what goes into the battery. What the laptop uses at the same time is not measured anywhere
+```
+
+called by `lid`. the message is shown at once, and again with the preset and the power as soon as the battery draws a steady one
+
 ### sleep-set
 
 ```
@@ -230,7 +242,7 @@ writes a config for `hypridle` with the times for the current power source
 
 ```
 usage: lid run
-Reacts to the lid, locks before the laptop sleeps, and gives hypridle new times when the charger comes or goes.
+Reacts to the lid, locks before the laptop sleeps, and when the charger comes or goes it gives hypridle new times and calls bin/charger.
 Waits for messages from logind and UPower, nothing here looks around on a timer.
 ```
 
@@ -655,6 +667,7 @@ some scripts look at the environment first, so they can be tried without touchin
 | `HYPRDOTS_SYSTEMCTL` | systemctl, for `idle` and `lid` |
 | `HYPRDOTS_POWER_HELPER`, `HYPRDOTS_POWER_SUPPLY` | the power helper, and `/sys/class/power_supply` |
 | `HYPRDOTS_MINUTE` | how many seconds a minute has, for `idle` |
+| `HYPRDOTS_SECOND` | how many seconds a second has, for `charger` |
 | `HYPRDOTS_CHARGE_FILES`, `HYPRDOTS_CHARGE_SAVED` | the charge limit |
 | `HYPRDOTS_CUPS_PORT` | the port of the print server |
 | `HYPRDOTS_CAMERA` | the real camera, for `webcam`. a source for ffmpeg like `testsrc2=size=1280x720:rate=30` |

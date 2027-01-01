@@ -150,8 +150,8 @@ Singleton {
         popups = [entry, ...popups]
         if (popups.length > 5) drop(popups[popups.length - 1], true)
     }
-    function local(title: string, body: string): void {
-        add({ key: nextKey++, notification: null, app: "hyprdots", tag: title, title, body, icon: "", image: "", urgency: 1, count: 1, value: -1, seconds: 4, time: Date.now(), actions: false })
+    function local(title: string, body: string, tag: var): void {
+        add({ key: nextKey++, notification: null, app: "hyprdots", tag: tag || title, title, body, icon: "", image: "", urgency: 1, count: 1, value: -1, seconds: 4, time: Date.now(), actions: false })
     }
     function drop(entry: var, keep: bool): void {
         if (!popups.some(p => p.key === entry.key)) return

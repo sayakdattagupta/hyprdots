@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: lid run
-# Reacts to the lid, locks before the laptop sleeps, and gives hypridle new times when the charger comes or goes.
+# Reacts to the lid, locks before the laptop sleeps, and when the charger comes or goes it gives hypridle new times and calls bin/charger.
 # Waits for messages from logind and UPower, nothing here looks around on a timer.
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
 source "$ROOT/bin/sleep-conf.sh"
@@ -71,6 +71,7 @@ exec {events}< <(
     wait -n   # one of them ended: end the other too, then systemd starts everything again
 )
 note "started, lid $lid_was, power $source_was"
+"$ROOT/bin/charger" start &      # it may have changed while nobody was logged in
 while :; do
     # after waking up with the lid still shut, go back to sleep if it stays shut
     if [[ $still_shut ]]; then read -r -t 30 -u "$events" line; else read -r -u "$events" line; fi
@@ -90,6 +91,6 @@ while :; do
             elif [[ $lid_was == closed ]]; then lid_was=open; still_shut=""; note "lid opened"; "$ROOT/bin/idle" screen-on; fi ;;
         *"'OnBattery'"*)
             on_ac && now=ac || now=bat
-            [[ $now == "$source_was" ]] || { source_was=$now; note "power: $now"; $SYSTEMCTL --user restart hyprdots-idle.service; } ;;
+            [[ $now == "$source_was" ]] || { source_was=$now; note "power: $now"; $SYSTEMCTL --user restart hyprdots-idle.service; "$ROOT/bin/charger" changed & } ;;
     esac
 done

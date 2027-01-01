@@ -75,7 +75,7 @@ Column {
                             Label { width: parent.width - time.width - 8; height: parent.height; text: note.modelData.title; elide: Text.ElideRight }
                             Label { id: time; anchors.right: parent.right; height: parent.height; text: root.ago(note.modelData.time); color: Theme.muted; font.pixelSize: Theme.smallPx }
                         }
-                        Label { visible: text !== ""; width: parent.width; text: note.modelData.body; textFormat: Text.StyledText; color: Theme.fgDim; font.pixelSize: Theme.smallPx; wrapMode: Text.Wrap; maximumLineCount: 4; elide: Text.ElideRight }
+                        Label { visible: text !== ""; width: parent.width; text: note.modelData.body.trim().replace(/\n/g, "<br>"); textFormat: Text.StyledText; color: Theme.fgDim; font.pixelSize: Theme.smallPx; wrapMode: Text.Wrap; maximumLineCount: 4; elide: Text.ElideRight }
                         Row {
                             visible: !!note.modelData.file || note.copies
                             topPadding: 4; spacing: 8

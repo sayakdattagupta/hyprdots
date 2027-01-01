@@ -43,6 +43,7 @@ all shortcuts are in [keys](keys.md).
 - click the volume for the sound menu, middle click mutes, right click opens the mixer, scrolling changes the volume
 - click the wi-fi name to switch, join or forget networks, and the bluetooth symbol to connect, pair or forget devices. a right click on either opens its page in the settings. everything else about them is in the settings
 - a phone, usb stick or drive that is plugged in shows up as a symbol left of the rest. click it to open its files in thunar or to eject it. on an android phone, unlock it and choose file transfer first. there is [more it can do](#phone)
+- plugging the charger in or out shows a message: how fast the battery charges, and the power preset that is on now. with a charge limit it says so if the battery is not charged any further. the watts are what the battery gets, the laptop itself takes some on top
 - a low battery tells you at 20, 10 and 5 percent. the last one stays until you plug it in, at 2 percent the laptop switches off
 - click the battery for quick settings: brightness, night light, power preset, refresh rate, keyboard light and keep awake
 - a click on a notification opens its app: it goes to the window, also on another workspace, and the app shows the message or tab it was about. if it is not running, it is started. this works on the screen, in the list behind the bell and in the history
@@ -161,7 +162,7 @@ networks that want a login on a web page (hostel, hotel): a notification says so
 
 networks with user names (work, eduroam) ask for them in the menu. `automatic` checks that the login server is the real one, for that it needs its name. if your it page offers a certificate file, use `file`
 
-bluetooth: codes are shown in a window and wait for your yes. to pair from a phone, switch on `visible to other devices`, it goes off by itself after three minutes
+bluetooth: a message tells you when a device connects, disconnects or cannot be reached, also when it does so by itself. those stay away during do not disturb. codes are shown in a window and wait for your yes. to pair from a phone, switch on `visible to other devices`, it goes off by itself after three minutes
 
 the tab `firewall and vpn`:
 - **firewall** (firewalld): `public` lets nothing in, `home` lets devices nearby find the laptop. it is remembered for each network. ports and services can be let in one by one. changing the firewall asks for your password
@@ -268,6 +269,7 @@ in the settings under `maintenance`:
 - `mod+shift+p` or the armoury crate key. the first page shows what needs attention (a restart after an update, a service that failed, a full drive, a backup that is due), updates, battery health, storage and what is in this laptop
 - **screen**: brightness, refresh rate, scale, night light with its warmth and hours. an external screen can go left, right, above or below or show the same picture, and is remembered by its name. a new scale or refresh rate goes back after 15 seconds if you don't confirm it
 - **power and fans** (`performance`): presets with asus mode, cpu limits and fan curves. a preset can also switch blur, shadows and animations off, battery saver does
+- **switch with the charger** (same page): unplugging changes to battery saver, which also lowers the refresh rate and turns the keyboard light off. plugging in brings back what you had before. preset, refresh rate and keyboard light can be chosen separately for `on battery` and `plugged in`. a preset you pick by hand stays until the charger comes or goes
 - **battery**: charge over the last day or week, how long a full charge lasts, its health and the charge limit
 - **sleep and lid**: screen off, sleep and what shutting the lid does, separately for plugged in and on battery
 - **graphics memory**: how much ram an amd apu reserves for graphics. it asks for your password and works after a reboot. shut windows down fully before changing it, not hibernated
